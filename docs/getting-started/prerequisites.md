@@ -51,3 +51,22 @@ macOS asks for your login password the first time the app reads its Keychain ent
 uses them to turn off swipe navigation, pinch-to-zoom, link preview and the context menu of
 `WKWebView`.
 :::
+
+## Windows
+
+1. Install the [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+   with the **Desktop development with C++** workload.
+2. Make sure the Microsoft Edge WebView2 runtime is installed. It ships with Windows 10 (recent
+   updates) and Windows 11.
+3. Use the MSVC Rust toolchain (`rustup default stable-msvc`), the default on Windows.
+
+The account is not stored through the `keyring` crate on Windows.
+`src-tauri/src/services/keyring_service.rs` calls the WinRT `PasswordVault`
+(`windows` crate, feature `Security_Credentials`) directly, because Win32 `CredWrite` caps a
+secret at 2560 bytes and an armored PGP private key is larger.
+
+:::caution
+The `account:delete:macos` and `tauri:dev*` scripts of the root `package.json` set environment
+variables the POSIX way (`RUST_LOG=... tauri dev`). They do not run as is in `cmd.exe` or
+PowerShell. Use Git Bash or WSL, or set `RUST_LOG` yourself and run `npx tauri dev`.
+:::

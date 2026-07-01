@@ -113,3 +113,8 @@ WebKitGTK hardening is not implemented yet: `apply_linux_settings` in
 `src-tauri/src/services/webview_security.rs` only logs a debug line. Linux is fine for
 development, but macOS is the platform with the most native hardening today.
 :::
+
+## Editor
+
+The repository recommends three VS Code extensions in `.vscode/extensions.json`:
+`tauri-apps.tauri-vscode`, `rust-lang.rust-analyzer` and `vadimcn.vscode-lldb`.

@@ -70,3 +70,46 @@ The `account:delete:macos` and `tauri:dev*` scripts of the root `package.json` s
 variables the POSIX way (`RUST_LOG=... tauri dev`). They do not run as is in `cmd.exe` or
 PowerShell. Use Git Bash or WSL, or set `RUST_LOG` yourself and run `npx tauri dev`.
 :::
+
+## Linux
+
+Install the Tauri v2 system dependencies. On Debian and Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
+  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
+  libdbus-1-dev pkg-config
+```
+
+- `libwebkit2gtk-4.1-dev`: WebKitGTK, the webview Tauri uses on Linux.
+- `libdbus-1-dev` and `pkg-config`: the `sync-secret-service` feature of `keyring` links
+  `libdbus-sys` to talk to the Secret Service over D-Bus.
+
+For Fedora, Arch and other distributions, follow the
+[Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/) and add the D-Bus
+development package.
+
+### The keyring backend
+
+The account is saved through the freedesktop **Secret Service** API. You need a running provider,
+such as GNOME Keyring or KWallet, with an unlocked default collection.
+
+- On a desktop session this is usually already the case.
+- In a container, a VM without a desktop or a CI runner there is no Secret Service: saving the
+  account fails, so the app boots in import mode on every launch, and the keyring tests of
+  `cargo test` fail.
+
+Check that a provider answers:
+
+```bash
+secret-tool search --all service com.passbolt.desktop
+```
+
+`secret-tool` comes with `libsecret-tools` on Debian and Ubuntu.
+
+:::note
+WebKitGTK hardening is not implemented yet: `apply_linux_settings` in
+`src-tauri/src/services/webview_security.rs` only logs a debug line. Linux is fine for
+development, but macOS is the platform with the most native hardening today.
+:::

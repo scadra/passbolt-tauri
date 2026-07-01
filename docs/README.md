@@ -65,3 +65,12 @@ flowchart LR
   mode has its own bundles and CSP.
 - **The account stays in the OS.** The account metadata and the armored private key live in the
   macOS Keychain, the Windows Credential Manager or the Linux Secret Service.
+
+## Next steps
+
+- **Run it locally**: follow [Get started](getting-started/README.md).
+- **Understand how it is built**: read the [architecture](architecture/README.md), then
+  [IPC and topics](ipc/README.md).
+- **See what protects your secrets**: read [Security](security/README.md).
+- **Work on the code**: the [webviews](webviews/README.md), the [Rust services](services/README.md)
+  and [Contributing](contributing/README.md).

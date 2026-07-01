@@ -118,3 +118,8 @@ development, but macOS is the platform with the most native hardening today.
 
 The repository recommends three VS Code extensions in `.vscode/extensions.json`:
 `tauri-apps.tauri-vscode`, `rust-lang.rust-analyzer` and `vadimcn.vscode-lldb`.
+
+## Next steps
+
+- [Installation](installation.md): clone the repository and install the npm dependencies.
+- [Run in development](run-in-development.md): build and start the app.

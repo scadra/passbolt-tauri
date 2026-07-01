@@ -42,3 +42,9 @@ npm run tauri:dev
 
 The first launch shows the account kit import screen. Keep a `.passbolt` account kit and its
 passphrase at hand.
+
+## Next steps
+
+- [Prerequisites](prerequisites.md): check your toolchain first.
+- [Architecture](../architecture/README.md): how the two webviews and the Rust core fit together.
+- [Contributing](../contributing/README.md): the workflow, the tests and the conventions.

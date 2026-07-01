@@ -18,3 +18,14 @@ flowchart LR
   C --> D["4. npm run tauri:dev"]
   D --> E["5. First launch: import, auth, workspace"]
 ```
+
+## Pages
+
+| Page | What you do there |
+|---|---|
+| [Prerequisites](prerequisites.md) | Install Rust, Node.js and the Tauri system libraries for macOS, Windows or Linux, and check the OS keyring backend. |
+| [Installation](installation.md) | Clone the repository, understand where the Passbolt packages come from, install the npm dependencies. |
+| [Run in development](run-in-development.md) | Build the webviews, start `tauri dev`, pick a log level with `RUST_LOG`. Every npm script explained. |
+| [First launch](first-launch.md) | Import an account kit, sign in, reach the workspace, and see what happens under the hood. |
+| [Reset the local account](reset-local-account.md) | Remove the account from the macOS Keychain, the Windows PasswordVault or the Linux Secret Service. |
+| [Release builds](release-builds.md) | Build the installers with `tauri build`: bundle targets, icons, the release profile. |

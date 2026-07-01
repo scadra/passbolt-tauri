@@ -49,3 +49,34 @@ passbolt-tauri/
 ├── docs/                     # these pages
 └── website/                  # the Docusaurus site that publishes docs/
 ```
+
+## 2. Know where the Passbolt code comes from
+
+You do **not** need sibling checkouts of `passbolt-browser-extension` or `passbolt-styleguide`.
+No `package.json` uses a `file:` or `link:` dependency: both packages come from the npm registry,
+pinned by the lockfiles.
+
+| Package | Used by | Version in `package.json` | Locked to |
+|---|---|---|---|
+| `passbolt-browser-extension` | `apps/background-webview` | `5.11.1` (exact) | `5.11.1` from `registry.npmjs.org` |
+| `passbolt-styleguide` | both webviews | `^5.11.3` | `5.11.3` from `registry.npmjs.org` |
+| `openpgp` | `apps/background-webview` | `^6.1.1` | see `apps/background-webview/package-lock.json` |
+
+The webviews import their source files straight from `node_modules`, for example
+`passbolt-browser-extension/src/all/background_page/...` and
+`passbolt-styleguide/src/react-extension/...`. Webpack also copies files out of
+`passbolt-styleguide`: the locales (`src/locales/**`), the CSS themes (`build/css/themes`) and the
+fonts (`src/fonts`).
+
+:::note
+`passbolt-browser-extension` depends on `secrets-passbolt`, declared as
+`github:passbolt/secrets.js#v2.0.1`. The lockfile resolves it to
+`git+ssh://git@github.com/passbolt/secrets.js.git#09b5a801...`, so npm needs Git and must be able
+to reach GitHub when it installs the background webview.
+:::
+
+:::tip
+To try a local change of the extension or the styleguide, point the dependency of the webview at
+your checkout (for example with `npm link`), rebuild the webview, and revert before you commit.
+The project ships no script for that: the committed lockfiles always point at the registry.
+:::

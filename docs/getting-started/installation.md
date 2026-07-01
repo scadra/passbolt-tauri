@@ -90,3 +90,34 @@ npm install
 This installs the Tauri CLI (`@tauri-apps/cli`), `@tauri-apps/api`, `@tauri-apps/plugin-opener`,
 Vite and `@vitejs/plugin-react`. See the [dependencies](../contributing/README.md) page of the
 Contributing section for the role of each one.
+
+## 4. Install and build the webviews
+
+```bash
+npm run build:all
+```
+
+`build:all` runs, in order:
+
+```bash
+cd apps/background-webview && npm install && npm run build
+cd ../../apps/rendered-webview && npm install && npm run build
+```
+
+Each webview has an `.npmrc` with `ignore-scripts=true`: npm never runs the `install` or
+`postinstall` scripts of a dependency, and `git-tag-version=false` keeps `npm version` from
+creating a Git tag.
+
+The build writes:
+
+| Folder | Contents |
+|---|---|
+| `apps/background-webview/dist/` | `background-import.js`, `background-auth.js`, `background-workspace.js`, and `locales/passbolt-LOCALE/common.json` |
+| `apps/rendered-webview/dist/` | `rendered-import.js`, `rendered-auth.js`, `rendered-workspace.js`, `themes/`, `fonts/`, and `locales/passbolt-LOCALE/common.json` |
+
+:::caution
+Build the webviews before any `cargo build`, `cargo test` or `tauri dev`.
+`src-tauri/src/services/protocol_service.rs` embeds these folders with `#[derive(RustEmbed)]`
+(`../apps/rendered-webview/dist`, `../apps/rendered-webview/src`, `../apps/rendered-webview/img`,
+`../apps/background-webview/dist`), and the derive fails to compile when a folder is missing.
+:::

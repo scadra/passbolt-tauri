@@ -36,3 +36,18 @@ rustc --version
 node --version
 npm --version
 ```
+
+## macOS
+
+1. Install the Xcode Command Line Tools: `xcode-select --install`.
+2. Nothing else: the webview is the system WKWebView, and the account goes to the macOS Keychain
+   through the `apple-native` feature of the `keyring` crate.
+
+macOS asks for your login password the first time the app reads its Keychain entries. Click
+**Always Allow** to stop the prompt during development.
+
+:::note
+`objc2` and `objc2-web-kit` are compiled on macOS only. `src-tauri/src/services/webview_security.rs`
+uses them to turn off swipe navigation, pinch-to-zoom, link preview and the context menu of
+`WKWebView`.
+:::

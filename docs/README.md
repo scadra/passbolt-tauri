@@ -50,3 +50,18 @@ flowchart LR
 | Background webview | Runs the code of the Passbolt browser extension (controllers, services, OpenPGP) behind polyfills of the WebExtensions APIs. Every API call and every decryption happens here. | `apps/background-webview/` |
 | Rendered webview | Draws the Passbolt interface with the React components of `passbolt-styleguide`. It cannot reach the network and never sees the private key. | `apps/rendered-webview/` |
 | Isolation iframe | The Tauri isolation pattern: filters what the webviews may call on the Tauri bridge. | `src/isolation/` |
+
+## Principles
+
+- **Two webviews, two trust levels.** The interface is the most exposed surface, so it has no
+  network access and no secrets. The worker holds the key and no interface; even it reaches the
+  server only through Rust (`passbolt.http.fetch`), as its CSP blocks any other connection.
+- **Rust is the only bridge.** Messages are topics (`passbolt.<area>.<verb>`). A topic the Rust
+  whitelist does not know is dropped.
+- **One origin per webview and per launch.** Each webview loads from
+  `passbolt://<uuid>.passbolt.localhost` (`https://passbolt.<uuid>.passbolt.localhost` on Windows),
+  with a random UUID and a Content Security Policy built for its mode.
+- **Three modes.** `import` on first launch, `auth` to log in, `workspace` once logged in. Each
+  mode has its own bundles and CSP.
+- **The account stays in the OS.** The account metadata and the armored private key live in the
+  macOS Keychain, the Windows Credential Manager or the Linux Secret Service.

@@ -121,3 +121,12 @@ Build the webviews before any `cargo build`, `cargo test` or `tauri dev`.
 (`../apps/rendered-webview/dist`, `../apps/rendered-webview/src`, `../apps/rendered-webview/img`,
 `../apps/background-webview/dist`), and the derive fails to compile when a folder is missing.
 :::
+
+## 5. Check the Rust side compiles
+
+```bash
+cargo build --manifest-path=src-tauri/Cargo.toml
+```
+
+The first build downloads and compiles every crate of `src-tauri/Cargo.lock`, which takes a few
+minutes.

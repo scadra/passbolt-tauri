@@ -41,3 +41,12 @@ flowchart LR
   PS -. "serves both webviews" .- UI
   PS -. "serves both webviews" .- EXT
 ```
+
+## What is in the box
+
+| Part | What it does | Where |
+|---|---|---|
+| Rust core | Creates the webviews, serves their assets on `passbolt://`, routes IPC, stores the account in the OS keyring, performs the HTTP requests and keeps the cookies. | `src-tauri/` |
+| Background webview | Runs the code of the Passbolt browser extension (controllers, services, OpenPGP) behind polyfills of the WebExtensions APIs. Every API call and every decryption happens here. | `apps/background-webview/` |
+| Rendered webview | Draws the Passbolt interface with the React components of `passbolt-styleguide`. It cannot reach the network and never sees the private key. | `apps/rendered-webview/` |
+| Isolation iframe | The Tauri isolation pattern: filters what the webviews may call on the Tauri bridge. | `src/isolation/` |

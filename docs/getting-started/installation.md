@@ -80,3 +80,13 @@ To try a local change of the extension or the styleguide, point the dependency o
 your checkout (for example with `npm link`), rebuild the webview, and revert before you commit.
 The project ships no script for that: the committed lockfiles always point at the registry.
 :::
+
+## 3. Install the root dependencies
+
+```bash
+npm install
+```
+
+This installs the Tauri CLI (`@tauri-apps/cli`), `@tauri-apps/api`, `@tauri-apps/plugin-opener`,
+Vite and `@vitejs/plugin-react`. See the [dependencies](../contributing/README.md) page of the
+Contributing section for the role of each one.

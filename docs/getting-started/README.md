@@ -29,3 +29,16 @@ flowchart LR
 | [First launch](first-launch.md) | Import an account kit, sign in, reach the workspace, and see what happens under the hood. |
 | [Reset the local account](reset-local-account.md) | Remove the account from the macOS Keychain, the Windows PasswordVault or the Linux Secret Service. |
 | [Release builds](release-builds.md) | Build the installers with `tauri build`: bundle targets, icons, the release profile. |
+
+## The short version
+
+```bash
+git clone <REPOSITORY_URL> passbolt-tauri
+cd passbolt-tauri
+npm install
+npm run build:all
+npm run tauri:dev
+```
+
+The first launch shows the account kit import screen. Keep a `.passbolt` account kit and its
+passphrase at hand.

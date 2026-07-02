@@ -96,3 +96,8 @@ Quit the app and run `npm run tauri:dev` again. With no `account-metadata` entry
 ```text
 Initial mode: Import
 ```
+
+## Related
+
+- [First launch](first-launch.md): the import, auth and workspace flow.
+- [Security](../security/README.md): how the account and the passphrase are protected in memory.

@@ -88,3 +88,48 @@ Debug builds also write diagnostic lines to stderr with `eprintln!`, whatever `R
 `diag_log!` macro of `services/topics/handlers.rs`). The `[MFA_PERF]` lines of
 `auth_service.rs` and `background_handlers.rs` are not gated and print in every build.
 :::
+
+## All the npm scripts
+
+### Root `package.json`
+
+| Script | Runs |
+|---|---|
+| `dev` | `vite`: the dev server on port 1420, started by `tauri dev`. |
+| `build` | `vite build`. Not used by Tauri. |
+| `preview` | `vite preview`. |
+| `build:webviews` | `npm run build` in both webviews. |
+| `build:all` | `npm install && npm run build` in both webviews. Also the `beforeBuildCommand` of `tauri build`. |
+| `tauri` | The Tauri CLI: `npm run tauri -- <COMMAND>`. |
+| `tauri:dev` | `RUST_LOG=warn,passbolt=info tauri dev` |
+| `tauri:dev:debug` | `RUST_LOG=debug tauri dev` |
+| `tauri:dev:trace` | `RUST_LOG=trace tauri dev` |
+| `tauri:dev:release` | `tauri dev -- --release` |
+| `account:delete:macos` | Deletes the two Keychain entries, see [Reset the local account](reset-local-account.md). |
+
+### `apps/background-webview` and `apps/rendered-webview`
+
+Both webviews have the same scripts.
+
+| Script | Runs |
+|---|---|
+| `build` | `webpack`: three entries, `index-import.js`, `index-auth.js`, `index-workspace.js`, in `mode: 'development'`. |
+| `build-watch` | `webpack --watch`. |
+| `test` | `jest`. |
+| `test:unit` | `jest --no-cache ./src/` |
+| `test:coverage` | `jest --no-cache ./src/ --coverage` (cobertura, lcov, html, text-summary). |
+| `lint` | `lint:lockfile` then `lint:eslint`. |
+| `lint:lockfile` | `lockfile-lint` on `package-lock.json`. |
+| `lint:eslint` | `eslint -c .eslintrc.json --ext js src` |
+| `lint:eslint-fix` | The same with `--fix`. |
+
+The webpack configs differ in what they copy and rewrite:
+
+- **Background** (`devtool: 'cheap-module-source-map'`): resolves `crypto` to `false`, `buffer` to
+  `buffer/` and `stream` to `stream-browserify`; copies the styleguide locales to
+  `dist/locales/passbolt-LOCALE/common.json`; rewrites the locale load paths of the bundles.
+- **Rendered** (`devtool: 'inline-source-map'`): Babel with `@babel/react` on its sources and on
+  `passbolt-styleguide`; SVGs through `@svgr/webpack`; aliases `react`, `react-dom`,
+  `react-router-dom` and `react-i18next` to its own `node_modules` so the styleguide uses React
+  17; copies locales, `build/css/themes` to `dist/themes` and `src/fonts` to `dist/fonts`;
+  rewrites `/webAccessibleResources/` to `/apps/rendered-webview/`.

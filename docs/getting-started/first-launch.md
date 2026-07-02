@@ -110,3 +110,15 @@ sequenceDiagram
 The passphrase is handed over once (`AuthState::take_passphrase`) and Rendered only navigates
 after Background booted, so the workspace never starts without its worker. The window then shows
 the Passbolt workspace with the `ext_app.min.css` theme.
+
+## 4. Next launches
+
+The keyring now holds the account, so the app opens directly on the login screen. Signing out
+(`passbolt.auth.logout`) clears the session cookies and returns both webviews to `auth`; the
+account stays in the keyring.
+
+:::tip
+To see the topics go by, run `npm run tauri:dev:debug`: `RenderedTopicService` and
+`BackgroundTopicService` log each topic they route at the `debug` level. Message contents are not
+logged.
+:::

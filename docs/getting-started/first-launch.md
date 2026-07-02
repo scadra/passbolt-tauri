@@ -122,3 +122,10 @@ To see the topics go by, run `npm run tauri:dev:debug`: `RenderedTopicService` a
 `BackgroundTopicService` log each topic they route at the `debug` level. Message contents are not
 logged.
 :::
+
+## Next steps
+
+- [Reset the local account](reset-local-account.md): go back to the import screen.
+- [IPC and topics](../ipc/README.md): the full list of topics and how they are routed.
+- [Security](../security/README.md): the CSP of each mode and what keeps the private key out of
+  the visible webview.

@@ -62,3 +62,29 @@ at compile time.
 Debug builds open the DevTools of both webviews at startup (`open_devtools()` under
 `#[cfg(debug_assertions)]` in `webview_service.rs`), and `.devtools(cfg!(debug_assertions))` keeps
 them disabled in release builds.
+
+## Choose a log level
+
+`env_logger` reads the `RUST_LOG` variable. The crate is named `passbolt`, so `passbolt=...`
+targets the app and leaves the dependencies (Tauri, reqwest, hyper) at the global level.
+
+| Script | Command | What you see |
+|---|---|---|
+| `tauri:dev` | `RUST_LOG=warn,passbolt=info tauri dev` | App milestones (`Passbolt Desktop starting...`, `Initial mode: Auth`, page loads), warnings of every crate. |
+| `tauri:dev:debug` | `RUST_LOG=debug tauri dev` | Every topic routed by `RenderedTopicService` and `BackgroundTopicService`, plus the debug output of all crates. |
+| `tauri:dev:trace` | `RUST_LOG=trace tauri dev` | Everything, very verbose. |
+| `tauri:dev:release` | `tauri dev -- --release` | The app compiled with the release profile; `RUST_LOG` is not set, so `env_logger` prints errors only. |
+
+You can also write your own filter:
+
+```bash
+RUST_LOG=warn,passbolt::services::http_fetch_service=debug npx tauri dev
+```
+
+:::caution
+Debug builds also write diagnostic lines to stderr with `eprintln!`, whatever `RUST_LOG` says:
+`[PROTO]`, `[LOCK]`, `[PL_LOCK]`, `[H_LOCK]`, `[HTTP]`, `[NavigationService]`,
+`[on_new_window]`. They are compiled out of release builds (`cfg!(debug_assertions)` or the
+`diag_log!` macro of `services/topics/handlers.rs`). The `[MFA_PERF]` lines of
+`auth_service.rs` and `background_handlers.rs` are not gated and print in every build.
+:::

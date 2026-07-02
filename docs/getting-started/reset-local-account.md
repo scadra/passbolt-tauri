@@ -87,3 +87,12 @@ foreach ($resource in "account-metadata", "account-secret") {
   (`CookieState`) and goes back to `auth`.
 
 There is no "remove this account" action in the app today.
+
+## Restart
+
+Quit the app and run `npm run tauri:dev` again. With no `account-metadata` entry,
+`determine_initial_mode` returns `AppMode::Import` and the log shows:
+
+```text
+Initial mode: Import
+```

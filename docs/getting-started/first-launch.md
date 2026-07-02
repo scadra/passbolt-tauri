@@ -17,3 +17,25 @@ mode the app is in at each step.
   under **Where can I find my account kit ?**).
 - The passphrase of that account's private key.
 - Network access to the Passbolt server of the account kit.
+
+## How the app picks the first screen
+
+At startup, `determine_initial_mode` in `src-tauri/src/main.rs` reads the `account-metadata`
+entry of the OS keyring (service `com.passbolt.desktop`):
+
+- **No account**: mode `import`, both webviews load `index-import.html`.
+- **An account**: mode `auth`. The metadata and the secret go to the `CredentialCache` of
+  `AppState` (so the keyring prompts at most once), and `metadata.domain` becomes the trusted
+  domain of the navigation state.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Import: no account in the keyring
+  [*] --> Auth: account found
+  Import --> Auth: account saved to the keyring
+  Auth --> Import: first sign-in fails, import rolled back
+  Auth --> MFA: server asks for a second factor
+  MFA --> Workspace: MFA page redirects
+  Auth --> Workspace: signed in
+  Workspace --> Auth: sign out or session expired
+```

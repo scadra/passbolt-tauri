@@ -67,3 +67,25 @@ Rust then runs `account_service::save_account`:
 - caches both, sets the trusted domain, switches the mode to `auth` and marks the import as
   pending (`set_import_pending(true)`);
 - reloads **both** webviews on `index-auth.html`.
+
+## 2. Sign in
+
+When the Background webview of `auth` mode has its listener up, it sends
+`passbolt.background.listener-ready`, and Rust answers with the account kit on
+`passbolt.account.set-current` (`auth_service::send_account_kit`).
+
+Enter your passphrase on the login screen. Background signs in against the server; every HTTP
+request goes through the Rust proxy (`passbolt.http.fetch`), because the CSP of both webviews
+allows no network origin but IPC.
+
+- **Success**: Background sends `passbolt.auth.after-login` with the passphrase. Rust keeps the
+  passphrase in a `Zeroizing` buffer (`AuthState`), clears the pending import and navigates
+  Background to `index-workspace.html`.
+- **Second factor required**: Background sends `passbolt.auth.redirect-to-mfa`. Rust injects the
+  session cookies into the Rendered webview and navigates it to
+  `DOMAIN/mfa/verify/PROVIDER?redirect=/` on the server. When the page load of the redirection
+  is detected (`mfa_service::has_mfa_completed`), Rust moves on to the workspace.
+- **Failure**: Background sends `passbolt.background.authentication-error`. If the account was
+  imported during this run and never signed in, `account_service::rollback_import` removes it
+  from the keyring and sends both webviews back to `import`. An account that already signed in
+  once is never removed by a failed attempt.

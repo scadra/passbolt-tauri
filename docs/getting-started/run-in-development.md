@@ -11,3 +11,13 @@ Build the two webviews, start the app with `tauri dev` and choose how much the R
 
 - The dependencies installed as in [Installation](installation.md).
 - Port `1420` free on `localhost` (see below why).
+
+## 1. Build the webviews
+
+```bash
+npm run build:webviews
+```
+
+`build:webviews` runs `npm run build` (webpack) in `apps/background-webview`, then in
+`apps/rendered-webview`, without `npm install`. Use `npm run build:all` instead the first time or
+after a dependency change.

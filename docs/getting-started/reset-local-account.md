@@ -54,3 +54,12 @@ echo 'Account deleted from keychain'
 ```
 
 You can also open **Keychain Access**, search for `com.passbolt.desktop` and delete both items.
+
+## Linux
+
+```bash
+secret-tool clear service com.passbolt.desktop username account-metadata
+secret-tool clear service com.passbolt.desktop username account-secret
+```
+
+Or delete both items in **Seahorse** (Passwords and Keys) or **KWalletManager**.

@@ -63,3 +63,17 @@ secret-tool clear service com.passbolt.desktop username account-secret
 ```
 
 Or delete both items in **Seahorse** (Passwords and Keys) or **KWalletManager**.
+
+## Windows
+
+The entries are Web Credentials of the `PasswordVault`. Open **Credential Manager**, then
+**Web Credentials**, and remove the two entries whose user name is `com.passbolt.desktop`. Or, in
+PowerShell:
+
+```powershell
+[void][Windows.Security.Credentials.PasswordVault, Windows.Security.Credentials, ContentType = WindowsRuntime]
+$vault = New-Object Windows.Security.Credentials.PasswordVault
+foreach ($resource in "account-metadata", "account-secret") {
+  $vault.Remove($vault.Retrieve($resource, "com.passbolt.desktop"))
+}
+```

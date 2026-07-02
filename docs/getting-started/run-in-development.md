@@ -46,3 +46,19 @@ webviews come from the `passbolt://` protocol. Vite, `@vitejs/plugin-react` and 
 root `package.json` are leftovers of the Tauri + React template that Tauri still starts. There is
 no hot reload of the webviews.
 :::
+
+## 3. Iterate
+
+| You changed | Do this |
+|---|---|
+| Rust code in `src-tauri/` | Save: `tauri dev` watches `src-tauri/`, recompiles and restarts the app. |
+| JavaScript in `apps/*/src` | Run `npm run build:webviews` (or `npm run build-watch` in the app folder), then restart the app. |
+| A dependency of a webview | `cd apps/<webview> && npm install`, rebuild, restart. |
+
+In a debug build, `rust-embed` reads the embedded folders from disk at runtime instead of from the
+binary, so a webview rebuild does not need a Rust recompilation. A release build embeds the files
+at compile time.
+
+Debug builds open the DevTools of both webviews at startup (`open_devtools()` under
+`#[cfg(debug_assertions)]` in `webview_service.rs`), and `.devtools(cfg!(debug_assertions))` keeps
+them disabled in release builds.

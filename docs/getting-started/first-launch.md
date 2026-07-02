@@ -89,3 +89,24 @@ allows no network origin but IPC.
   imported during this run and never signed in, `account_service::rollback_import` removes it
   from the keyring and sends both webviews back to `import`. An account that already signed in
   once is never removed by a failed attempt.
+
+## 3. Reach the workspace
+
+```mermaid
+sequenceDiagram
+  participant R as Rendered
+  participant Rust
+  participant B as Background
+  B->>Rust: passbolt.auth.after-login + passphrase
+  Rust->>B: navigate to index-workspace.html
+  B->>Rust: passbolt.background.is-ready
+  Rust->>B: passbolt.background.store-passphrase
+  Rust->>R: navigate to index-workspace.html
+  R->>Rust: passbolt.rendered.is-ready
+  Rust->>R: passbolt.background.is-ready
+  Rust->>B: passbolt.rendered.is-ready
+```
+
+The passphrase is handed over once (`AuthState::take_passphrase`) and Rendered only navigates
+after Background booted, so the workspace never starts without its worker. The window then shows
+the Passbolt workspace with the `ext_app.min.css` theme.

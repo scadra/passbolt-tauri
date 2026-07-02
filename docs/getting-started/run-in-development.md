@@ -21,3 +21,28 @@ npm run build:webviews
 `build:webviews` runs `npm run build` (webpack) in `apps/background-webview`, then in
 `apps/rendered-webview`, without `npm install`. Use `npm run build:all` instead the first time or
 after a dependency change.
+
+## 2. Start the app
+
+```bash
+npm run tauri:dev
+```
+
+Tauri then:
+
+1. Runs `beforeDevCommand` from `src-tauri/tauri.conf.json`: `npm run dev`, which starts Vite on
+   `http://localhost:1420` (`devUrl`). `vite.config.js` sets `strictPort: true`, so the command
+   fails if the port is taken.
+2. Compiles `src-tauri/` in debug mode and starts the binary.
+3. `main()` in `src-tauri/src/main.rs` calls `env_logger::init()`, registers the `passbolt://`
+   protocol, reads the OS keyring in `determine_initial_mode` and picks `import` or `auth`.
+4. `webview_service::create_webviews` opens the **Passbolt** window (label `rendered-webview`,
+   1024 x 768) and the hidden **Passbolt Background** window (label `background-webview`), each on
+   `passbolt://<uuid>.passbolt.localhost/apps/<webview>/index-<mode>.html`.
+
+:::note
+`tauri.conf.json` declares no window in `app.windows`, so nothing loads the Vite dev server: both
+webviews come from the `passbolt://` protocol. Vite, `@vitejs/plugin-react` and the React 18 of the
+root `package.json` are leftovers of the Tauri + React template that Tauri still starts. There is
+no hot reload of the webviews.
+:::

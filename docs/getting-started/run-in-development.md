@@ -133,3 +133,8 @@ The webpack configs differ in what they copy and rewrite:
   `react-router-dom` and `react-i18next` to its own `node_modules` so the styleguide uses React
   17; copies locales, `build/css/themes` to `dist/themes` and `src/fonts` to `dist/fonts`;
   rewrites `/webAccessibleResources/` to `/apps/rendered-webview/`.
+
+## Next steps
+
+- [First launch](first-launch.md): import an account kit and sign in.
+- [Reset the local account](reset-local-account.md): start over from the import screen.

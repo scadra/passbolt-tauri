@@ -6,3 +6,33 @@ sidebar_position: 6
 # Reset the local account
 
 Remove the stored account so that the next launch starts again on the account kit import screen.
+
+## What is stored, and where
+
+`src-tauri/src/services/keyring_service.rs` keeps the account in two entries of the OS credential
+store, under the service name `com.passbolt.desktop` (`KeyringService::default()`):
+
+| Entry | Constant | Contents |
+|---|---|---|
+| `account-metadata` | `METADATA_KEY` | JSON of `AccountMetadata`: `domain`, `user_id`, `username`, `first_name`, `last_name`, `security_token` (`code`, `color`, `textcolor`), `server_public_armored_key`, `user_public_armored_key`, `theme`, `locale`. |
+| `account-secret` | `SECRET_KEY` | JSON of `AccountSecret`: `user_id` and `user_private_armored_key`, the armored, passphrase-protected private key. |
+
+| OS | Backend | Entry |
+|---|---|---|
+| macOS | Keychain, `keyring` crate with `apple-native` | Generic password, service `com.passbolt.desktop`, account `account-metadata` or `account-secret`. |
+| Linux | Secret Service over D-Bus, `keyring` crate with `sync-secret-service` and `crypto-rust` | Item with the attributes `service` = `com.passbolt.desktop` and `username` = the entry name. |
+| Windows | WinRT `PasswordVault`, `windows` crate | Resource = the entry name, user name = `com.passbolt.desktop`. |
+
+The app decides its mode from `account-metadata` only: as long as that entry exists, it boots in
+`auth`.
+
+:::note
+The service name `com.passbolt.desktop` is not the bundle identifier of `tauri.conf.json`
+(`com.passbolt-desktops.app`). Look for the former in your credential store.
+:::
+
+:::caution
+Older notes mention a `debug-credentials` folder under `~/.local/share/com.passbolt.desktop/`
+for debug builds. The current code has no such fallback: debug and release builds both use the OS
+credential store.
+:::

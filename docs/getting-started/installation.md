@@ -130,3 +130,8 @@ cargo build --manifest-path=src-tauri/Cargo.toml
 
 The first build downloads and compiles every crate of `src-tauri/Cargo.lock`, which takes a few
 minutes.
+
+## Next steps
+
+- [Run in development](run-in-development.md): start the app with `npm run tauri:dev`.
+- [First launch](first-launch.md): import your account kit.

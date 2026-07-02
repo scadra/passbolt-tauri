@@ -36,3 +36,21 @@ Older notes mention a `debug-credentials` folder under `~/.local/share/com.passb
 for debug builds. The current code has no such fallback: debug and release builds both use the OS
 credential store.
 :::
+
+## macOS
+
+Run the script of the root `package.json`:
+
+```bash
+npm run account:delete:macos
+```
+
+It runs:
+
+```bash
+security delete-generic-password -s com.passbolt.desktop -a account-metadata
+security delete-generic-password -s com.passbolt.desktop -a account-secret
+echo 'Account deleted from keychain'
+```
+
+You can also open **Keychain Access**, search for `com.passbolt.desktop` and delete both items.

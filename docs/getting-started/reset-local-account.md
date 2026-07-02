@@ -77,3 +77,13 @@ foreach ($resource in "account-metadata", "account-secret") {
   $vault.Remove($vault.Retrieve($resource, "com.passbolt.desktop"))
 }
 ```
+
+## What the app removes by itself
+
+- **Failed first sign-in**: `account_service::rollback_import` calls
+  `KeyringService::remove_account()` when Background reports `passbolt.background.authentication-error`
+  and the account was imported during this run and never signed in.
+- **Sign out**: keeps the account. `auth_service::logout` clears the session cookies
+  (`CookieState`) and goes back to `auth`.
+
+There is no "remove this account" action in the app today.

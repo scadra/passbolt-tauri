@@ -41,3 +41,10 @@ flowchart LR
 ```
 
 The security model behind these choices is in the [security section](../security/README.md).
+
+## Next steps
+
+- [Overview](overview.md)
+- [IPC](../ipc/README.md)
+- [Webviews](../webviews/README.md)
+- [Services](../services/README.md)

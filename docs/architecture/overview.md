@@ -105,3 +105,17 @@ flowchart TB
 | Background entry points | `apps/background-webview/index-{import,auth,workspace}.js` | Load the polyfills, then start `MainImport`, `MainAuth` or `MainWorkspace`. |
 | IPC client | `apps/*/src/shared/IPCHandler.js` | `emit`, `on`, `once`, `request` over Tauri events. |
 | Isolation hook | `src/isolation/index.js` | Filters every IPC call before it leaves a webview. |
+
+## Design principles
+
+- **Separation of secrets.** The private key, the passphrase and the decrypted secrets live only in Background, which shows nothing to the user. Rendered displays them only when Background sends them for display.
+- **Rust is the router and the gatekeeper.** Rust checks who sent a message (per-webview listeners), what it is (topic whitelist), and whether a response is expected (one-shot request IDs).
+- **Unique origins.** Each webview has its own random origin, `passbolt://UUID.passbolt.localhost`, so neither can load or navigate to the other's resources.
+- **Everything embedded.** The JS bundles are compiled into the binary with `rust-embed`; nothing is loaded from disk or the network at run time.
+- **Mode by page.** The application has three modes (import, auth, workspace), each with its own pair of bundles; changing mode means navigating both webviews to new `index-*.html` pages.
+
+:::note
+The architecture mirrors a former Windows (WinUI 3 / C#) implementation. Many Rust comments name their C# equivalent, such as `MainController.RenderedNavigationStarting`.
+:::
+
+The security model built on these principles is described in the [security section](../security/README.md).

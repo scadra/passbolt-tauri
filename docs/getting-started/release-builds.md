@@ -59,3 +59,35 @@ What changes in a release binary, from `cfg!(debug_assertions)` in the code:
 - The `eprintln!` diagnostics (`[PROTO]`, `[LOCK]`, `[HTTP]`, the `diag_log!` macro) are compiled
   out. `[MFA_PERF]` lines still print.
 - `rust-embed` serves the files from the binary, not from disk.
+
+## Bundle configuration
+
+```json title="src-tauri/tauri.conf.json"
+{
+  "productName": "passbolt-desktops",
+  "version": "0.1.0",
+  "identifier": "com.passbolt-desktops.app",
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}
+```
+
+`"targets": "all"` builds every bundle format Tauri supports on the host:
+
+| Host | Bundles |
+|---|---|
+| macOS | `.app` and `.dmg` |
+| Windows | `.msi` (WiX) and the NSIS `-setup.exe` |
+| Linux | `.deb`, `.rpm` and `.AppImage` |
+
+You find them under `src-tauri/target/release/bundle/`, one folder per format. Build one format
+only with `npm run tauri -- build --bundles dmg` (or `deb`, `msi`, ...).

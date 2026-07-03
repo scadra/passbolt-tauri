@@ -103,3 +103,23 @@ Regenerate the whole set from the 2048 x 2048 `app-icon.png` at the root of the 
 ```bash
 npm run tauri -- icon app-icon.png
 ```
+
+## Versions and names
+
+The version lives in two places that you bump together: `version` in `src-tauri/tauri.conf.json`
+and in `src-tauri/Cargo.toml` (both `0.1.0` today). The webviews have their own versions
+(`background-webview` 2.1.0, `rendered-webview` 2.0.1); `AppImport.js` passes the one of
+`apps/rendered-webview/package.json` to the UI as `extensionVersion`.
+
+:::caution
+Before you ship a build, check these points, which the repository does not cover yet:
+
+- **Signing**: no macOS signing identity or notarization and no Windows certificate is
+  configured in `tauri.conf.json`. Unsigned builds trigger Gatekeeper and SmartScreen warnings.
+- **Webpack mode**: both `webpack.config.js` set `mode: 'development'`, so the release binary
+  embeds unminified bundles with source maps (`inline-source-map` for Rendered,
+  `cheap-module-source-map` for Background).
+- **Names**: `productName` (`passbolt-desktops`) and `identifier` (`com.passbolt-desktops.app`)
+  are placeholders, and `Cargo.toml` still has the template `authors`.
+- **Linux hardening**: `apply_linux_settings` in `webview_security.rs` is a stub.
+:::

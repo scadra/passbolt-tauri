@@ -91,3 +91,15 @@ What changes in a release binary, from `cfg!(debug_assertions)` in the code:
 
 You find them under `src-tauri/target/release/bundle/`, one folder per format. Build one format
 only with `npm run tauri -- build --bundles dmg` (or `deb`, `msi`, ...).
+
+## Icons
+
+`bundle.icon` lists five files of `src-tauri/icons/`: the PNGs for Linux, `icon.icns` for macOS
+and `icon.ico` for Windows. The folder also holds the Windows Store logos (`Square*Logo.png`,
+`StoreLogo.png`) and `android/` and `ios/` sets, which the desktop bundles do not use.
+
+Regenerate the whole set from the 2048 x 2048 `app-icon.png` at the root of the repository:
+
+```bash
+npm run tauri -- icon app-icon.png
+```

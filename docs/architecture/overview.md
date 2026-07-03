@@ -78,3 +78,30 @@ flowchart TB
   BTS --- STATE
   PROTO --- STATE
 ```
+
+## Components and responsibilities
+
+### Rust core
+
+| Component | File | Responsibility |
+|---|---|---|
+| Bootstrap | `src-tauri/src/main.rs` | Reads the isolation schema, registers the `passbolt://` protocol, picks the first mode, spawns the webview creation. |
+| Configuration | `src-tauri/src/config.rs` | Protocol scheme, domain suffix, webview labels, IPC event names, native topic constants, platform URL helpers. |
+| Webview factory | `src-tauri/src/services/webview_service.rs` | Builds both `WebviewWindow`s, wires navigation guards, page-load tracking, hardening and IPC listeners. |
+| Navigation | `src-tauri/src/services/navigation_service.rs` | Navigation guards, mode switches of both webviews, external links. |
+| IPC entry | `src-tauri/src/services/ipc_listener_service.rs` | One `webview.listen()` per webview, on two distinct event names. The event names, not an authenticated sender, tell Rust where a message comes from: see the security section. |
+| Rendered router | `src-tauri/src/services/rendered_topic_service.rs` | Checks the topic against `AllowedTopics`, registers request IDs, forwards to Background. |
+| Background router | `src-tauri/src/services/background_topic_service.rs` | Handles the native topics of Background (ready signals, login, import, settings, HTTP, cookies, clipboard, downloads) and forwards events and responses to Rendered. |
+| Domain services | `auth_service.rs`, `account_service.rs`, `settings_service.rs`, `mfa_service.rs`, `rbac_service.rs`, `cookie_service.rs`, `clipboard_service.rs`, `download_service.rs`, `asset_service.rs`, `http_fetch_service.rs` | Login, import, logout, MFA, settings writes, RBAC, cookies, clipboard, downloads, assets, HTTP proxy. |
+| Content | `protocol_service.rs`, `local_folder_service.rs` | Serves the embedded bundles and generates each `index-*.html` with its CSP. |
+| Credentials | `keyring_service.rs` | Reads and writes `account-metadata` and `account-secret` in the OS keyring. |
+| State | `src-tauri/src/state/` | `AppState` and its five sub-states, shared by every handler. |
+
+### Webviews
+
+| Part | Folder | Responsibility |
+|---|---|---|
+| Rendered entry points | `apps/rendered-webview/index-{import,auth,workspace}.js` | Mount `AppImport`, `AppAuthentication` or `AppWorkspace` with an `IPCHandler` port. |
+| Background entry points | `apps/background-webview/index-{import,auth,workspace}.js` | Load the polyfills, then start `MainImport`, `MainAuth` or `MainWorkspace`. |
+| IPC client | `apps/*/src/shared/IPCHandler.js` | `emit`, `on`, `once`, `request` over Tauri events. |
+| Isolation hook | `src/isolation/index.js` | Filters every IPC call before it leaves a webview. |

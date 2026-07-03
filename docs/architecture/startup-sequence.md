@@ -23,3 +23,27 @@ This page follows the application from `main()` to the moment both webviews are 
 | Protocol | `.register_asynchronous_uri_scheme_protocol("passbolt", ...)` | Each request is answered by `protocol_service.handle_request(&url, &state)`. |
 | Setup | `.setup(...)` | See the next step. |
 | Run | `.run(context)` | Enters the event loop; an error aborts with `error while running tauri application`. |
+
+## 2. Choose the first mode
+
+The `setup` closure stores the isolation schema in `state.navigation`, then calls `determine_initial_mode()`:
+
+```rust title="src-tauri/src/main.rs"
+let keyring = KeyringService::default();
+let mode = if let Some(metadata) = keyring.get_account_metadata() {
+    state.credentials.set_metadata(metadata.clone());
+    state.navigation.set_trusted_domain(metadata.domain.clone());
+    // Also cache secret to avoid a second keyring prompt
+    if let Some(secret) = keyring.get_account_secret() {
+        state.credentials.set_secret(secret);
+    }
+    AppMode::Auth
+} else {
+    AppMode::Import
+};
+```
+
+- An account in the keyring means **auth** mode, with the trusted domain set and both keyring entries cached in `CredentialCache`.
+- No account means **import** mode.
+
+The keyring is read once here; on macOS, this is when the Keychain may ask the user for access.

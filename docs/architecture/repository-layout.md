@@ -103,3 +103,9 @@ Each service is documented in the [services section](../services/README.md).
 ### `tests/`
 
 `tests/models.rs`, `tests/services.rs`, `tests/state.rs` and `tests/security.rs` are integration test crates; each includes the files of its folder (`tests/services/protocol_service.rs`, `tests/state/credential_cache.rs`, ...). Some services also have unit tests in their own file. Run them all with `cargo test --manifest-path=src-tauri/Cargo.toml`.
+
+## Related
+
+- [Overview](overview.md)
+- [Tauri configuration](tauri-configuration.md)
+- [Contributing](../contributing/README.md)

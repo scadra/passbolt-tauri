@@ -47,3 +47,18 @@ let mode = if let Some(metadata) = keyring.get_account_metadata() {
 - No account means **import** mode.
 
 The keyring is read once here; on macOS, this is when the Keychain may ask the user for access.
+
+## 3. Create the webviews
+
+`setup` reads both UUIDs, then spawns `webview_service::create_webviews(&app_handle, &mode, &rv_uuid, &bg_uuid)` on `tauri::async_runtime` and returns at once, so the event loop starts without waiting for the webviews. A failure is logged as `[Setup] Failed to create webviews`.
+
+`create_webviews` builds the Rendered webview first, then the Background webview. For each one:
+
+1. Build the URL `passbolt://UUID.passbolt.localhost/apps/WEBVIEW/index-MODE.html` with `build_webview_url()`.
+2. Build a `WebviewWindow` with `visible(false)`, `devtools(cfg!(debug_assertions))`, and the `on_navigation`, `on_new_window` and `on_page_load` handlers.
+3. Harden it with `webview_security::harden()`.
+4. Register its IPC listener with `ipc_listener_service::register_rendered_listener()` or `register_background_listener()`.
+5. In debug builds, open the devtools.
+6. Show the Rendered window. The Background window stays hidden.
+
+Details are on [Webview lifecycle and navigation](webview-lifecycle.md).

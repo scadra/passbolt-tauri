@@ -32,3 +32,30 @@ Tauri then:
 
 To try the release profile without bundling, run `npm run tauri:dev:release`
 (`tauri dev -- --release`).
+
+## The release profile
+
+`src-tauri/Cargo.toml` tunes the release build for size:
+
+```toml title="src-tauri/Cargo.toml"
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+```
+
+| Setting | Effect |
+|---|---|
+| `panic = "abort"` | A panic stops the process instead of unwinding. |
+| `codegen-units = 1`, `lto = true` | Whole-program optimization: smaller and faster, slower to compile. |
+| `opt-level = "s"` | Optimize for size. |
+| `strip = true` | Remove symbols from the binary. |
+
+What changes in a release binary, from `cfg!(debug_assertions)` in the code:
+
+- DevTools are disabled on both webviews (`.devtools(false)`), and not opened at startup.
+- The `eprintln!` diagnostics (`[PROTO]`, `[LOCK]`, `[HTTP]`, the `diag_log!` macro) are compiled
+  out. `[MFA_PERF]` lines still print.
+- `rust-embed` serves the files from the binary, not from disk.

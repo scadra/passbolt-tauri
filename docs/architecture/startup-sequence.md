@@ -62,3 +62,9 @@ The keyring is read once here; on macOS, this is when the Keychain may ask the u
 6. Show the Rendered window. The Background window stays hidden.
 
 Details are on [Webview lifecycle and navigation](webview-lifecycle.md).
+
+## 4. Load the pages
+
+Each webview requests its `index-MODE.html` from the `passbolt://` handler, which generates the page with its CSP, then the JS bundle, the stylesheet manager (Rendered only), themes, fonts and images. See [The passbolt:// protocol](protocol-and-content-serving.md).
+
+`on_page_load` sets `rendered_page_loaded` or `background_page_loaded` to `false` when a page starts and to `true` when it finishes. Rust does not emit to a webview whose page is not loaded.

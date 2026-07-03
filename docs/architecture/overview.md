@@ -119,3 +119,11 @@ The architecture mirrors a former Windows (WinUI 3 / C#) implementation. Many Ru
 :::
 
 The security model built on these principles is described in the [security section](../security/README.md).
+
+## Related
+
+- [Repository layout](repository-layout.md)
+- [Startup sequence](startup-sequence.md)
+- [Modes](modes.md)
+- [IPC](../ipc/README.md)
+- [Webviews](../webviews/README.md)

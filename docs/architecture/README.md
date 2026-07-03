@@ -25,3 +25,19 @@ The application runs in one of three modes, **import**, **auth** and **workspace
 | [Tauri configuration](tauri-configuration.md) | `tauri.conf.json`, capabilities, the isolation pattern, plugins, `Cargo.toml`, keyring backends. |
 | [Account lifecycle](account-lifecycle.md) | Import, sign-in, MFA, workspace, logout and session expiry, end to end. |
 | [Error handling and logging](error-handling-and-logging.md) | `AppError`, how failures are reported, log prefixes and levels. |
+
+## At a glance
+
+```mermaid
+flowchart LR
+  RV["Rendered webview: React UI"] -- "rendered-ipc-message" --> RUST["Rust core"]
+  RUST -- "rendered-ipc-forward" --> RV
+  BG["Background webview: extension + OpenPGP"] -- "background-ipc-message" --> RUST
+  RUST -- "background-ipc-forward" --> BG
+  RUST -- "passbolt:// pages and bundles" --> RV
+  RUST -- "passbolt:// pages and bundles" --> BG
+  RUST -- "HTTPS proxy" --> SRV[("Passbolt server")]
+  RUST -- "account-metadata, account-secret" --> KR[("OS keyring")]
+```
+
+The security model behind these choices is in the [security section](../security/README.md).

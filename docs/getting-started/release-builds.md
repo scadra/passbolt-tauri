@@ -123,3 +123,9 @@ Before you ship a build, check these points, which the repository does not cover
   are placeholders, and `Cargo.toml` still has the template `authors`.
 - **Linux hardening**: `apply_linux_settings` in `webview_security.rs` is a stub.
 :::
+
+## Related
+
+- [Run in development](run-in-development.md): the debug build and its log levels.
+- [Security](../security/README.md): what the release build hardens.
+- [Contributing](../contributing/README.md): tests to run before a release.

@@ -1,6 +1,7 @@
 mod services {
     mod background_topic;
     mod download_service;
+    mod http_fetch_service;
     mod ipc_listener_service;
     mod keyring_service;
     mod local_folder_service;

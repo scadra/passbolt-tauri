@@ -38,6 +38,17 @@ pub fn classify_origin(url: &str, trusted_domain: Option<&str>) -> Option<Reques
     None
 }
 
+/// The `Cookie` header to attach to a request, if any.
+///
+/// The cookie jar holds the session of the Passbolt server: it is attached to
+/// requests going there, and to no other host.
+pub fn session_cookie_header(origin: RequestOrigin, cookies: &CookieState) -> Option<String> {
+    match origin {
+        RequestOrigin::Trusted => cookies.to_cookie_header(),
+        RequestOrigin::PwnedPasswords => None,
+    }
+}
+
 /// Handle a fetch request received via IPC from the Background webview.
 ///
 /// Returns a `FetchResponse` containing the HTTP status, headers, and body.
@@ -53,7 +64,7 @@ pub async fn handle_fetch(
 
     // Origin check — compare parsed host+scheme, not string prefix.
     // Prevents SSRF where "https://trusted.com.attacker.com" passes a starts_with check.
-    let Some(_origin) = classify_origin(&request.url, trusted_domain) else {
+    let Some(origin) = classify_origin(&request.url, trusted_domain) else {
         if cfg!(debug_assertions) {
             eprintln!("[HTTP] !!! BLOCKED untrusted domain: {} (trusted={:?})", request.url, trusted_domain);
         }
@@ -81,8 +92,8 @@ pub async fn handle_fetch(
         req_builder = req_builder.header(key, value);
     }
 
-    // Inject stored cookies (session, CSRF token, etc.)
-    if let Some(cookie_header) = cookies.to_cookie_header() {
+    // Inject stored cookies (session, CSRF token, etc.) for the Passbolt server only.
+    if let Some(cookie_header) = session_cookie_header(origin, cookies) {
         req_builder = req_builder.header("cookie", &cookie_header);
     }
 
@@ -187,6 +198,24 @@ mod tests {
             classify_origin("https://passbolt.example.com.attacker.example/", Some(TRUSTED)),
             None
         );
+    }
+
+    #[test]
+    fn test_session_cookies_go_to_the_trusted_domain() {
+        let cookies = CookieState::default();
+        cookies.set_cookie("passbolt_session", "abc");
+        assert_eq!(
+            session_cookie_header(RequestOrigin::Trusted, &cookies),
+            Some("passbolt_session=abc".to_string())
+        );
+    }
+
+    #[test]
+    fn test_session_cookies_never_go_to_pwnedpasswords() {
+        let cookies = CookieState::default();
+        cookies.set_cookie("passbolt_session", "abc");
+        cookies.set_cookie("csrfToken", "def");
+        assert_eq!(session_cookie_header(RequestOrigin::PwnedPasswords, &cookies), None);
     }
 
     #[test]

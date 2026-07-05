@@ -12,6 +12,32 @@ use crate::state::cookie_state::CookieState;
 
 const PWNEDPASSWORDS_URL: &str = "https://api.pwnedpasswords.com";
 
+/// Where an allowed request is going.
+///
+/// The two destinations do not get the same treatment: the Passbolt server
+/// receives the session, a third party never does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RequestOrigin {
+    /// The Passbolt server of the current account.
+    Trusted,
+    /// The pwned passwords range API, the only third party allowed.
+    PwnedPasswords,
+}
+
+/// Classify the destination of a request, or `None` when it is not allowed.
+pub fn classify_origin(url: &str, trusted_domain: Option<&str>) -> Option<RequestOrigin> {
+    let is_trusted = trusted_domain
+        .map(|domain| super::url_validation::is_trusted_origin(url, domain))
+        .unwrap_or(false);
+    if is_trusted {
+        return Some(RequestOrigin::Trusted);
+    }
+    if super::url_validation::is_trusted_origin(url, PWNEDPASSWORDS_URL) {
+        return Some(RequestOrigin::PwnedPasswords);
+    }
+    None
+}
+
 /// Handle a fetch request received via IPC from the Background webview.
 ///
 /// Returns a `FetchResponse` containing the HTTP status, headers, and body.
@@ -25,19 +51,14 @@ pub async fn handle_fetch(
         eprintln!("[HTTP] >>> {} {} headers={}", request.method, request.url, request.headers.len());
     }
 
-    // Trusted domain check — compare parsed host+scheme, not string prefix.
+    // Origin check — compare parsed host+scheme, not string prefix.
     // Prevents SSRF where "https://trusted.com.attacker.com" passes a starts_with check.
-    let is_trusted = trusted_domain
-        .map(|domain| super::url_validation::is_trusted_origin(&request.url, domain))
-        .unwrap_or(false);
-    let is_pwnedpasswords = super::url_validation::is_trusted_origin(&request.url, PWNEDPASSWORDS_URL);
-
-    if !is_trusted && !is_pwnedpasswords {
+    let Some(_origin) = classify_origin(&request.url, trusted_domain) else {
         if cfg!(debug_assertions) {
             eprintln!("[HTTP] !!! BLOCKED untrusted domain: {} (trusted={:?})", request.url, trusted_domain);
         }
         return FetchResponse::error(403, &format!("Unauthorized domain: {}", request.url));
-    }
+    };
 
     // Parse method
     let method: reqwest::Method = match request.method.parse() {
@@ -123,4 +144,53 @@ pub async fn handle_fetch(
     }
 
     FetchResponse::new(status, resp_headers, resp_body)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TRUSTED: &str = "https://passbolt.example.com";
+
+    #[test]
+    fn test_classify_trusted_domain() {
+        assert_eq!(
+            classify_origin("https://passbolt.example.com/users/me.json", Some(TRUSTED)),
+            Some(RequestOrigin::Trusted)
+        );
+    }
+
+    #[test]
+    fn test_classify_pwnedpasswords() {
+        assert_eq!(
+            classify_origin("https://api.pwnedpasswords.com/range/5BAA6", Some(TRUSTED)),
+            Some(RequestOrigin::PwnedPasswords)
+        );
+    }
+
+    #[test]
+    fn test_classify_pwnedpasswords_without_account() {
+        assert_eq!(
+            classify_origin("https://api.pwnedpasswords.com/range/5BAA6", None),
+            Some(RequestOrigin::PwnedPasswords)
+        );
+    }
+
+    #[test]
+    fn test_classify_unknown_host_is_refused() {
+        assert_eq!(classify_origin("https://attacker.example/steal", Some(TRUSTED)), None);
+    }
+
+    #[test]
+    fn test_classify_lookalike_host_is_refused() {
+        assert_eq!(
+            classify_origin("https://passbolt.example.com.attacker.example/", Some(TRUSTED)),
+            None
+        );
+    }
+
+    #[test]
+    fn test_classify_without_trusted_domain_is_refused() {
+        assert_eq!(classify_origin("https://passbolt.example.com/", None), None);
+    }
 }

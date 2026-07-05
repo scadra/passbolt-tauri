@@ -18,6 +18,32 @@ use crate::state::cookie_state::CookieState;
 
 const PWNEDPASSWORDS_URL: &str = "https://api.pwnedpasswords.com";
 
+/// Where an allowed request is going.
+///
+/// The two destinations do not get the same treatment: the Passbolt server
+/// receives the session, a third party never does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RequestOrigin {
+    /// The Passbolt server of the current account.
+    Trusted,
+    /// The pwned passwords range API, the only third party allowed.
+    PwnedPasswords,
+}
+
+/// Classify the destination of a request, or `None` when it is not allowed.
+pub fn classify_origin(url: &str, trusted_domain: Option<&str>) -> Option<RequestOrigin> {
+    let is_trusted = trusted_domain
+        .map(|domain| super::url_validation::is_trusted_origin(url, domain))
+        .unwrap_or(false);
+    if is_trusted {
+        return Some(RequestOrigin::Trusted);
+    }
+    if super::url_validation::is_trusted_origin(url, PWNEDPASSWORDS_URL) {
+        return Some(RequestOrigin::PwnedPasswords);
+    }
+    None
+}
+
 /// Handle HTTP fetch IPC request from Background.
 pub fn handle_fetch_from_ipc(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
     let request_id = match &ipc.request_id {
@@ -79,17 +105,12 @@ pub async fn handle_fetch(
     }
 
     // SSRF prevention: compare parsed host+scheme, not string prefix.
-    let is_trusted = trusted_domain
-        .map(|domain| super::url_validation::is_trusted_origin(&request.url, domain))
-        .unwrap_or(false);
-    let is_pwnedpasswords = super::url_validation::is_trusted_origin(&request.url, PWNEDPASSWORDS_URL);
-
-    if !is_trusted && !is_pwnedpasswords {
+    let Some(_origin) = classify_origin(&request.url, trusted_domain) else {
         if cfg!(debug_assertions) {
             eprintln!("[HTTP] !!! BLOCKED untrusted domain: {} (trusted={:?})", request.url, trusted_domain);
         }
         return FetchResponse::error(403, &format!("Unauthorized domain: {}", request.url));
-    }
+    };
 
     // Parse method
     let method: reqwest::Method = match request.method.parse() {

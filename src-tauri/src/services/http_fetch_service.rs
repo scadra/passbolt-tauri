@@ -55,6 +55,26 @@ pub fn session_cookie_header(origin: RequestOrigin, cookies: &CookieState) -> Op
     }
 }
 
+/// Request headers that identify the user to the Passbolt server.
+const CREDENTIAL_HEADERS: [&str; 4] = ["cookie", "authorization", "proxy-authorization", "x-csrf-token"];
+
+/// The request headers to forward to the destination.
+///
+/// The Passbolt server gets them all. A third party gets none of the headers
+/// that carry the session or the CSRF token, whatever the caller asked for.
+pub fn forwardable_headers(
+    origin: RequestOrigin,
+    headers: &HashMap<String, String>,
+) -> Vec<(&String, &String)> {
+    headers
+        .iter()
+        .filter(|(name, _value)| {
+            origin == RequestOrigin::Trusted
+                || !CREDENTIAL_HEADERS.contains(&name.to_ascii_lowercase().as_str())
+        })
+        .collect()
+}
+
 /// Handle HTTP fetch IPC request from Background.
 pub fn handle_fetch_from_ipc(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
     let request_id = match &ipc.request_id {
@@ -140,7 +160,7 @@ pub async fn handle_fetch(
     // Shared client for connection pooling
     let mut req_builder = client.request(method.clone(), &request.url);
 
-    for (key, value) in &request.headers {
+    for (key, value) in forwardable_headers(origin, &request.headers) {
         req_builder = req_builder.header(key, value);
     }
 

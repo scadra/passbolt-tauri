@@ -44,6 +44,17 @@ pub fn classify_origin(url: &str, trusted_domain: Option<&str>) -> Option<Reques
     None
 }
 
+/// The `Cookie` header to attach to a request, if any.
+///
+/// The cookie jar holds the session of the Passbolt server: it is attached to
+/// requests going there, and to no other host.
+pub fn session_cookie_header(origin: RequestOrigin, cookies: &CookieState) -> Option<String> {
+    match origin {
+        RequestOrigin::Trusted => cookies.to_cookie_header(),
+        RequestOrigin::PwnedPasswords => None,
+    }
+}
+
 /// Handle HTTP fetch IPC request from Background.
 pub fn handle_fetch_from_ipc(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
     let request_id = match &ipc.request_id {
@@ -105,7 +116,7 @@ pub async fn handle_fetch(
     }
 
     // SSRF prevention: compare parsed host+scheme, not string prefix.
-    let Some(_origin) = classify_origin(&request.url, trusted_domain) else {
+    let Some(origin) = classify_origin(&request.url, trusted_domain) else {
         if cfg!(debug_assertions) {
             eprintln!("[HTTP] !!! BLOCKED untrusted domain: {} (trusted={:?})", request.url, trusted_domain);
         }
@@ -133,8 +144,8 @@ pub async fn handle_fetch(
         req_builder = req_builder.header(key, value);
     }
 
-    // Inject stored cookies (session, CSRF token, etc.)
-    if let Some(cookie_header) = cookies.to_cookie_header() {
+    // Inject stored cookies (session, CSRF token, etc.) for the Passbolt server only.
+    if let Some(cookie_header) = session_cookie_header(origin, cookies) {
         req_builder = req_builder.header("cookie", &cookie_header);
     }
 

@@ -49,6 +49,26 @@ pub fn session_cookie_header(origin: RequestOrigin, cookies: &CookieState) -> Op
     }
 }
 
+/// Request headers that identify the user to the Passbolt server.
+const CREDENTIAL_HEADERS: [&str; 4] = ["cookie", "authorization", "proxy-authorization", "x-csrf-token"];
+
+/// The request headers to forward to the destination.
+///
+/// The Passbolt server gets them all. A third party gets none of the headers
+/// that carry the session or the CSRF token, whatever the caller asked for.
+pub fn forwardable_headers(
+    origin: RequestOrigin,
+    headers: &HashMap<String, String>,
+) -> Vec<(&String, &String)> {
+    headers
+        .iter()
+        .filter(|(name, _value)| {
+            origin == RequestOrigin::Trusted
+                || !CREDENTIAL_HEADERS.contains(&name.to_ascii_lowercase().as_str())
+        })
+        .collect()
+}
+
 /// Handle a fetch request received via IPC from the Background webview.
 ///
 /// Returns a `FetchResponse` containing the HTTP status, headers, and body.
@@ -88,7 +108,7 @@ pub async fn handle_fetch(
     // Reuse the shared client — connection pooling (TLS session, TCP socket)
     let mut req_builder = client.request(method.clone(), &request.url);
 
-    for (key, value) in &request.headers {
+    for (key, value) in forwardable_headers(origin, &request.headers) {
         req_builder = req_builder.header(key, value);
     }
 
@@ -216,6 +236,33 @@ mod tests {
         cookies.set_cookie("passbolt_session", "abc");
         cookies.set_cookie("csrfToken", "def");
         assert_eq!(session_cookie_header(RequestOrigin::PwnedPasswords, &cookies), None);
+    }
+
+    fn headers(pairs: &[(&str, &str)]) -> HashMap<String, String> {
+        pairs
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn test_all_headers_are_forwarded_to_the_trusted_domain() {
+        let request_headers = headers(&[("X-CSRF-Token", "token"), ("Accept", "application/json")]);
+        assert_eq!(forwardable_headers(RequestOrigin::Trusted, &request_headers).len(), 2);
+    }
+
+    #[test]
+    fn test_credential_headers_are_not_forwarded_to_pwnedpasswords() {
+        let request_headers = headers(&[
+            ("X-CSRF-Token", "token"),
+            ("Cookie", "passbolt_session=abc"),
+            ("Authorization", "Bearer abc"),
+            ("Proxy-Authorization", "Basic abc"),
+            ("Accept", "text/plain"),
+        ]);
+        let forwarded = forwardable_headers(RequestOrigin::PwnedPasswords, &request_headers);
+        assert_eq!(forwarded.len(), 1);
+        assert_eq!(forwarded[0].0, "Accept");
     }
 
     #[test]

@@ -26,3 +26,11 @@ A mode is a pair of pages. Each webview loads its own `index-MODE.html`:
 | Workspace | `apps/rendered-webview/index-workspace.html`, `dist/rendered-workspace.js` | `apps/background-webview/index-workspace.html`, `dist/background-workspace.js` |
 
 The HTML pages do not exist on disk: `ProtocolService` generates them, and the mode comes from the requested file name (`parse_index_mode()`), not from the state. See [The passbolt:// protocol](protocol-and-content-serving.md).
+
+## What each Background main does
+
+| Main | On start | Registers |
+|---|---|---|
+| `MainImport` | Clears `localStorage` | `AuthImportEvents` (`passbolt.background.verify-account-kit`, `passbolt.auth-import.verify-passphrase`, `passbolt.auth-import.import-account`), `PownedPasswordEvents` |
+| `MainAuth` | Waits for `passbolt.account.set-current`, clears `localStorage` except the `resourceGridUserSetting-*` keys, runs `DesktopSetAccountController` | `AuthEvents`, `ConfigEvents`, `LocaleEvents`, `DesktopEvents`, `OrganizationSettingsEvents` |
+| `MainWorkspace` | Listens for the account kit at once, initialises storage and `Config`, checks the account (`ensureWorkspaceAccount`), republishes `_passbolt_data` | 34 event groups from the extension and the desktop, then sends `passbolt.background.is-ready`, starts the session check loop, `KeepSessionAliveService` and the alarms |

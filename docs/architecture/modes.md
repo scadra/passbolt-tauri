@@ -108,3 +108,10 @@ This avoids showing an empty workspace while Background loads, and it lets Backg
 ### Reload
 
 `passbolt.tab.reload` comes from the retry button of the unexpected error screen. `handle_reload()` cannot reload the current URL, because React Router paths like `/app/passwords` are not real files, so it navigates both webviews to `index-MODE.html` of the current mode.
+
+## Related
+
+- [Startup sequence](startup-sequence.md)
+- [Webview lifecycle and navigation](webview-lifecycle.md)
+- [Account lifecycle](account-lifecycle.md)
+- [Webviews](../webviews/README.md)

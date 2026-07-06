@@ -75,6 +75,31 @@ pub fn forwardable_headers(
         .collect()
 }
 
+/// Store the cookies a response sets.
+///
+/// Only the Passbolt server may write to the cookie jar: a cookie set by a
+/// third party would otherwise be sent back to the Passbolt server as if it
+/// were part of its session.
+pub fn harvest_cookies<'a>(
+    origin: RequestOrigin,
+    set_cookie_values: impl Iterator<Item = &'a str>,
+    cookies: &CookieState,
+) {
+    if origin != RequestOrigin::Trusted {
+        return;
+    }
+    for cookie_str in set_cookie_values {
+        if let Some(name_value) = cookie_str.split(';').next() {
+            if let Some((name, value)) = name_value.split_once('=') {
+                cookies.set_cookie(name.trim(), value.trim());
+                if cfg!(debug_assertions) {
+                    eprintln!("[HTTP] Cookie harvested: {}={}", name.trim(), &value.trim()[..value.trim().len().min(20)]);
+                }
+            }
+        }
+    }
+}
+
 /// Handle HTTP fetch IPC request from Background.
 pub fn handle_fetch_from_ipc(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
     let request_id = match &ipc.request_id {
@@ -188,19 +213,13 @@ pub async fn handle_fetch(
 
     let status = response.status().as_u16();
 
-    // Extract Set-Cookie headers
-    for header_value in response.headers().get_all("set-cookie").iter() {
-        if let Ok(cookie_str) = header_value.to_str() {
-            if let Some(name_value) = cookie_str.split(';').next() {
-                if let Some((name, val)) = name_value.split_once('=') {
-                    cookies.set_cookie(name.trim(), val.trim());
-                    if cfg!(debug_assertions) {
-                        eprintln!("[HTTP] Cookie harvested: {}={}", name.trim(), &val.trim()[..val.len().min(20)]);
-                    }
-                }
-            }
-        }
-    }
+    // Extract Set-Cookie headers, from the Passbolt server only
+    let set_cookie_values = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|header_value| header_value.to_str().ok());
+    harvest_cookies(origin, set_cookie_values, cookies);
 
     // Collect response headers
     let mut resp_headers = HashMap::new();

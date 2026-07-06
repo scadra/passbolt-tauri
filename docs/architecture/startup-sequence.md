@@ -68,3 +68,52 @@ Details are on [Webview lifecycle and navigation](webview-lifecycle.md).
 Each webview requests its `index-MODE.html` from the `passbolt://` handler, which generates the page with its CSP, then the JS bundle, the stylesheet manager (Rendered only), themes, fonts and images. See [The passbolt:// protocol](protocol-and-content-serving.md).
 
 `on_page_load` sets `rendered_page_loaded` or `background_page_loaded` to `false` when a page starts and to `true` when it finishes. Rust does not emit to a webview whose page is not loaded.
+
+## 5. Ready handshake
+
+Both webviews announce themselves, and Rust tells each one when the other is ready.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Main as main.rs setup
+  participant WS as webview_service
+  participant RV as Rendered webview
+  participant Rust as Rust topic services
+  participant BG as Background webview
+  participant KR as OS keyring
+
+  Main->>KR: get_account_metadata, get_account_secret
+  KR-->>Main: account or nothing
+  Main->>Main: set mode Auth or Import, cache credentials
+  Main->>WS: spawn create_webviews
+  WS->>RV: build hidden, harden, listen, show
+  WS->>BG: build hidden, harden, listen
+  RV->>Rust: GET index-MODE.html and bundles via passbolt://
+  BG->>Rust: GET index-MODE.html and bundles via passbolt://
+  Note over Rust: on_page_load Finished sets page_loaded flags
+  BG->>Rust: passbolt.background.listener-ready
+  Rust->>Rust: send_account_kit from CredentialCache
+  Rust->>BG: passbolt.account.set-current with requestId
+  BG->>BG: store account, Config.init
+  BG->>Rust: passbolt.background.is-ready
+  Rust->>Rust: background_ready = true, resolve SAVE_ACCOUNT, deliver passphrase if cached
+  RV->>Rust: passbolt.rendered.is-ready
+  Rust->>Rust: rendered_ready = true, drain pending_messages
+  Rust->>RV: passbolt.background.is-ready
+  Rust->>BG: passbolt.rendered.is-ready
+```
+
+| Signal | Sender | When | Rust handler |
+|---|---|---|---|
+| `passbolt.background.listener-ready` | Background `IPCHandler.initListener()` | As soon as it listens on `background-ipc-forward`, in every mode | `handle_listener_ready` calls `auth_service::send_account_kit()`, which sends `passbolt.account.set-current` if an account exists |
+| `passbolt.background.is-ready` | Background `DesktopSetAccountController` (auth) or `MainWorkspace.listenToEvents()` (workspace) | After the account is stored or every listener is registered | `handle_background_ready` |
+| `passbolt.rendered.is-ready` | `AppAuthentication`, `AppWorkspace`, `AppImport` / `RenderedWebview` | When the React application mounts | `handle_rendered_ready` |
+
+The handshake is bilateral: whichever of `handle_background_ready` and `handle_rendered_ready` runs second sees both flags set and sends `passbolt.background.is-ready` to Rendered and `passbolt.rendered.is-ready` to Background. This way `AppAuthentication` gets the signal even if Background was ready first. Background answers `passbolt.rendered.is-ready` with `DesktopRenderedIsReadyController`, which refreshes the CSRF token.
+
+:::note
+In import mode, `MainImport` never sends `passbolt.background.is-ready`, and no account kit exists, so the handshake does not complete. The import screens do not wait for it: they only send requests to Background.
+:::
+
+Messages Background sends to Rendered before both sides are ready are buffered in `IpcState.pending_messages` and replayed by `handle_rendered_ready`. See [Webview lifecycle and navigation](webview-lifecycle.md).

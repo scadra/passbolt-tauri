@@ -32,3 +32,11 @@ pub struct AppState {
 | `http_client` | `reqwest::Client` | Shared HTTP client built by `http_fetch_service::build_http_client()`. It reuses connections and only follows redirections that stay on the origin that answered. |
 
 `AppState::reset_for_navigation()` calls `navigation.reset_ready_flags()` and `ipc.clear_pending_messages()`. Every mode switch calls it.
+
+## Locking
+
+- Every field is guarded by its own `std::sync::Mutex`, inside the sub-state. `AppState` itself has no lock.
+- Each method takes the lock, reads or writes, and releases it before returning. Getters return clones, so no lock is held across calls or across `await`.
+- Locks are taken with `.lock().unwrap()`: a poisoned mutex panics, and the release profile has `panic = "abort"`.
+- `CookieState` wraps its map in `Arc<Mutex<...>>` and derives `Clone`, so tasks spawned for HTTP requests and cookie extraction get a cheap handle to the same store.
+- `CredentialCache` puts metadata and secret under one mutex, so `clear()` is atomic.

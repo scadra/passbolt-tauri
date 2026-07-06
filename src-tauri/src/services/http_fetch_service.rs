@@ -12,6 +12,50 @@ use crate::state::cookie_state::CookieState;
 
 const PWNEDPASSWORDS_URL: &str = "https://api.pwnedpasswords.com";
 
+/// Redirections followed for one request, at most.
+const MAX_REDIRECTS: usize = 10;
+
+/// Whether two URLs have the same scheme, host and port.
+pub fn is_same_origin(first: &url::Url, second: &url::Url) -> bool {
+    first.scheme() == second.scheme()
+        && first.host_str() == second.host_str()
+        && first.port_or_known_default() == second.port_or_known_default()
+}
+
+/// Follow a redirection only when it stays on the origin that answered.
+///
+/// The destination of a request is checked once, on the URL the caller gave.
+/// Following a redirection to another origin would let an allowed host send
+/// the request anywhere, so such a redirection is returned as it is instead.
+fn same_origin_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= MAX_REDIRECTS {
+            return attempt.error("too many redirects");
+        }
+        let stays_on_origin = attempt
+            .previous()
+            .last()
+            .map(|previous| is_same_origin(previous, attempt.url()))
+            .unwrap_or(false);
+        if stays_on_origin {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    })
+}
+
+/// Build the HTTP client every proxied request goes through.
+///
+/// Panics if the client cannot be built: running with a client that follows
+/// any redirection would be worse than not starting.
+pub fn build_http_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .redirect(same_origin_redirect_policy())
+        .build()
+        .expect("the HTTP client could not be built")
+}
+
 /// Where an allowed request is going.
 ///
 /// The two destinations do not get the same treatment: the Passbolt server
@@ -300,6 +344,109 @@ mod tests {
         harvest_cookies(RequestOrigin::PwnedPasswords, set_cookie.into_iter(), &cookies);
         assert_eq!(cookies.get_cookie("passbolt_session"), Some("abc".to_string()));
         assert_eq!(cookies.get_cookie("tracker"), None);
+    }
+
+    fn url(value: &str) -> url::Url {
+        url::Url::parse(value).unwrap()
+    }
+
+    #[test]
+    fn test_same_origin_ignores_the_path() {
+        assert!(is_same_origin(
+            &url("https://passbolt.example.com/auth/login"),
+            &url("https://passbolt.example.com/users/me.json")
+        ));
+    }
+
+    #[test]
+    fn test_same_origin_treats_the_default_port_as_explicit() {
+        assert!(is_same_origin(
+            &url("https://passbolt.example.com/"),
+            &url("https://passbolt.example.com:443/")
+        ));
+    }
+
+    #[test]
+    fn test_another_host_is_another_origin() {
+        assert!(!is_same_origin(
+            &url("https://passbolt.example.com/"),
+            &url("https://attacker.example/")
+        ));
+    }
+
+    #[test]
+    fn test_another_scheme_is_another_origin() {
+        assert!(!is_same_origin(
+            &url("https://passbolt.example.com/"),
+            &url("http://passbolt.example.com/")
+        ));
+    }
+
+    #[test]
+    fn test_another_port_is_another_origin() {
+        assert!(!is_same_origin(
+            &url("https://passbolt.example.com/"),
+            &url("https://passbolt.example.com:8443/")
+        ));
+    }
+
+    /// Serve one canned HTTP response per connection, and return the address.
+    fn serve(responses: Vec<String>) -> std::net::SocketAddr {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for response in responses {
+                let Ok((mut stream, _peer)) = listener.accept() else {
+                    return;
+                };
+                let mut buffer = [0_u8; 2048];
+                let _ = stream.read(&mut buffer);
+                let _ = stream.write_all(response.as_bytes());
+            }
+        });
+        address
+    }
+
+    fn redirect_to(location: &str) -> String {
+        format!("HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+    }
+
+    fn ok(body: &str) -> String {
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+
+    #[test]
+    fn test_a_redirection_to_another_origin_is_not_followed() {
+        let other = serve(vec![ok("other origin")]);
+        let first = serve(vec![redirect_to(&format!("http://{other}/landing"))]);
+
+        let response = tauri::async_runtime::block_on(
+            build_http_client().get(format!("http://{first}/start")).send(),
+        )
+        .unwrap();
+
+        assert_eq!(response.status().as_u16(), 302);
+    }
+
+    #[test]
+    fn test_a_redirection_on_the_same_origin_is_followed() {
+        let server = serve(vec![redirect_to("/landing"), ok("same origin")]);
+
+        let response = tauri::async_runtime::block_on(async {
+            let response = build_http_client()
+                .get(format!("http://{server}/start"))
+                .send()
+                .await
+                .unwrap();
+            (response.status().as_u16(), response.text().await.unwrap())
+        });
+
+        assert_eq!(response, (200, "same origin".to_string()));
     }
 
     #[test]

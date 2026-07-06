@@ -12,7 +12,8 @@ pub struct AppState {
     pub cookies: CookieState,
     pub credentials: CredentialCache,
     /// Shared HTTP client — reuses connections (TLS session, TCP socket).
-    /// Created once at startup, used by all fetch requests.
+    /// Created once at startup, used by all fetch requests. It only follows
+    /// redirections that stay on the origin that answered.
     pub http_client: reqwest::Client,
 }
 
@@ -24,7 +25,7 @@ impl Default for AppState {
             auth: AuthState::default(),
             cookies: CookieState::default(),
             credentials: CredentialCache::default(),
-            http_client: reqwest::Client::new(),
+            http_client: crate::services::http_fetch_service::build_http_client(),
         }
     }
 }

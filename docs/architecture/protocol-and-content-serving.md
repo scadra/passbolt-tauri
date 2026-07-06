@@ -104,3 +104,28 @@ The `dist` folders must exist before you compile the crate: run `npm run build:a
 ### MIME types
 
 `mime_type_for_path()` maps the extension: `js` to `application/javascript`, `css` to `text/css`, `html` to `text/html; charset=utf-8`, `json` and `map` to `application/json`, `woff2`, `woff`, `ttf` to `font/*`, `png`, `jpg`, `jpeg`, `svg`, `ico` to their image types, anything else to `application/octet-stream`.
+
+## The generated index page
+
+`local_folder_service::generate_index_html()` builds the page from an `IndexContext` (`target`, `mode`, `uuid`, `trusted_domain`, `isolation_schema`):
+
+```html
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="CSP" />
+    <meta name="instance-uuid" content="UUID" />
+    <style>#__tauri_isolation__ { width: 0 !important; height: 0 !important; position: absolute !important; overflow: hidden !important; border: 0 !important; }</style>
+    <script id="stylesheet-manager" data-file="ext_app.min.css" src="BASE/src/js/Stylesheet.js"></script>
+</head>
+<body>
+    <script src="BASE/dist/rendered-workspace.js"></script>
+</body>
+</html>
+```
+
+- The CSP is sent twice: as an HTTP header, which applies before any parsing, and as a `meta` tag.
+- The `style` rule hides the isolation iframe that Tauri injects.
+- Only Rendered gets the `stylesheet-manager` script. `Stylesheet.js` reads the theme from `sessionStorage` and adds a `link` to `/apps/rendered-webview/dist/themes/THEME/FILE`, where `FILE` is `ext_authentication.min.css` in import and auth modes and `ext_app.min.css` in workspace mode. It follows theme changes through `storage` events.
+- The bundle is `dist/rendered-MODE.js` or `dist/background-MODE.js`.

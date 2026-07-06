@@ -93,7 +93,7 @@ pub fn harvest_cookies<'a>(
             if let Some((name, value)) = name_value.split_once('=') {
                 cookies.set_cookie(name.trim(), value.trim());
                 if cfg!(debug_assertions) {
-                    eprintln!("[HTTP] Cookie harvested: {}={}", name.trim(), &value.trim()[..value.trim().len().min(20)]);
+                    eprintln!("[HTTP] Cookie harvested: {}", name.trim());
                 }
             }
         }
@@ -241,8 +241,7 @@ pub async fn handle_fetch(
     };
 
     if cfg!(debug_assertions) {
-        let preview = &resp_body[..resp_body.len().min(100)];
-        eprintln!("[HTTP] <<< {} {} → {} ({}B) body={}...", method, request.url, status, resp_body.len(), preview);
+        eprintln!("[HTTP] <<< {} {} → {} ({}B)", method, request.url, status, resp_body.len());
     }
 
     FetchResponse::new(status, resp_headers, resp_body)

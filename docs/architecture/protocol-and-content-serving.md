@@ -156,3 +156,10 @@ WKWebView refuses `fetch()` on custom schemes, so the Rendered fetch polyfill ca
 3. Returns a `FetchResponse` shaped `{ status, body, encoding, headers }`: text types (`text/*`, `application/json`, `application/javascript`) as UTF-8, other files as base64.
 
 The response goes back to Rendered as a `SUCCESS` message on the request ID.
+
+## Related
+
+- [Modes](modes.md)
+- [Tauri configuration](tauri-configuration.md)
+- [Security](../security/README.md)
+- [Webviews](../webviews/README.md)

@@ -18,6 +18,50 @@ use crate::state::cookie_state::CookieState;
 
 const PWNEDPASSWORDS_URL: &str = "https://api.pwnedpasswords.com";
 
+/// Redirections followed for one request, at most.
+const MAX_REDIRECTS: usize = 10;
+
+/// Whether two URLs have the same scheme, host and port.
+pub fn is_same_origin(first: &url::Url, second: &url::Url) -> bool {
+    first.scheme() == second.scheme()
+        && first.host_str() == second.host_str()
+        && first.port_or_known_default() == second.port_or_known_default()
+}
+
+/// Follow a redirection only when it stays on the origin that answered.
+///
+/// The destination of a request is checked once, on the URL the caller gave.
+/// Following a redirection to another origin would let an allowed host send
+/// the request anywhere, so such a redirection is returned as it is instead.
+fn same_origin_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= MAX_REDIRECTS {
+            return attempt.error("too many redirects");
+        }
+        let stays_on_origin = attempt
+            .previous()
+            .last()
+            .map(|previous| is_same_origin(previous, attempt.url()))
+            .unwrap_or(false);
+        if stays_on_origin {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    })
+}
+
+/// Build the HTTP client every proxied request goes through.
+///
+/// Panics if the client cannot be built: running with a client that follows
+/// any redirection would be worse than not starting.
+pub fn build_http_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .redirect(same_origin_redirect_policy())
+        .build()
+        .expect("the HTTP client could not be built")
+}
+
 /// Where an allowed request is going.
 ///
 /// The two destinations do not get the same treatment: the Passbolt server

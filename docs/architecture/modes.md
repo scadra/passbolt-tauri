@@ -6,3 +6,23 @@ sidebar_position: 5
 # Modes
 
 This page describes the three modes of the application, the bundles each one loads, and how the application moves from one to another.
+
+## The three modes
+
+`AppMode` (`src-tauri/src/state/app_mode.rs`) has three values. The current one is kept in `NavigationState.current_mode`.
+
+| Mode | Purpose | Rendered app | Background main | Stylesheet |
+|---|---|---|---|---|
+| `Import` | First launch: import an account kit | `AppImport` | `MainImport` (`src/main-import.js`) | `ext_authentication.min.css` |
+| `Auth` | Sign in with the passphrase, then MFA | `AppAuthentication` | `MainAuth` (`src/main-auth.js`) | `ext_authentication.min.css` |
+| `Workspace` | The password workspace | `AppWorkspace` | `MainWorkspace` (`src/main-workspace.js`) | `ext_app.min.css` |
+
+A mode is a pair of pages. Each webview loads its own `index-MODE.html`:
+
+| Mode | Rendered page and bundle | Background page and bundle |
+|---|---|---|
+| Import | `apps/rendered-webview/index-import.html`, `dist/rendered-import.js` | `apps/background-webview/index-import.html`, `dist/background-import.js` |
+| Auth | `apps/rendered-webview/index-auth.html`, `dist/rendered-auth.js` | `apps/background-webview/index-auth.html`, `dist/background-auth.js` |
+| Workspace | `apps/rendered-webview/index-workspace.html`, `dist/rendered-workspace.js` | `apps/background-webview/index-workspace.html`, `dist/background-workspace.js` |
+
+The HTML pages do not exist on disk: `ProtocolService` generates them, and the mode comes from the requested file name (`parse_index_mode()`), not from the state. See [The passbolt:// protocol](protocol-and-content-serving.md).

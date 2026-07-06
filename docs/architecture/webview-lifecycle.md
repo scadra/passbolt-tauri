@@ -34,3 +34,16 @@ Each window is created hidden, hardened by `webview_security::harden()`, and giv
 | Linux | Logs `Linux WebKitGTK hardening not yet implemented`. |
 
 A hardening failure is logged and the webview is used anyway. See the [security section](../security/README.md) for the rationale.
+
+## IPC listeners
+
+`ipc_listener_service` registers one listener per webview with `webview.listen()`, not `app.listen()`:
+
+| Listener | Event | Router |
+|---|---|---|
+| `register_rendered_listener` | `rendered-ipc-message` emitted by the Rendered webview | `RenderedTopicService::handle` |
+| `register_background_listener` | `background-ipc-message` emitted by the Background webview | `BackgroundTopicService::handle` |
+
+A listener only gets events emitted by its own webview, so Rendered cannot pass for Background. `parse_ipc_payload()` ignores an empty or `null` payload and logs a payload that is not an `IpcMessage`.
+
+Rust answers with `app.emit_to(label, event, &ipc)` on `rendered-ipc-forward` or `background-ipc-forward`, from a task spawned on `tauri::async_runtime`.

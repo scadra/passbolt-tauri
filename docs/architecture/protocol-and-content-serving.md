@@ -146,3 +146,13 @@ The `dist` folders must exist before you compile the crate: run `npm run build:a
 | `connect-src` | import: `IPC`; auth and workspace: `IPC` and the webview's own origin | `IPC` and the webview's own origin |
 
 Neither policy lets a webview connect to the Passbolt server. Background reaches the server through `passbolt.http.fetch`, Rendered never does. Why each directive is there is explained in the [security section](../security/README.md).
+
+## Assets over IPC
+
+WKWebView refuses `fetch()` on custom schemes, so the Rendered fetch polyfill cannot read `passbolt://` files such as locale JSON. It sends `passbolt.rendered.asset-fetch` with the path instead. `asset_service::resolve_asset()`:
+
+1. Rejects an empty path, a path with `..`, or one starting with `/`.
+2. Looks the path up in `RenderedDistAssets`, then with the `locales/passbolt-` fallback.
+3. Returns a `FetchResponse` shaped `{ status, body, encoding, headers }`: text types (`text/*`, `application/json`, `application/javascript`) as UTF-8, other files as base64.
+
+The response goes back to Rendered as a `SUCCESS` message on the request ID.

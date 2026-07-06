@@ -117,3 +117,9 @@ In import mode, `MainImport` never sends `passbolt.background.is-ready`, and no 
 :::
 
 Messages Background sends to Rendered before both sides are ready are buffered in `IpcState.pending_messages` and replayed by `handle_rendered_ready`. See [Webview lifecycle and navigation](webview-lifecycle.md).
+
+## Next steps
+
+- [Modes](modes.md)
+- [Account lifecycle](account-lifecycle.md)
+- [IPC](../ipc/README.md)

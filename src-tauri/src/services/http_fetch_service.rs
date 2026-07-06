@@ -69,6 +69,31 @@ pub fn forwardable_headers(
         .collect()
 }
 
+/// Store the cookies a response sets.
+///
+/// Only the Passbolt server may write to the cookie jar: a cookie set by a
+/// third party would otherwise be sent back to the Passbolt server as if it
+/// were part of its session.
+pub fn harvest_cookies<'a>(
+    origin: RequestOrigin,
+    set_cookie_values: impl Iterator<Item = &'a str>,
+    cookies: &CookieState,
+) {
+    if origin != RequestOrigin::Trusted {
+        return;
+    }
+    for cookie_str in set_cookie_values {
+        if let Some(name_value) = cookie_str.split(';').next() {
+            if let Some((name, value)) = name_value.split_once('=') {
+                cookies.set_cookie(name.trim(), value.trim());
+                if cfg!(debug_assertions) {
+                    eprintln!("[HTTP] Cookie harvested: {}={}", name.trim(), &value.trim()[..value.trim().len().min(20)]);
+                }
+            }
+        }
+    }
+}
+
 /// Handle a fetch request received via IPC from the Background webview.
 ///
 /// Returns a `FetchResponse` containing the HTTP status, headers, and body.
@@ -137,18 +162,12 @@ pub async fn handle_fetch(
     let status = response.status().as_u16();
 
     // Harvest Set-Cookie headers
-    for header_value in response.headers().get_all("set-cookie").iter() {
-        if let Ok(cookie_str) = header_value.to_str() {
-            if let Some(name_value) = cookie_str.split(';').next() {
-                if let Some((name, val)) = name_value.split_once('=') {
-                    cookies.set_cookie(name.trim(), val.trim());
-                    if cfg!(debug_assertions) {
-                        eprintln!("[HTTP] Cookie harvested: {}={}", name.trim(), &val.trim()[..val.len().min(20)]);
-                    }
-                }
-            }
-        }
-    }
+    let set_cookie_values = response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|header_value| header_value.to_str().ok());
+    harvest_cookies(origin, set_cookie_values, cookies);
 
     // Collect response headers
     let mut resp_headers = HashMap::new();
@@ -263,6 +282,25 @@ mod tests {
         let forwarded = forwardable_headers(RequestOrigin::PwnedPasswords, &request_headers);
         assert_eq!(forwarded.len(), 1);
         assert_eq!(forwarded[0].0, "Accept");
+    }
+
+    #[test]
+    fn test_cookies_of_the_trusted_domain_are_stored() {
+        let cookies = CookieState::default();
+        let set_cookie = ["passbolt_session=abc; path=/; HttpOnly", "csrfToken=def; path=/"];
+        harvest_cookies(RequestOrigin::Trusted, set_cookie.into_iter(), &cookies);
+        assert_eq!(cookies.get_cookie("passbolt_session"), Some("abc".to_string()));
+        assert_eq!(cookies.get_cookie("csrfToken"), Some("def".to_string()));
+    }
+
+    #[test]
+    fn test_cookies_of_pwnedpasswords_are_ignored() {
+        let cookies = CookieState::default();
+        cookies.set_cookie("passbolt_session", "abc");
+        let set_cookie = ["passbolt_session=forged; path=/", "tracker=1"];
+        harvest_cookies(RequestOrigin::PwnedPasswords, set_cookie.into_iter(), &cookies);
+        assert_eq!(cookies.get_cookie("passbolt_session"), Some("abc".to_string()));
+        assert_eq!(cookies.get_cookie("tracker"), None);
     }
 
     #[test]

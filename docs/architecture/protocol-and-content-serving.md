@@ -39,3 +39,68 @@ where `WEBVIEW` is `rendered-webview` or `background-webview` and `MODE` is `imp
 ## Registration
 
 `main.rs` registers the handler with `register_asynchronous_uri_scheme_protocol(config::PROTOCOL_SCHEME, ...)`. The closure gets the `AppState` from the app handle, calls `ProtocolService::handle_request(&url, &state)` and passes the response to the responder. `ProtocolService` holds only `isolation_schema`; it reads the UUIDs and the trusted domain from the state on every request, so a domain set during the import is used by the next page.
+
+## Request routing
+
+`ProtocolService::handle_request()` in `src-tauri/src/services/protocol_service.rs` checks the request, finds the webview, then the file.
+
+```mermaid
+flowchart TD
+  A["passbolt:// request"] --> B{"raw URL contains '..'?"}
+  B -- yes --> X1["403 Path traversal detected"]
+  B -- no --> C{"URL parses?"}
+  C -- no --> X2["400 Invalid URL"]
+  C -- yes --> D{"decoded path contains '..'?"}
+  D -- yes --> X1
+  D -- no --> E{"host ends with .passbolt.localhost?"}
+  E -- no --> X3["403 Invalid domain"]
+  E -- yes --> F{"host starts with which UUID?"}
+  F -- "Rendered UUID" --> G["target = Rendered"]
+  F -- "Background UUID" --> H["target = Background"]
+  F -- neither --> X4["404 Unknown webview origin"]
+  G --> I["strip apps/WEBVIEW/ prefix"]
+  H --> I
+  I --> J{"index-import, index-auth or index-workspace .html?"}
+  J -- yes --> K["generate HTML + CSP header"]
+  J -- no --> L{"path prefix"}
+  L -- "dist/" --> M["dist assets of the target"]
+  L -- "src/, Rendered" --> N["RenderedSrcAssets"]
+  L -- "img/, Rendered" --> O["RenderedImgAssets"]
+  L -- other --> M
+```
+
+| Path after `apps/WEBVIEW/` | Rendered | Background | Response headers |
+|---|---|---|---|
+| `index-import.html`, `index-auth.html`, `index-workspace.html` | Generated page | Generated page | `Content-Type: text/html; charset=utf-8`, `Content-Security-Policy`, `Cache-Control: no-cache, no-store, must-revalidate` |
+| `dist/...` | `RenderedDistAssets` | `BackgroundDistAssets` | `Content-Type` from the extension, `Cache-Control: public, max-age=31536000, immutable` |
+| `src/...` | `RenderedSrcAssets` (for `src/js/Stylesheet.js`) | Falls back to `dist` | Same |
+| `img/...` | `RenderedImgAssets` | Falls back to `dist` | Same |
+| anything else, such as `fonts/...` | Looked up in `dist` | Looked up in `dist` | Same |
+
+A file that is not found returns `404 Asset not found`. Under `dist`, a path starting with `locales/` is tried a second time with `locales/passbolt-`, because the webpack config copies the locales of `passbolt-styleguide` to `locales/passbolt-LOCALE/common.json`.
+
+### Embedded folders
+
+```rust title="src-tauri/src/services/protocol_service.rs"
+#[derive(RustEmbed)]
+#[folder = "../apps/rendered-webview/dist"]
+pub struct RenderedDistAssets;
+
+#[derive(RustEmbed)]
+#[folder = "../apps/rendered-webview/src"]
+pub struct RenderedSrcAssets;
+
+#[derive(RustEmbed)]
+#[folder = "../apps/rendered-webview/img"]
+pub struct RenderedImgAssets;
+
+#[derive(RustEmbed)]
+#[folder = "../apps/background-webview/dist"]
+pub struct BackgroundDistAssets;
+```
+
+The `dist` folders must exist before you compile the crate: run `npm run build:all` once, then `npm run build:webviews` after a change of the webviews.
+
+### MIME types
+
+`mime_type_for_path()` maps the extension: `js` to `application/javascript`, `css` to `text/css`, `html` to `text/html; charset=utf-8`, `json` and `map` to `application/json`, `woff2`, `woff`, `ttf` to `font/*`, `png`, `jpg`, `jpeg`, `svg`, `ico` to their image types, anything else to `application/octet-stream`.

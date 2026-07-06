@@ -129,3 +129,20 @@ The `dist` folders must exist before you compile the crate: run `npm run build:a
 - The `style` rule hides the isolation iframe that Tauri injects.
 - Only Rendered gets the `stylesheet-manager` script. `Stylesheet.js` reads the theme from `sessionStorage` and adds a `link` to `/apps/rendered-webview/dist/themes/THEME/FILE`, where `FILE` is `ext_authentication.min.css` in import and auth modes and `ext_app.min.css` in workspace mode. It follows theme changes through `storage` events.
 - The bundle is `dist/rendered-MODE.js` or `dist/background-MODE.js`.
+
+## The Content Security Policy
+
+`generate_csp()` builds one policy per webview and mode. `BASE` is the asset base of the webview, `passbolt://UUID.passbolt.localhost/apps/WEBVIEW/` (with the Windows form on Windows). `IPC` is the result of `config::ipc_connect_src()`: `ipc://localhost/plugin:event|listen`, `ipc://localhost/plugin:event|emit` and `ipc://localhost/plugin:event|unlisten` (or `https://ipc.localhost/...` on Windows).
+
+| Directive | Rendered | Background |
+|---|---|---|
+| `default-src` | `'none'` | `'none'` |
+| `base-uri`, `object-src`, `form-action` | `'none'` | `'none'` |
+| `frame-src` | the isolation origin, `ISOLATION_SCHEMA://localhost` | same |
+| `script-src` | `BASE` | `BASE` |
+| `style-src` | `'self' 'unsafe-inline' BASEdist/themes/` | `'unsafe-inline'` |
+| `font-src` | `BASEfonts/` | not set |
+| `img-src` | import: `BASEimg/`; auth: adds the trusted domain; workspace: adds the trusted domain, `data:` and `blob:` | not set |
+| `connect-src` | import: `IPC`; auth and workspace: `IPC` and the webview's own origin | `IPC` and the webview's own origin |
+
+Neither policy lets a webview connect to the Passbolt server. Background reaches the server through `passbolt.http.fetch`, Rendered never does. Why each directive is there is explained in the [security section](../security/README.md).

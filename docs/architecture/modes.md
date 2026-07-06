@@ -65,3 +65,46 @@ MFA is not a mode: the mode stays `Auth` while the Rendered webview shows the se
 | Session expired | Background sends `passbolt.auth.after-logout` | `auth_service::after_logout()` | `Auth` | None until the user clicks; then `passbolt.tab.reload` navigates both |
 | Session expired, server redirect | Rendered tries to open `.../auth/login` | `rendered_navigation_starting()` calls `auth_service::logout()` | `Auth` | Both |
 | Reload | Rendered sends `passbolt.tab.reload` | `navigation_service::navigate_to_current_mode()` | unchanged | Both |
+
+## How a mode switch works
+
+Every switch does the same three things:
+
+1. Call `state.reset_for_navigation()`: all ready and page-loaded flags go back to `false`, `mfa_active` to `false`, and `pending_messages` is emptied.
+2. Set the new mode with `state.navigation.set_mode()`.
+3. Navigate one or both webviews with `handlers::navigate_webview(app, label, url)` to `build_webview_url(webview, uuid, mode)`.
+
+```rust title="src-tauri/src/services/navigation_service.rs"
+pub fn navigate_both_webviews(app: &AppHandle, state: &AppState, mode: AppMode) {
+    state.reset_for_navigation();
+    state.navigation.set_mode(mode.clone());
+    let background_url = webview_service::build_webview_url(
+        "background-webview",
+        &state.navigation.get_background_uuid(),
+        &mode,
+    );
+    let rendered_url = webview_service::build_webview_url(
+        "rendered-webview",
+        &state.navigation.get_rendered_uuid(),
+        &mode,
+    );
+    handlers::navigate_webview(app, config::BACKGROUND_WEBVIEW_LABEL, &background_url);
+    handlers::navigate_webview(app, config::RENDERED_WEBVIEW_LABEL, &rendered_url);
+}
+```
+
+The UUIDs never change, so each webview stays on its own origin across modes. Session data that must survive a navigation of Rendered, such as `_passbolt_data`, is kept in `sessionStorage` by the Rendered `IPCHandler`.
+
+### The two-step switch to workspace
+
+Going to the workspace moves the Background first, and Rendered only when Background has booted:
+
+1. `redirect_to_workspace()` resets the state, sets `Workspace` and navigates only Background. Rendered keeps showing the auth screen.
+2. The workspace Background sends `passbolt.background.is-ready`.
+3. `handle_background_ready()` calls `auth_service::deliver_cached_passphrase()`, which takes the passphrase from `AuthState`, sends it to Background as `passbolt.background.store-passphrase`, and calls `navigate_rendered()`, which navigates Rendered to `index-workspace.html` in a spawned task.
+
+This avoids showing an empty workspace while Background loads, and it lets Background receive the passphrase before any request needs it. See [Account lifecycle](account-lifecycle.md).
+
+### Reload
+
+`passbolt.tab.reload` comes from the retry button of the unexpected error screen. `handle_reload()` cannot reload the current URL, because React Router paths like `/app/passwords` are not real files, so it navigates both webviews to `index-MODE.html` of the current mode.

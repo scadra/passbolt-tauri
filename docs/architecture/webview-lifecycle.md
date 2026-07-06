@@ -107,3 +107,11 @@ Background has no buffer. A message Rust sends to Background while its page load
 ### New windows
 
 Both webviews deny every new window. For Rendered, `handle_new_window_requested()` first opens the URL in the system browser with the opener plugin if it starts with `https://help.passbolt.com/` or `https://www.passbolt.com/`, or equals `https://en.wikipedia.org/wiki/Phishing`. The JS `externalLinkPolyfill` handles `window.open()` before it reaches Rust; this handler mostly catches `target="_blank"` links.
+
+## Related
+
+- [Startup sequence](startup-sequence.md)
+- [Modes](modes.md)
+- [Application state](application-state.md)
+- [IPC](../ipc/README.md)
+- [Security](../security/README.md)

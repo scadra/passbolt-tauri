@@ -35,3 +35,7 @@ passbolt://UUID.passbolt.localhost/apps/WEBVIEW/index-MODE.html
 ```
 
 where `WEBVIEW` is `rendered-webview` or `background-webview` and `MODE` is `import`, `auth` or `workspace`.
+
+## Registration
+
+`main.rs` registers the handler with `register_asynchronous_uri_scheme_protocol(config::PROTOCOL_SCHEME, ...)`. The closure gets the `AppState` from the app handle, calls `ProtocolService::handle_request(&url, &state)` and passes the response to the responder. `ProtocolService` holds only `isolation_schema`; it reads the UUIDs and the trusted domain from the state on every request, so a domain set during the import is used by the next page.

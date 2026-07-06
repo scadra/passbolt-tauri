@@ -47,3 +47,40 @@ A hardening failure is logged and the webview is used anyway. See the [security 
 A listener only gets events emitted by its own webview, so Rendered cannot pass for Background. `parse_ipc_payload()` ignores an empty or `null` payload and logs a payload that is not an `IpcMessage`.
 
 Rust answers with `app.emit_to(label, event, &ipc)` on `rendered-ipc-forward` or `background-ipc-forward`, from a task spawned on `tauri::async_runtime`.
+
+## Readiness flags
+
+Two kinds of flags, both in `NavigationState`, decide whether Rust may emit to a webview:
+
+| Flag | Set to true | Set to false | Means |
+|---|---|---|---|
+| `rendered_page_loaded`, `background_page_loaded` | `on_page_load` `Finished` | `on_page_load` `Started`, `reset_ready_flags()` | The page finished loading; on macOS, `evaluateJavaScript` is safe. |
+| `rendered_ready`, `background_ready` | `handle_rendered_ready`, `handle_background_ready` | `reset_ready_flags()` | The JS application mounted its listeners. |
+
+The forwarding helpers of `src-tauri/src/services/topics/handlers.rs` use them:
+
+| Helper | Check | If the check fails |
+|---|---|---|
+| `forward_to_rendered()` | `rendered_page_loaded` | The message is pushed to `IpcState.pending_messages`. |
+| `forward_to_background()` | `background_page_loaded` | The message is dropped with `[IPC] Background page not loaded, dropping`. |
+| `buffer_or_forward_to_rendered()` | `background_ready`, then `forward_to_rendered()` | The message is pushed to `pending_messages`. It also renames `passbolt.background.localstorage-*` topics to their Rendered names. |
+
+`handle_rendered_ready()` drains `pending_messages` and forwards each message in order. A mode switch empties the buffer with `reset_for_navigation()`.
+
+```mermaid
+flowchart LR
+  M["message for Rendered"] --> A{"via buffer_or_forward?"}
+  A -- yes --> B{"background_ready?"}
+  B -- no --> P[("pending_messages")]
+  B -- yes --> C{"rendered_page_loaded?"}
+  A -- no --> C
+  C -- no --> P
+  C -- yes --> E["emit_to rendered-ipc-forward"]
+  R["passbolt.rendered.is-ready"] --> D["drain pending_messages"]
+  P --> D
+  D --> C
+```
+
+:::caution
+Background has no buffer. A message Rust sends to Background while its page loads is lost, which is why the account kit is sent only after `passbolt.background.listener-ready`, and the passphrase only after `passbolt.background.is-ready`.
+:::

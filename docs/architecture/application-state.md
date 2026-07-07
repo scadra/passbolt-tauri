@@ -40,3 +40,23 @@ pub struct AppState {
 - Locks are taken with `.lock().unwrap()`: a poisoned mutex panics, and the release profile has `panic = "abort"`.
 - `CookieState` wraps its map in `Arc<Mutex<...>>` and derives `Clone`, so tasks spawned for HTTP requests and cookie extraction get a cheap handle to the same store.
 - `CredentialCache` puts metadata and secret under one mutex, so `clear()` is atomic.
+
+## NavigationState
+
+`src-tauri/src/state/navigation_state.rs`. Every field is a `Mutex`.
+
+| Field | Type, default | Written by | Read by |
+|---|---|---|---|
+| `background_ready` | `bool`, `false` | `handle_background_ready` (true), `reset_ready_flags` (false) | `handle_rendered_ready`, `buffer_or_forward_to_rendered` |
+| `rendered_ready` | `bool`, `false` | `handle_rendered_ready` (true), `reset_ready_flags` | `handle_background_ready` |
+| `background_page_loaded` | `bool`, `false` | `on_page_load` of Background, `reset_ready_flags` | `forward_to_background` |
+| `rendered_page_loaded` | `bool`, `false` | `on_page_load` of Rendered, `reset_ready_flags` | `forward_to_rendered` |
+| `current_mode` | `AppMode`, `Import` | `determine_initial_mode`, `save_account` (Auth), `rollback_import` (Import), `redirect_to_workspace` (Workspace), `navigate_both_webviews`, `after_logout` (Auth) | `navigate_to_current_mode`, `navigate_rendered` |
+| `trusted_domain` | `Option<String>`, `None` | `determine_initial_mode`, `save_account`; cleared by `rollback_import` | `ProtocolService` (CSP `img-src`), navigation guard, MFA, cookies, HTTP proxy |
+| `isolation_schema` | `Option<String>`, `None` | `setup` in `main.rs` | Not read: `ProtocolService` keeps its own copy |
+| `background_uuid` | `String`, random UUID v4 | Never after creation | `ProtocolService`, `build_webview_url`, Background guard |
+| `rendered_uuid` | `String`, random UUID v4 | Never after creation | `ProtocolService`, `build_webview_url`, Rendered guard |
+| `mfa_active` | `bool`, `false` | `require_mfa` (true), `handle_mfa_completed_from_page_load` (false), `reset_ready_flags` (false) | Rendered guard, `on_page_load` of Rendered |
+| `import_pending` | `bool`, `false` | `save_account` (true), `auth_service::mark_signed_in` (false), `rollback_import` (false) | `account_service::can_rollback_import` |
+
+`reset_ready_flags()` sets the four readiness flags and `mfa_active` to `false`.

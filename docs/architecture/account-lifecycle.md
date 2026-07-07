@@ -168,3 +168,11 @@ Two paths bring the user back to the auth screen:
 ## 9. Quit
 
 Nothing but the keyring entries outlives the process: the cookies, the cached passphrase, the request IDs and the UUIDs are in memory only. The next launch starts again at step 2.
+
+## Related
+
+- [Modes](modes.md)
+- [Startup sequence](startup-sequence.md)
+- [Application state](application-state.md)
+- [Services](../services/README.md)
+- [Security](../security/README.md)

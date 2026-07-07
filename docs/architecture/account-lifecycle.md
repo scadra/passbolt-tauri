@@ -86,3 +86,33 @@ The HTTP requests of the login go through `passbolt.http.fetch`. Rust stores the
 ### Failed sign-in
 
 `rollback_import()` does something only when `import_pending` is true, that is, for an account imported in this run that never signed in. It then removes both keyring entries, clears the trusted domain, resets navigation, sets the mode to `Import` and navigates both webviews to `index-import.html`. For an established account, a wrong passphrase only logs `Sign-in failed with no import pending — keeping the account`.
+
+## 4. Enter the workspace
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant RV as Rendered
+  participant R as Rust
+  participant BG as Background
+  BG->>R: passbolt.auth.after-login with passphrase
+  R->>R: import_pending = false, AuthState.set_passphrase
+  R->>R: reset_for_navigation, mode = Workspace
+  R->>BG: navigate to index-workspace.html
+  Note over RV: still shows the auth screen
+  BG->>R: passbolt.background.listener-ready
+  R->>BG: passbolt.account.set-current
+  BG->>BG: init storage, ensureWorkspaceAccount, publish _passbolt_data, listen to events
+  BG->>R: passbolt.background.is-ready
+  R->>R: take_passphrase
+  R->>BG: passbolt.background.store-passphrase
+  R->>RV: navigate to index-workspace.html
+  RV->>R: passbolt.rendered.is-ready
+  R->>RV: buffered messages, then passbolt.background.is-ready
+  R->>BG: passbolt.rendered.is-ready
+```
+
+- `MainWorkspace` starts listening for `passbolt.account.set-current` before anything else, because Rust sends the kit once. If the configuration already has a trusted domain, the kit is ignored; otherwise `ensureWorkspaceAccount()` sets the account up from it, waiting at most `ACCOUNT_KIT_TIMEOUT` (10 seconds).
+- `publishAccountData()` writes `_passbolt_data` again, so the storage sync sends it to Rendered; Rust buffers it until Rendered is ready.
+- `DesktopPassphraseStorageController` stores the passphrase with `PassphraseStorageService.set(passphrase, -1)`, so the workspace can decrypt without asking for it again.
+- Once ready, Background starts `StartLoopAuthSessionCheckService`, `KeepSessionAliveService` and its alarms.

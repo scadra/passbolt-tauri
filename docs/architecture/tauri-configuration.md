@@ -73,3 +73,11 @@ The hook in `src/isolation/index.js` runs three checks:
 Anything else returns `null`, which drops the call, and logs `Isolation: Blocked ...` in the console. An exception in the hook also blocks the call.
 
 The hook cannot know which webview sent the call. Rust checks the sender with one listener per webview. See [Webview lifecycle and navigation](webview-lifecycle.md) and the [security section](../security/README.md).
+
+## Plugins
+
+| Plugin | Registered in | Used for |
+|---|---|---|
+| `tauri-plugin-opener` 2.5 | `main.rs`, `.plugin(tauri_plugin_opener::init())` | `navigation_service::handle_new_window_requested` opens allowed links in the system browser. |
+
+`src-tauri/src/plugins/mod.rs` is an empty placeholder and is not declared in `lib.rs`. `tauri-plugin-devtools` is commented out in `Cargo.toml` because its tracing subscriber saturated the main thread.

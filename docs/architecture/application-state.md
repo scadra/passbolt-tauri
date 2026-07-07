@@ -136,3 +136,10 @@ The passphrase lives here only between the login in auth mode and the boot of th
 | Cookies | Kept | Cleared | Lost |
 | Credential cache | Kept | Kept | Re-read from the keyring |
 | Keyring entries | Kept | Kept | Kept |
+
+## Related
+
+- [Webview lifecycle and navigation](webview-lifecycle.md)
+- [Account lifecycle](account-lifecycle.md)
+- [IPC](../ipc/README.md)
+- [Services](../services/README.md)

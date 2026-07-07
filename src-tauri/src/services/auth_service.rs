@@ -14,9 +14,18 @@ use crate::services::topics::handlers;
 use crate::services::webview_service::build_webview_url;
 use crate::state::{AppMode, AppState};
 
+/// Record that the account proved it can sign in.
+///
+/// From then on it is an established account: a later sign-in failure no
+/// longer rolls the import back.
+pub fn mark_signed_in(state: &AppState) {
+    state.navigation.set_import_pending(false);
+}
+
 /// Process successful login: cache passphrase and navigate to workspace.
 pub fn after_login(app: &AppHandle, state: &AppState, passphrase: Option<&str>) {
     info!("[AuthService] After login — caching passphrase, redirecting to workspace");
+    mark_signed_in(state);
     if let Some(passphrase) = passphrase {
         state.auth.set_passphrase(passphrase.to_string());
     }
@@ -27,6 +36,8 @@ pub fn after_login(app: &AppHandle, state: &AppState, passphrase: Option<&str>) 
 /// enable MFA URL allowlist, and navigate to the MFA verification page.
 pub fn require_mfa(app: &AppHandle, state: &AppState, request: &MfaRequest) {
     info!("[AuthService] MFA required — provider={}", request.provider);
+    // The server accepted the key and the passphrase: only the second factor is left.
+    mark_signed_in(state);
 
     // Cache passphrase for later workspace transition
     if let Some(ref passphrase) = request.passphrase {

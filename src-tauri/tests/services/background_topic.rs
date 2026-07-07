@@ -221,3 +221,15 @@ fn authentication_error_rolls_back_a_pending_import() {
 
     assert!(passbolt::services::account_service::can_rollback_import(&state));
 }
+
+/// Once the imported account has signed in, it is established: the next
+/// sign-in failure no longer rolls the import back.
+#[test]
+fn successful_sign_in_ends_the_pending_import() {
+    let state = AppState::new();
+    state.navigation.set_import_pending(true);
+
+    passbolt::services::auth_service::mark_signed_in(&state);
+
+    assert!(!passbolt::services::account_service::can_rollback_import(&state));
+}

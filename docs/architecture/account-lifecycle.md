@@ -155,3 +155,12 @@ While the workspace runs, Background sends these account updates to Rust:
 The credential cache and the keyring stay, so the auth screen shows the same account. The passphrase stored by `PassphraseStorageService` was in the workspace Background's page and is gone with it.
 
 There is no separate lock state: to lock the application, the user logs out.
+
+## 8. Session expiry
+
+Two paths bring the user back to the auth screen:
+
+| Detected by | Path |
+|---|---|
+| Background's session check loop | `authSessionCheckService` sends `passbolt.auth.after-logout`. `auth_service::after_logout()` sets the mode to `Auth` without navigating, and the message is forwarded to Rendered, which shows a dialog. Its **Sign in** button sends `passbolt.tab.reload`, and `navigate_to_current_mode()` loads both webviews in auth mode. |
+| The Rendered guard | The server redirects Rendered to `.../auth/login`. The guard refuses the URL and calls `auth_service::logout()`. |

@@ -57,3 +57,19 @@ Tauri v2 grants permissions per window label. The two files in `src-tauri/capabi
 | `background-webview` | `background-webview` | `core:default`, `core:event:allow-listen` and `core:event:allow-emit` scoped to `background-webview`. No opener. |
 
 The `main` label is listed but the application creates no window with that label.
+
+## The isolation pattern
+
+With the isolation pattern, Tauri loads `src/isolation/index.html` in a hidden iframe of each webview, on its own origin (`isolation-ID://localhost`, or `https://isolation-ID.localhost` on Windows). Every IPC call from the page is passed to `window.__TAURI_ISOLATION_HOOK__` in that iframe, and is sent to Rust only if the hook returns it.
+
+`main.rs` reads the generated schema from `context.pattern()` and gives it to `ProtocolService`, which allows it in the CSP `frame-src` of every page. The page also hides the iframe with a `#__tauri_isolation__` style rule.
+
+The hook in `src/isolation/index.js` runs three checks:
+
+1. **Command whitelist.** Only `plugin:event|emit`, `plugin:event|listen`, `plugin:event|unlisten` and `plugin:opener|open_url` pass. Custom commands, such as `debug_ping`, are blocked.
+2. **Event names.** `emit`, `listen` and `unlisten` must name one of `rendered-ipc-message`, `background-ipc-message`, `rendered-ipc-forward`, `background-ipc-forward`.
+3. **Envelope shape.** For `emit`, the payload must exist, parse as JSON if it is a string, be a plain object (not `null`, not an array), and have a non-empty `topic` string.
+
+Anything else returns `null`, which drops the call, and logs `Isolation: Blocked ...` in the console. An exception in the hook also blocks the call.
+
+The hook cannot know which webview sent the call. Rust checks the sender with one listener per webview. See [Webview lifecycle and navigation](webview-lifecycle.md) and the [security section](../security/README.md).

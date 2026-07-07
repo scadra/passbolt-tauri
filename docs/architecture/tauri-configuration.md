@@ -81,3 +81,27 @@ The hook cannot know which webview sent the call. Rust checks the sender with on
 | `tauri-plugin-opener` 2.5 | `main.rs`, `.plugin(tauri_plugin_opener::init())` | `navigation_service::handle_new_window_requested` opens allowed links in the system browser. |
 
 `src-tauri/src/plugins/mod.rs` is an empty placeholder and is not declared in `lib.rs`. `tauri-plugin-devtools` is commented out in `Cargo.toml` because its tracing subscriber saturated the main thread.
+
+## Cargo.toml
+
+| Section | Content |
+|---|---|
+| `[package]` | `name = "passbolt"`, `edition = "2021"`, `rust-version = "1.80.0"` |
+| `[build-dependencies]` | `tauri-build` 2.5 with the `isolation` feature; `build.rs` only calls `tauri_build::build()` |
+| `[dependencies]` | `tauri` 2.10 with `isolation` and `test`; `tauri-plugin-opener`; `keyring` 3 (`apple-native`, `windows-native`, `sync-secret-service`, `crypto-rust`); `serde`, `serde_json`; `uuid` (v4); `thiserror` 2; `log`, `env_logger`; `rust-embed` 8 (`include-exclude`); `url`; `dirs`; `regex-lite`; `zeroize` (`derive`, `serde`); `cookie`; `reqwest` 0.12 (`json`); `base64`; `arboard` (no default features) |
+| macOS only | `objc2`, `objc2-web-kit`, for WKWebView hardening |
+| Windows only | `windows` 0.61 with `Security_Credentials`, for `PasswordVault` |
+| `[features]` | `default = ["custom-protocol"]`, `custom-protocol = ["tauri/custom-protocol"]` |
+| `[profile.release]` | `panic = "abort"`, `codegen-units = 1`, `lto = true`, `opt-level = "s"`, `strip = true` |
+
+### Credential backends
+
+`KeyringService` stores two entries, `account-metadata` (JSON) and `account-secret`, under the service `com.passbolt.desktop`:
+
+| Platform | Backend |
+|---|---|
+| macOS | Keychain, through the `keyring` crate |
+| Linux | Secret Service, through the `keyring` crate |
+| Windows | WinRT `PasswordVault`, called directly, because the Win32 `CredWrite` used by `keyring` limits a secret to 2560 bytes, too small for an armored PGP key |
+
+To remove the account on macOS during development, run `npm run account:delete:macos`.

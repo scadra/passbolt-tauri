@@ -60,3 +60,27 @@ pub struct AppState {
 | `import_pending` | `bool`, `false` | `save_account` (true), `auth_service::mark_signed_in` (false), `rollback_import` (false) | `account_service::can_rollback_import` |
 
 `reset_ready_flags()` sets the four readiness flags and `mfa_active` to `false`.
+
+## IpcState
+
+`src-tauri/src/state/ipc_state.rs`.
+
+| Field | Type | Role |
+|---|---|---|
+| `request_ids` | `Mutex<HashMap<String, Instant>>` | Request IDs of Rendered awaiting a response from Background. |
+| `background_request_ids` | `Mutex<HashMap<String, Instant>>` | Request IDs of Background awaiting the user's answer in Rendered (passphrase prompt, move strategy). |
+| `pending_requests` | `Mutex<HashMap<String, String>>` | Request ID to original topic, for responses Rust must post-process or resolve itself. |
+| `pending_messages` | `Mutex<Vec<IpcMessage>>` | Messages for Rendered held until it is ready. |
+
+| Method | Called by | Effect |
+|---|---|---|
+| `add_request_id` | `RenderedTopicService::handle` for each message with a valid `requestId`; `send_account_kit` | Inserts the ID with `Instant::now()`, after removing IDs older than `REQUEST_ID_TTL_SECONDS` (1800 seconds). |
+| `proceed_request_id` | `claim_response` | Removes the ID, returns whether it was there. |
+| `claim_response` | `handle_response_forward` | One-shot: consumes the ID and its `pending_requests` entry, returns `ClaimedResponse { original_topic }`, or `None` for an unknown, expired or answered ID. |
+| `add_background_request_id` | `handle_request_to_rendered` | Same TTL clean-up, then insert. |
+| `proceed_background_request_id` | `RenderedTopicService::handle` | Consumes the ID when Rendered answers. |
+| `add_pending_request` | `handle_rbac_request` (`RbacTopics::FIND_ME`), `save_account` (`passbolt.background.save-account`) | Remembers the topic of a request. |
+| `take_pending_request_by_topic` | `handle_background_ready` | Removes and returns the first request ID registered for a topic. |
+| `push_pending_message`, `drain_pending_messages`, `clear_pending_messages` | `forward_to_rendered`, `buffer_or_forward_to_rendered`, `handle_rendered_ready`, `reset_for_navigation` | Buffer management. |
+
+`has_pending_request`, `get_pending_request` and `remove_pending_request` also exist. How these collections make the request/response protocol work is explained in the [IPC section](../ipc/README.md).

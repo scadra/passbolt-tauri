@@ -23,6 +23,9 @@ pub struct NavigationState {
     /// Whether the MFA verification flow is active (Rendered navigated to external domain).
     /// Equivalent of RenderedNavigationService.AllowMfaUrls / DisallowMfaUrls in C#.
     mfa_active: Mutex<bool>,
+    /// An account was imported in this run and has not signed in yet.
+    /// Only then may a failed sign-in remove the account from the keyring.
+    import_pending: Mutex<bool>,
 }
 
 impl Default for NavigationState {
@@ -38,6 +41,7 @@ impl Default for NavigationState {
             background_uuid: Mutex::new(uuid::Uuid::new_v4().to_string()),
             rendered_uuid: Mutex::new(uuid::Uuid::new_v4().to_string()),
             mfa_active: Mutex::new(false),
+            import_pending: Mutex::new(false),
         }
     }
 }
@@ -144,5 +148,15 @@ impl NavigationState {
 
     pub fn is_mfa_active(&self) -> bool {
         *self.mfa_active.lock().unwrap()
+    }
+
+    // --- Import ---
+
+    pub fn set_import_pending(&self, pending: bool) {
+        *self.import_pending.lock().unwrap() = pending;
+    }
+
+    pub fn is_import_pending(&self) -> bool {
+        *self.import_pending.lock().unwrap()
     }
 }

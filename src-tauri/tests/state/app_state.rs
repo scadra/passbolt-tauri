@@ -130,3 +130,19 @@ fn reset_for_navigation_clears_ready_flags_and_pending_messages() {
     assert!(!state.navigation.is_rendered_ready());
     assert_eq!(state.ipc.drain_pending_messages().len(), 0);
 }
+
+/// No import is pending at startup: an account read from the keyring is an
+/// established one. The flag is raised by an import and lowered again once
+/// the imported account has signed in.
+#[test]
+fn import_pending_lifecycle() {
+    let state = AppState::new();
+
+    assert!(!state.navigation.is_import_pending());
+
+    state.navigation.set_import_pending(true);
+    assert!(state.navigation.is_import_pending());
+
+    state.navigation.set_import_pending(false);
+    assert!(!state.navigation.is_import_pending());
+}

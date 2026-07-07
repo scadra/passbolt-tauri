@@ -134,3 +134,14 @@ The user completes the server's MFA page inside the Rendered webview. The server
 3. Copies the cookies of the Rendered webview, including the MFA cookie, into `CookieState` in a spawned task (`cookies_for_url` deadlocks on the Windows main thread).
 
 The rest is step 4: Background becomes ready, gets the passphrase, and Rust navigates Rendered to the workspace.
+
+## 6. Use the workspace
+
+While the workspace runs, Background sends these account updates to Rust:
+
+| Topic | Rust | Effect |
+|---|---|---|
+| `passbolt.background.set-theme` | `settings_service::apply_vault_write` | Updates `theme` in `account-metadata`, then forwards to Rendered. |
+| `passbolt.background.set-locale` | same | Updates `locale`. |
+| `passbolt.background.set-security-token` | same | Updates `security_token`. |
+| `passbolt.background.rotate-private-key` | `settings_service::rotate_private_key` | Checks the new key with `key_validation::check_rotated_private_key` against the account's public key, writes it to `account-secret`, then `CredentialCache::replace_private_key`. |

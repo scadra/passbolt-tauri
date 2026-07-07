@@ -107,3 +107,17 @@ The passphrase lives here only between the login in auth mode and the boot of th
 | `get_all_cookies` | `cookie_service::inject_cookies_into_webview`, before MFA |
 | `to_cookie_header` | `http_fetch_service`, for requests to the trusted domain |
 | `clear` | `auth_service::logout` |
+
+## CredentialCache
+
+`src-tauri/src/state/credential_cache.rs` holds `inner: Mutex<Inner>` with `metadata: Option<AccountMetadata>` and `secret: Option<AccountSecret>`. It avoids reading the keyring again, which on macOS can show a Keychain prompt.
+
+| Method | Called by |
+|---|---|
+| `set_metadata`, `set_secret` | `determine_initial_mode`, `account_service::save_account`, `auth_service::send_account_kit` (after a keyring read) |
+| `get_metadata`, `get_secret` | `auth_service::send_account_kit` |
+| `with_secret` | Borrow the secret without cloning it. |
+| `replace_private_key` | `handle_rotate_key`, after the keyring was updated |
+| `clear` | Available; logout keeps the cache, because the auth screen needs the account. |
+
+`AccountSecret` implements `ZeroizeOnDrop`: replacing or clearing the secret, or dropping a clone, wipes the private key from memory.

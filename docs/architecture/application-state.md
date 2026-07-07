@@ -84,3 +84,14 @@ pub struct AppState {
 | `push_pending_message`, `drain_pending_messages`, `clear_pending_messages` | `forward_to_rendered`, `buffer_or_forward_to_rendered`, `handle_rendered_ready`, `reset_for_navigation` | Buffer management. |
 
 `has_pending_request`, `get_pending_request` and `remove_pending_request` also exist. How these collections make the request/response protocol work is explained in the [IPC section](../ipc/README.md).
+
+## AuthState
+
+`src-tauri/src/state/auth_state.rs` holds one field, `passphrase: Mutex<Option<Zeroizing<String>>>`.
+
+| Method | Called by |
+|---|---|
+| `set_passphrase` | `auth_service::after_login`, `auth_service::require_mfa` |
+| `take_passphrase` | `auth_service::deliver_cached_passphrase`, one-shot |
+
+The passphrase lives here only between the login in auth mode and the boot of the workspace Background. It is never written to disk, and `Zeroizing` wipes it when dropped, including the copy `take_passphrase` returns.

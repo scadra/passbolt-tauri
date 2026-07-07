@@ -145,3 +145,13 @@ While the workspace runs, Background sends these account updates to Rust:
 | `passbolt.background.set-locale` | same | Updates `locale`. |
 | `passbolt.background.set-security-token` | same | Updates `security_token`. |
 | `passbolt.background.rotate-private-key` | `settings_service::rotate_private_key` | Checks the new key with `key_validation::check_rotated_private_key` against the account's public key, writes it to `account-secret`, then `CredentialCache::replace_private_key`. |
+
+## 7. Log out
+
+1. Rendered sends `passbolt.auth.logout` with a request ID. Rust forwards it.
+2. Background's `AuthLogoutController` calls the server's logout and sends `passbolt.auth.logout` without a request ID.
+3. `BackgroundTopicService` matches `AuthenticationTopics::LOG_OUT` and calls `auth_service::logout()`: it clears `CookieState` and navigates both webviews to auth mode.
+
+The credential cache and the keyring stay, so the auth screen shows the same account. The passphrase stored by `PassphraseStorageService` was in the workspace Background's page and is gone with it.
+
+There is no separate lock state: to lock the application, the user logs out.

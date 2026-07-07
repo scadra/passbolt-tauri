@@ -95,3 +95,15 @@ pub struct AppState {
 | `take_passphrase` | `auth_service::deliver_cached_passphrase`, one-shot |
 
 The passphrase lives here only between the login in auth mode and the boot of the workspace Background. It is never written to disk, and `Zeroizing` wipes it when dropped, including the copy `take_passphrase` returns.
+
+## CookieState
+
+`src-tauri/src/state/cookie_state.rs` holds `cookies: Arc<Mutex<HashMap<String, String>>>`, name to value. It lives in memory only.
+
+| Method | Called by |
+|---|---|
+| `set_cookie` | `http_fetch_service` (from `Set-Cookie` of the trusted domain), `cookie_service::extract_cookies_from_webview` (after MFA) |
+| `get_cookie` | `cookie_service::get_cookie`, for `passbolt.background.get-cookie` |
+| `get_all_cookies` | `cookie_service::inject_cookies_into_webview`, before MFA |
+| `to_cookie_header` | `http_fetch_service`, for requests to the trusted domain |
+| `clear` | `auth_service::logout` |

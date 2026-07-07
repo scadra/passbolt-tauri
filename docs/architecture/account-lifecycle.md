@@ -116,3 +116,21 @@ sequenceDiagram
 - `publishAccountData()` writes `_passbolt_data` again, so the storage sync sends it to Rendered; Rust buffers it until Rendered is ready.
 - `DesktopPassphraseStorageController` stores the passphrase with `PassphraseStorageService.set(passphrase, -1)`, so the workspace can decrypt without asking for it again.
 - Once ready, Background starts `StartLoopAuthSessionCheckService`, `KeepSessionAliveService` and its alarms.
+
+## 5. Sign in with MFA
+
+`auth_service::require_mfa()`:
+
+1. Sets `import_pending` to `false`: the key and passphrase were accepted.
+2. Caches the passphrase in `AuthState`.
+3. Copies the cookies of `CookieState` into the Rendered webview with `cookie_service::inject_cookies_into_webview()`, so the server knows the session.
+4. Sets `mfa_active` to `true`, which lets the Rendered guard accept MFA URLs on the trusted domain.
+5. Navigates Rendered to `DOMAIN/mfa/verify/PROVIDER?redirect=/`.
+
+The user completes the server's MFA page inside the Rendered webview. The server then redirects to the domain root. The Rendered guard sees `has_mfa_completed()`, blocks that navigation and calls `handle_mfa_completed_from_page_load()`, which:
+
+1. Sets `mfa_active` to `false`.
+2. Calls `redirect_to_workspace()`: Background goes to the workspace, Rendered stays on the MFA page.
+3. Copies the cookies of the Rendered webview, including the MFA cookie, into `CookieState` in a spawned task (`cookies_for_url` deadlocks on the Windows main thread).
+
+The rest is step 4: Background becomes ready, gets the passphrase, and Rust navigates Rendered to the workspace.

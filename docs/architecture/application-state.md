@@ -121,3 +121,18 @@ The passphrase lives here only between the login in auth mode and the boot of th
 | `clear` | Available; logout keeps the cache, because the auth screen needs the account. |
 
 `AccountSecret` implements `ZeroizeOnDrop`: replacing or clearing the secret, or dropping a clone, wipes the private key from memory.
+
+## What survives what
+
+| Data | Mode switch | Logout | Quit |
+|---|---|---|---|
+| UUIDs | Kept | Kept | Lost: new ones next run |
+| Mode | Changed | Set to `Auth` | Re-computed from the keyring |
+| Trusted domain | Kept | Kept | Re-read from the keyring |
+| Ready and page-loaded flags | Reset | Reset | Lost |
+| `pending_messages` | Emptied | Emptied | Lost |
+| Request IDs | Kept until answered or 30 minutes old | Same | Lost |
+| Passphrase in `AuthState` | Taken by the workspace boot | Not set | Lost |
+| Cookies | Kept | Cleared | Lost |
+| Credential cache | Kept | Kept | Re-read from the keyring |
+| Keyring entries | Kept | Kept | Kept |

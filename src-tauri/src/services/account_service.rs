@@ -51,6 +51,7 @@ pub fn save_account(
     state.credentials.set_secret(secret.clone());
     state.navigation.set_trusted_domain(metadata.domain.clone());
     state.navigation.set_mode(AppMode::Auth);
+    state.navigation.set_import_pending(true);
 
     // Store the requestId from the payload — will be resolved
     // when Background auth boots (pendingRequestId pattern from WinUI 3)
@@ -78,10 +79,27 @@ pub fn save_account(
     Ok(())
 }
 
+/// Whether a failed sign-in may remove the account from the keyring.
+///
+/// Background reports every sign-in failure, a mistyped passphrase included.
+/// Only an account imported in this run and never signed in is rolled back:
+/// an established account must survive any number of failed attempts.
+pub fn can_rollback_import(state: &AppState) -> bool {
+    state.navigation.is_import_pending()
+}
+
 /// Roll back a failed import: remove account from keyring, reset state,
 /// and navigate both webviews to import mode.
+///
+/// Does nothing unless an import is pending, see `can_rollback_import`.
 pub fn rollback_import(app: &AppHandle, state: &AppState) {
+    if !can_rollback_import(state) {
+        warn!("[AccountService] Sign-in failed with no import pending — keeping the account");
+        return;
+    }
+
     warn!("[AccountService] Rolling back import — removing account from keyring");
+    state.navigation.set_import_pending(false);
 
     let keyring = KeyringService::default();
     if let Err(error) = keyring.remove_account() {

@@ -200,3 +200,24 @@ fn passphrase_two_hop_relay_lifecycle() {
     // Step 5: gone
     assert!(state.auth.take_passphrase().is_none());
 }
+
+// ── Import rollback ─────────────────────────────────────────────
+
+/// A sign-in failure reported by Background must not remove an established
+/// account from the keyring: a mistyped passphrase is such a failure.
+#[test]
+fn authentication_error_keeps_an_established_account() {
+    let state = AppState::new();
+    state.navigation.set_mode(AppMode::Auth);
+
+    assert!(!passbolt::services::account_service::can_rollback_import(&state));
+}
+
+/// An account imported in this run that never signed in is rolled back.
+#[test]
+fn authentication_error_rolls_back_a_pending_import() {
+    let state = AppState::new();
+    state.navigation.set_import_pending(true);
+
+    assert!(passbolt::services::account_service::can_rollback_import(&state));
+}

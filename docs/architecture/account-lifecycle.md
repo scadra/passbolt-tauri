@@ -164,3 +164,7 @@ Two paths bring the user back to the auth screen:
 |---|---|
 | Background's session check loop | `authSessionCheckService` sends `passbolt.auth.after-logout`. `auth_service::after_logout()` sets the mode to `Auth` without navigating, and the message is forwarded to Rendered, which shows a dialog. Its **Sign in** button sends `passbolt.tab.reload`, and `navigate_to_current_mode()` loads both webviews in auth mode. |
 | The Rendered guard | The server redirects Rendered to `.../auth/login`. The guard refuses the URL and calls `auth_service::logout()`. |
+
+## 9. Quit
+
+Nothing but the keyring entries outlives the process: the cookies, the cached passphrase, the request IDs and the UUIDs are in memory only. The next launch starts again at step 2.

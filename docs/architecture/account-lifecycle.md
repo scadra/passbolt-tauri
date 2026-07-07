@@ -65,3 +65,24 @@ sequenceDiagram
 `send_account_kit()` reads metadata and secret from `CredentialCache`, or from the keyring if the cache is empty, and sends `{ accountMetaData, accountSecret }` on `passbolt.account.set-current` with a fresh request ID that it registers in `request_ids`. `MainAuth` clears `localStorage`, except the `resourceGridUserSetting-*` keys, before storing the account.
 
 On a later launch, the same sequence runs, starting from `determine_initial_mode()` which finds the account and caches it.
+
+## 3. Sign in
+
+Rendered sends `passbolt.auth.login` with the passphrase. Background's `DesktopAuthenticateController`:
+
+1. Checks the passphrase against the private key (`LoginUserService.checkPassphrase`).
+2. Fetches the organisation settings, which also loads the CSRF token.
+3. Logs in to the server (`LoginUserService.login`).
+4. Asks whether MFA is required.
+
+| Outcome | Background sends | Rust |
+|---|---|---|
+| Signed in, no MFA | `passbolt.auth.after-login` with the passphrase | `auth_service::after_login()` |
+| MFA required | `passbolt.auth.redirect-to-mfa` with `{ provider, passphrase }` | `auth_service::require_mfa()` |
+| Any error | `ERROR` on the request ID, then `passbolt.background.authentication-error` | `account_service::rollback_import()` |
+
+The HTTP requests of the login go through `passbolt.http.fetch`. Rust stores the session cookies the server sets in `CookieState` and sends them back on each request to the trusted domain.
+
+### Failed sign-in
+
+`rollback_import()` does something only when `import_pending` is true, that is, for an account imported in this run that never signed in. It then removes both keyring entries, clears the trusted domain, resets navigation, sets the mode to `Import` and navigates both webviews to `index-import.html`. For an established account, a wrong passphrase only logs `Sign-in failed with no import pending — keeping the account`.

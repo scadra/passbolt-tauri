@@ -105,3 +105,10 @@ The hook cannot know which webview sent the call. Rust checks the sender with on
 | Windows | WinRT `PasswordVault`, called directly, because the Win32 `CredWrite` used by `keyring` limits a secret to 2560 bytes, too small for an armored PGP key |
 
 To remove the account on macOS during development, run `npm run account:delete:macos`.
+
+## Related
+
+- [The passbolt:// protocol](protocol-and-content-serving.md)
+- [Repository layout](repository-layout.md)
+- [Security](../security/README.md)
+- [Getting started](../getting-started/README.md)

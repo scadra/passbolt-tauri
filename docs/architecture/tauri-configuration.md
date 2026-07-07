@@ -46,3 +46,14 @@ This page explains `tauri.conf.json`, the capabilities, the isolation pattern, t
 | `app.security.pattern` | `isolation`, from `../src/isolation` | Every IPC call goes through the isolation hook. |
 | `app.security.csp` | `null` | Tauri adds no CSP of its own; `local_folder_service` writes one per page. |
 | `app.windows` | absent | No window is created from the configuration; `webview_service` creates both. |
+
+## Capabilities
+
+Tauri v2 grants permissions per window label. The two files in `src-tauri/capabilities/` match the labels of `config.rs`.
+
+| Capability | Windows | Permissions |
+|---|---|---|
+| `rendered-webview` | `main`, `rendered-webview` | `opener:default`, `core:default`, `core:event:allow-listen` and `core:event:allow-emit` scoped to `rendered-webview`, `opener:allow-open-url` for `https://help.passbolt.com/*`, `https://www.passbolt.com/*` and `https://en.wikipedia.org/wiki/Phishing` |
+| `background-webview` | `background-webview` | `core:default`, `core:event:allow-listen` and `core:event:allow-emit` scoped to `background-webview`. No opener. |
+
+The `main` label is listed but the application creates no window with that label.

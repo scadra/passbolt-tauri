@@ -21,3 +21,22 @@ flowchart LR
   E -->|session expired| C
   F["Next launch, account found"] --> C
 ```
+
+## 1. Import the account
+
+On first launch, `determine_initial_mode()` finds no `account-metadata` in the keyring and boots in import mode. `MainImport` clears `localStorage` and listens to the import events. Rendered shows `AppImport`.
+
+1. Rendered sends the account kit and the passphrase to Background for checks: `passbolt.background.verify-account-kit`, then `passbolt.auth-import.verify-passphrase`. Rust forwards them like any whitelisted request.
+2. Rendered sends `passbolt.auth-import.import-account` with request ID `R`. Rust registers `R` and forwards it.
+3. Background's `ImportAccountController` reads the verified kit from `AuthImportStorageService` and sends `passbolt.background.save-account` with the kit and `requestId: R` in the payload.
+4. `BackgroundTopicService` calls `handle_save_account`, which calls `account_service::save_account()`.
+
+`save_account()`:
+
+1. Unwraps the payload and parses `AccountMetadata` and `AccountSecret`, either from `accountMetaData` and `accountSecret` (or their snake_case names), or from the flat object.
+2. Writes both keyring entries with `KeyringService::create_account()`.
+3. Caches them in `CredentialCache`, sets the trusted domain to `metadata.domain`, the mode to `Auth`, and `import_pending` to `true`.
+4. Registers `R` in `pending_requests` under `passbolt.background.save-account`.
+5. Navigates both webviews to `index-auth.html`.
+
+A parse or keyring error sends an `ERROR` message on the request ID of the `save-account` message to Rendered, and the application stays in import mode.

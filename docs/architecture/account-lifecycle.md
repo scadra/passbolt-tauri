@@ -40,3 +40,28 @@ On first launch, `determine_initial_mode()` finds no `account-metadata` in the k
 5. Navigates both webviews to `index-auth.html`.
 
 A parse or keyring error sends an `ERROR` message on the request ID of the `save-account` message to Rendered, and the application stays in import mode.
+
+## 2. Boot the auth mode
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant RV as Rendered
+  participant R as Rust
+  participant BG as Background
+  BG->>R: passbolt.background.listener-ready
+  R->>BG: passbolt.account.set-current with kit and new requestId
+  BG->>BG: DesktopSetAccountController stores account, Config, theme, locale
+  BG->>R: passbolt.background.is-ready
+  R->>RV: SUCCESS on R, resolves the import request if one is pending
+  BG->>R: SUCCESS on the set-current requestId
+  BG->>BG: listen to AuthEvents, DesktopEvents, ...
+  RV->>R: passbolt.rendered.is-ready
+  R->>RV: passbolt.background.is-ready
+  R->>BG: passbolt.rendered.is-ready
+  BG->>BG: refresh the CSRF token
+```
+
+`send_account_kit()` reads metadata and secret from `CredentialCache`, or from the keyring if the cache is empty, and sends `{ accountMetaData, accountSecret }` on `passbolt.account.set-current` with a fresh request ID that it registers in `request_ids`. `MainAuth` clears `localStorage`, except the `resourceGridUserSetting-*` keys, before storing the account.
+
+On a later launch, the same sequence runs, starting from `determine_initial_mode()` which finds the account and caches it.

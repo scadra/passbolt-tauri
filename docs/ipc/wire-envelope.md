@@ -53,3 +53,19 @@ Rust drops a payload that is empty or `null` without a log line (`parse_ipc_payl
 | `IpcMessage::new(topic, message)` | An event: `topic`, `message`, no status, no request ID. |
 | `IpcMessage::success(request_id, message)` | A response: `topic` and `requestId` both set to `request_id`, `status` `"SUCCESS"`. |
 | `IpcMessage::error(request_id, message)` | Same, with `status` `"ERROR"`. |
+
+## The array convention and `unwrap_ipc_array`
+
+`IPCHandler.request(topic, ...args)` always sends the arguments as an array in `message`, even for one argument. When Rust reads a request addressed to itself, it calls `unwrap_ipc_array`: a non-empty array gives its first element, anything else is returned unchanged.
+
+```rust
+pub fn unwrap_ipc_array(value: &serde_json::Value) -> &serde_json::Value {
+    if let Some(array) = value.as_array() {
+        array.first().unwrap_or(value)
+    } else {
+        value
+    }
+}
+```
+
+The handlers that use it: `handle_clipboard`, `handle_download_file`, `handle_get_cookie`, `handle_http_fetch` (`background_handlers.rs`), `handle_asset_fetch` (`rendered_handlers.rs`) and `save_account` (`account_service.rs`).

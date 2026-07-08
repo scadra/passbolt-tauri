@@ -101,3 +101,10 @@ The key points:
 1. The reply topic **is** the `requestId`. Background answers with `worker.port.emit(requestId, "SUCCESS", result)`.
 2. Rust only forwards a reply whose ID it registered when the request passed, and only once.
 3. Rust never reads the payload of a business request: it routes on `topic` and `requestId`.
+
+## Messages that do not follow the round trip
+
+- **Native topics**: Rust handles them itself and does not forward them, or forwards them after doing something. See [Background to Rendered](background-to-rendered.md) and [Rendered to Background](rendered-to-background.md).
+- **Requests to Rust**: Background calls `request("passbolt.http.fetch", ...)` or `request("passbolt.background.get-cookie", ...)`; Rendered calls `request("passbolt.rendered.asset-fetch", ...)`. Rust answers directly with `IpcMessage::success`.
+- **Requests from Background to the user**: `passbolt.passphrase.request` and `passbolt.folders.move-strategy.request` go from Background to Rendered, and the answer comes back. See [Request and response](request-response.md).
+- **Events**: storage sync (`passbolt.background.localstorage-*`) and progress dialogs (`passbolt.progress.*`) flow from Background to Rendered with no answer.

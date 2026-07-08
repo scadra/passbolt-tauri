@@ -64,3 +64,56 @@ Some code still panics on an unexpected state:
 - `.expect("error while running tauri application")` in `main()`.
 
 The release profile sets `panic = "abort"`, so a panic ends the process at once, without unwinding.
+
+## Logging
+
+### Rust
+
+`main()` calls `env_logger::init()`, so the `RUST_LOG` environment variable sets the level. The root `package.json` provides:
+
+| Script | `RUST_LOG` |
+|---|---|
+| `npm run tauri:dev` | `warn,passbolt=info` |
+| `npm run tauri:dev:debug` | `debug` |
+| `npm run tauri:dev:trace` | `trace` |
+| `npm run tauri:dev:release` | unset, release build |
+
+Log lines start with a prefix naming their source:
+
+| Prefix | Source |
+|---|---|
+| `[Setup]` | `main.rs` |
+| `[PAGE]` | `on_page_load` of each webview, in `webview_service.rs` |
+| `[NAV]` | `handlers::navigate_webview` |
+| `[IPC]` | listeners, buffering, request ID clean-up |
+| `[RenderedTopic]`, `[BackgroundTopic]` | the two routers |
+| `[AuthService]`, `[AccountService]`, `[SettingsService]`, `[AssetService]` | domain services |
+| `[NavigationService]` | navigation guards and external links |
+| `[HTTP]` | HTTP proxy: method and URL of each request |
+| `[Keyring]` | `keyring_service.rs` |
+| `[Security]` | `webview_security.rs` |
+| `[Webview]` | hardening failures |
+| `[CredentialCache]` | cache hits and misses, at `trace` level |
+
+### Debug diagnostics
+
+Debug builds also print timing diagnostics to stderr with `eprintln!`, outside `RUST_LOG`:
+
+| Prefix | Source |
+|---|---|
+| `[PROTO]`, `[LOCK]` | Each `passbolt://` request, with a sequence number, thread and time |
+| `[EMIT]`, `[H_LOCK]` | Each `emit_to` and each check of the page-loaded flags, from the `diag_log!` macro of `handlers.rs` |
+| `[PL_LOCK]` | Page-loaded flag changes of Rendered |
+| `[on_new_window]`, `[NavigationService]` | New window requests |
+| `[HTTP] Cookie harvested` | Names of cookies stored from responses |
+| `[DEBUG_PING]` | The `debug_ping` command |
+
+`diag_log!` compiles to nothing in release builds. Three `[MFA_PERF]` lines in `auth_service.rs` and `background_handlers.rs` are printed in every build.
+
+### JavaScript
+
+Each webview logs to its own devtools console, available in debug builds. The `IPCHandler` of each webview logs each message by its topic and the shape of its content only (`string(12)`, `object(3 keys)`, ...), never the content itself, because it may hold a passphrase, a key or a secret. The isolation hook logs each blocked call as `Isolation: Blocked ...`.
+
+:::caution
+When a payload fails to parse, `ipc_listener_service` logs the raw payload with it. Keep this in mind when you share logs.
+:::

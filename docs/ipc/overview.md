@@ -108,3 +108,10 @@ The key points:
 - **Requests to Rust**: Background calls `request("passbolt.http.fetch", ...)` or `request("passbolt.background.get-cookie", ...)`; Rendered calls `request("passbolt.rendered.asset-fetch", ...)`. Rust answers directly with `IpcMessage::success`.
 - **Requests from Background to the user**: `passbolt.passphrase.request` and `passbolt.folders.move-strategy.request` go from Background to Rendered, and the answer comes back. See [Request and response](request-response.md).
 - **Events**: storage sync (`passbolt.background.localstorage-*`) and progress dialogs (`passbolt.progress.*`) flow from Background to Rendered with no answer.
+
+## Related
+
+- [Wire envelope](wire-envelope.md)
+- [Request and response](request-response.md)
+- [Buffering and the ready handshake](buffering-and-ready.md)
+- [Architecture](../architecture/README.md)

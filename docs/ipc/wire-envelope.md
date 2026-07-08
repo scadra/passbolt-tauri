@@ -69,3 +69,99 @@ pub fn unwrap_ipc_array(value: &serde_json::Value) -> &serde_json::Value {
 ```
 
 The handlers that use it: `handle_clipboard`, `handle_download_file`, `handle_get_cookie`, `handle_http_fetch` (`background_handlers.rs`), `handle_asset_fetch` (`rendered_handlers.rs`) and `save_account` (`account_service.rs`).
+
+## Examples
+
+### A request from Rendered
+
+`port.request("passbolt.locale.get")` in `AppAuthentication.js`:
+
+```json
+{
+  "topic": "passbolt.locale.get",
+  "requestId": "7f1c2a9e-3b4d-4c5e-8f60-112233445566",
+  "message": []
+}
+```
+
+### A request with arguments
+
+A request with one argument, for example `port.request("passbolt.secret.find-by-resource-id", resourceId)`:
+
+```json
+{
+  "topic": "passbolt.secret.find-by-resource-id",
+  "requestId": "0b6c5d4e-1a2b-4c3d-9e8f-aabbccddeeff",
+  "message": ["8e3874ae-4b40-590b-968a-418f704b9d9a"]
+}
+```
+
+### The response from Background
+
+`worker.port.emit(requestId, "SUCCESS", result)` in Background builds:
+
+```json
+{
+  "topic": "0b6c5d4e-1a2b-4c3d-9e8f-aabbccddeeff",
+  "status": "SUCCESS",
+  "message": { "...": "decrypted secret" }
+}
+```
+
+### An error response
+
+```json
+{
+  "topic": "0b6c5d4e-1a2b-4c3d-9e8f-aabbccddeeff",
+  "status": "ERROR",
+  "message": { "name": "PassboltApiFetchError", "message": "..." }
+}
+```
+
+### An event with no answer
+
+The storage polyfill of Background, after a write:
+
+```json
+{
+  "topic": "passbolt.background.localstorage-update",
+  "message": { "key": "resources", "value": "[...]" }
+}
+```
+
+### A message built by Rust
+
+`send_account_kit` in `src-tauri/src/services/auth_service.rs` sends Background the account kit:
+
+```json
+{
+  "topic": "passbolt.account.set-current",
+  "message": {
+    "accountMetaData": { "domain": "https://passbolt.example.com", "...": "..." },
+    "accountSecret": { "...": "armored private key" }
+  },
+  "requestId": "c2a1d3e4-5f60-4a7b-8c9d-0e1f2a3b4c5d",
+  "withMultipleParam": false
+}
+```
+
+### A request from Background to Rust
+
+The fetch polyfill of Background, `ipc.request('passbolt.http.fetch', {url, method, headers, body})`:
+
+```json
+{
+  "topic": "passbolt.http.fetch",
+  "requestId": "4d3c2b1a-0f9e-4d8c-a7b6-a5a4a3a2a1a0",
+  "message": [
+    {
+      "url": "https://passbolt.example.com/auth/is-authenticated.json",
+      "method": "GET",
+      "headers": { "content-type": "application/json" },
+      "body": null
+    }
+  ]
+}
+```
+
+Rust deserializes the first element into `HttpFetchRequest` (`url`, `method` default `GET`, `headers` default empty, `body` optional) and answers with `IpcMessage::success(request_id, FetchResponse)`: `status`, `headers`, `body`, and `encoding` when it is set.

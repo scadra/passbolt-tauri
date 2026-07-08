@@ -29,3 +29,19 @@ pub struct IpcMessage {
     pub with_multiple_param: bool,
 }
 ```
+
+## Fields
+
+| JSON field | Rust field | Type | Required | Description |
+|---|---|---|---|---|
+| `topic` | `topic` | string | Yes | What the message is about. A topic name such as `passbolt.locale.get`, or, for a response, the `requestId` it answers. |
+| `status` | `status` | `"SUCCESS"`, `"ERROR"` or absent | No | Present on responses only. Omitted when serializing if `None`. |
+| `message` | `message` | any JSON | No | The payload. An array of arguments for a request made with `IPCHandler.request`, any value otherwise. Omitted when serializing if `None`. |
+| `requestId` | `request_id` | string (UUID) or `null` | No | Set on a request that expects an answer. Rendered must send a lowercase UUID v1 to v5 (`is_valid_uuid`). Defaults to `None`. |
+| `withMultipleParam` | `with_multiple_param` | boolean | No | Tells the JS receiver that `message` is a JSON string holding an array of arguments. Defaults to `false`. Rust never sets it, only passes it through. |
+
+:::note
+`requestId` is serialized even when it is `None` (as `null`): unlike `status` and `message`, it has no `skip_serializing_if`.
+:::
+
+Rust drops a payload that is empty or `null` without a log line (`parse_ipc_payload` returns `None`), and logs an error for a payload that is not a valid `IpcMessage`. The isolation hook already refuses both before they reach Rust.

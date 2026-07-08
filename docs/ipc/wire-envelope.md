@@ -165,3 +165,18 @@ The fetch polyfill of Background, `ipc.request('passbolt.http.fetch', {url, meth
 ```
 
 Rust deserializes the first element into `HttpFetchRequest` (`url`, `method` default `GET`, `headers` default empty, `body` optional) and answers with `IpcMessage::success(request_id, FetchResponse)`: `status`, `headers`, `body`, and `encoding` when it is set.
+
+## How the JS receiver spreads the envelope
+
+`IPCHandler._onMessage` in both apps dispatches on `topic`, or on `requestId` when `topic` is empty, and calls each listener with arguments derived from the envelope:
+
+| Envelope | Listener is called with |
+|---|---|
+| `requestId` and `status` | `(status, message)` |
+| `requestId`, `message` is an array | `(requestId, ...message)` |
+| `requestId`, `withMultipleParam` true | `(requestId, ...JSON.parse(message))` |
+| `requestId`, other `message` | `(requestId, message)` |
+| `status`, no `requestId` | `(status, message)` |
+| neither | `(...message)` if `message` is an array, else `(message)` |
+
+That is why a Background listener reads `async (requestId, resourceId) => ...` and a response listener reads `(status, result)`.

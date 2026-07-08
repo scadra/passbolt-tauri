@@ -45,3 +45,11 @@ pub struct IpcMessage {
 :::
 
 Rust drops a payload that is empty or `null` without a log line (`parse_ipc_payload` returns `None`), and logs an error for a payload that is not a valid `IpcMessage`. The isolation hook already refuses both before they reach Rust.
+
+## Constructors
+
+| Function | Produces |
+|---|---|
+| `IpcMessage::new(topic, message)` | An event: `topic`, `message`, no status, no request ID. |
+| `IpcMessage::success(request_id, message)` | A response: `topic` and `requestId` both set to `request_id`, `status` `"SUCCESS"`. |
+| `IpcMessage::error(request_id, message)` | Same, with `status` `"ERROR"`. |

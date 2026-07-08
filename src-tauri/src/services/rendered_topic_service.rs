@@ -20,8 +20,8 @@ pub struct RenderedTopicService {
 impl RenderedTopicService {
 
     pub fn handle(&self, app: &AppHandle, state: &AppState, ipc: IpcMessage) {
-        if !self.allowed_topics.is_allowed(&ipc.topic) {
-            warn!("[RenderedTopic] Unknown topic, dropping: {}", ipc.topic);
+        if !self.allowed_topics.is_allowed_from_rendered(&ipc.topic) {
+            warn!("[RenderedTopic] Topic not allowed from Rendered, dropping: {}", ipc.topic);
             return;
         }
 

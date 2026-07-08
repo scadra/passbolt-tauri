@@ -10,14 +10,14 @@ use passbolt::state::AppState;
 #[test]
 fn unknown_topic_is_rejected() {
     let topics = AllowedTopics::new();
-    assert!(!topics.is_allowed("passbolt.evil.steal-data"));
+    assert!(!topics.is_allowed_from_rendered("passbolt.evil.steal-data"));
 }
 
 /// Registered topics from the 33 topic modules pass validation.
 #[test]
 fn known_topic_is_accepted() {
     let topics = AllowedTopics::new();
-    assert!(topics.is_allowed("passbolt.auth.login"));
+    assert!(topics.is_allowed_from_rendered("passbolt.auth.login"));
 }
 
 /// Native topics (e.g. RENDERED_READY) also pass — they are added
@@ -25,7 +25,7 @@ fn known_topic_is_accepted() {
 #[test]
 fn native_topic_is_accepted() {
     let topics = AllowedTopics::new();
-    assert!(topics.is_allowed("passbolt.rendered.is-ready"));
+    assert!(topics.is_allowed_from_rendered("passbolt.rendered.is-ready"));
 }
 
 // ── RequestId validation ────────────────────────────────────────

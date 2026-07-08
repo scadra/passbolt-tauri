@@ -5,7 +5,11 @@ use std::time::Instant;
 use crate::models::ipc_message::IpcMessage;
 
 /// Maximum age of a request ID before it is considered expired and eligible for cleanup.
-const REQUEST_ID_TTL_SECONDS: u64 = 300;
+///
+/// A response is delivered only while its request ID is known. Importing a large
+/// file, sharing a large folder or updating a large group can take minutes, so
+/// the ID is kept well beyond the time an ordinary request takes.
+const REQUEST_ID_TTL_SECONDS: u64 = 1800;
 
 /// IPC request/response correlation state.
 ///

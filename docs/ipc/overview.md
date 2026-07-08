@@ -52,3 +52,11 @@ flowchart LR
 | `src-tauri/src/models/messaging.rs` | `AllowedTopics`, the whitelist and the reserved topics. |
 | `src-tauri/src/state/ipc_state.rs` | `IpcState`: request IDs, pending requests, the message buffer. |
 | `src-tauri/src/topics/*.rs` | 33 topic modules declared with `define_topics!`. |
+
+## The JS side
+
+| File | What it does |
+|---|---|
+| `apps/rendered-webview/src/shared/IPCHandler.js` | Listens on `rendered-ipc-forward`, emits on `rendered-ipc-message`. One instance per page, created in `index-import.js`, `index-auth.js`, `index-workspace.js` and passed as the `port` prop. |
+| `apps/background-webview/src/shared/IPCHandler.js` | Listens on `background-ipc-forward`, emits on `background-ipc-message`. A singleton (`IPCHandler.getInstance()`) wrapped as `worker.port`. |
+| `src/isolation/index.js` | The Tauri isolation hook. Only lets the event commands and the four event names through, and checks the envelope shape. |

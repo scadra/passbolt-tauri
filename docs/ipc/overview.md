@@ -37,3 +37,18 @@ flowchart LR
   RT -. "native topics" .-> RN["rendered_handlers.rs"]
   BT -. "native topics" .-> BN["background_handlers.rs"]
 ```
+
+## The Rust side, file by file
+
+| File | What it does |
+|---|---|
+| `src-tauri/src/services/ipc_listener_service.rs` | Registers one listener per webview (`webview.listen`), parses the JSON payload into an `IpcMessage`, calls the topic service. |
+| `src-tauri/src/services/rendered_topic_service.rs` | `RenderedTopicService::handle`: validates messages from Rendered (whitelist, reserved topics, `requestId` format) and routes them. Also holds `is_valid_uuid`. |
+| `src-tauri/src/services/background_topic_service.rs` | `BackgroundTopicService::handle`: routes messages from Background, handles the native topics, forwards responses. |
+| `src-tauri/src/services/topics/handlers.rs` | `forward_to_rendered`, `forward_to_background`, `buffer_or_forward_to_rendered`, `navigate_webview`. |
+| `src-tauri/src/services/topics/rendered_handlers.rs` | Handlers for the topics Rust answers for Rendered: ready, asset fetch, reload, RBAC. |
+| `src-tauri/src/services/topics/background_handlers.rs` | Handlers for the topics Rust answers for Background: ready, login, MFA, account, vault writes, clipboard, download, cookie, HTTP fetch, prompts, responses. |
+| `src-tauri/src/models/ipc_message.rs` | `IpcMessage`, the wire envelope, and `unwrap_ipc_array`. |
+| `src-tauri/src/models/messaging.rs` | `AllowedTopics`, the whitelist and the reserved topics. |
+| `src-tauri/src/state/ipc_state.rs` | `IpcState`: request IDs, pending requests, the message buffer. |
+| `src-tauri/src/topics/*.rs` | 33 topic modules declared with `define_topics!`. |

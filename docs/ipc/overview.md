@@ -60,3 +60,44 @@ flowchart LR
 | `apps/rendered-webview/src/shared/IPCHandler.js` | Listens on `rendered-ipc-forward`, emits on `rendered-ipc-message`. One instance per page, created in `index-import.js`, `index-auth.js`, `index-workspace.js` and passed as the `port` prop. |
 | `apps/background-webview/src/shared/IPCHandler.js` | Listens on `background-ipc-forward`, emits on `background-ipc-message`. A singleton (`IPCHandler.getInstance()`) wrapped as `worker.port`. |
 | `src/isolation/index.js` | The Tauri isolation hook. Only lets the event commands and the four event names through, and checks the envelope shape. |
+
+## One round trip, end to end
+
+The example is a request from the UI for the organization settings, `passbolt.organization-settings.get`, as `AppAuthentication.js` sends it.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant UI as Rendered IPCHandler
+  participant ISO as Isolation hook
+  participant RL as Rust rendered listener
+  participant RTS as RenderedTopicService
+  participant ST as IpcState
+  participant BG as Background IPCHandler + extension
+  participant BTS as BackgroundTopicService
+
+  UI->>UI: request("passbolt.organization-settings.get"), requestId = uuidv4()
+  UI->>UI: once(requestId, callback)
+  UI->>ISO: emit "rendered-ipc-message" with topic, requestId, message []
+  ISO->>ISO: command, event name and envelope shape checked
+  ISO->>RL: event delivered
+  RL->>RL: parse_ipc_payload into IpcMessage
+  RL->>RTS: handle(app, state, ipc)
+  RTS->>RTS: is_allowed_from_rendered(topic)
+  RTS->>RTS: is_valid_uuid(requestId)
+  RTS->>ST: add_request_id(requestId)
+  RTS->>BG: forward_to_background, event "background-ipc-forward"
+  BG->>BG: listener(requestId, ...args) of the extension
+  BG->>BG: chrome.storage.local._flush() before a response
+  BG->>BTS: emit "background-ipc-message" with topic = requestId, status SUCCESS
+  BTS->>BTS: topic is not a known topic, is_valid_uuid(topic)
+  BTS->>ST: claim_response(requestId), one-shot
+  BTS->>UI: forward_to_rendered, event "rendered-ipc-forward"
+  UI->>UI: once listener for requestId resolves the Promise
+```
+
+The key points:
+
+1. The reply topic **is** the `requestId`. Background answers with `worker.port.emit(requestId, "SUCCESS", result)`.
+2. Rust only forwards a reply whose ID it registered when the request passed, and only once.
+3. Rust never reads the payload of a business request: it routes on `topic` and `requestId`.

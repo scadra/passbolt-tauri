@@ -180,3 +180,9 @@ Rust deserializes the first element into `HttpFetchRequest` (`url`, `method` def
 | neither | `(...message)` if `message` is an array, else `(message)` |
 
 That is why a Background listener reads `async (requestId, resourceId) => ...` and a response listener reads `(status, result)`.
+
+## Related
+
+- [Request and response](request-response.md)
+- [JS IPC API](js-ipc-api.md)
+- [Traffic overview](overview.md)

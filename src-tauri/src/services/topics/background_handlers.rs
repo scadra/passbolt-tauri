@@ -256,6 +256,21 @@ pub fn handle_http_fetch(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
     });
 }
 
+// ── Requests to Rendered ────────────────────────────────────────
+
+/// Forward a request of Background that the user answers in Rendered, such
+/// as a passphrase prompt. Its ID is registered so that the answer of
+/// Rendered, whose topic is that ID, is delivered back to Background once.
+pub fn handle_request_to_rendered(app: &AppHandle, state: &AppState, ipc: IpcMessage) {
+    match ipc.request_id.as_deref() {
+        Some(request_id) if crate::services::rendered_topic_service::is_valid_uuid(request_id) => {
+            state.ipc.add_background_request_id(request_id);
+        }
+        _ => warn!("[BackgroundTopic] {} without a valid requestId, no answer expected", ipc.topic),
+    }
+    handlers::buffer_or_forward_to_rendered(app, state, ipc);
+}
+
 // ── Response forwarding ─────────────────────────────────────────
 
 /// Forward a Background response to the Rendered request it answers.

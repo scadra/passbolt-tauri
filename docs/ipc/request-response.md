@@ -139,3 +139,17 @@ The import of an account kit answers Rendered only after a full reload into the 
 4. When the new Background signals `passbolt.background.is-ready`, `handle_background_ready` calls `take_pending_request_by_topic("passbolt.background.save-account")` and sends `IpcMessage::success(R, None)` to Rendered.
 
 If saving fails, `handle_save_account` sends `IpcMessage::error` to Rendered with the error text, using the `requestId` of the `save-account` message itself.
+
+## Requests Rust answers itself
+
+Some requests never reach the other webview. Rust replies with `IpcMessage::success(request_id, ...)` to the sender:
+
+| Topic | Sender | Reply |
+|---|---|---|
+| `passbolt.http.fetch` | Background | `FetchResponse` as JSON, after an async `reqwest` call; `IpcMessage::error` with `Missing request data` or `Invalid request data` on a bad payload. |
+| `passbolt.background.get-cookie` | Background | The cookie value, or `null`. |
+| `passbolt.rendered.asset-fetch` | Rendered | `FetchResponse` with the embedded asset, base64 or utf8. |
+
+These replies go through `forward_to_background` or `forward_to_rendered` directly. The IDs of Background requests are not registered in `request_ids`: Rust answers them itself.
+
+A request with an ID that Rust registers but never answers stays in `request_ids` until the TTL removes it. `passbolt.rendered.is-ready` sent with `port.request` (in `AppImport.js` and `RenderedWebview.js`) is one: Rust handles the topic and sends no reply.

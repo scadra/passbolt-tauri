@@ -23,3 +23,59 @@ Rust sits in the middle and decides whether a reply may pass. That state lives i
 | `pending_messages` | `Mutex<Vec<IpcMessage>>` | Messages for Rendered held while it is not ready. | `push_pending_message` | `drain_pending_messages`, `clear_pending_messages` |
 
 `pending_messages` is covered in [Buffering and the ready handshake](buffering-and-ready.md).
+
+## Requests from Rendered to Background
+
+```mermaid
+sequenceDiagram
+  participant RV as Rendered
+  participant R as Rust
+  participant S as IpcState.request_ids
+  participant BG as Background
+  RV->>R: topic T, requestId X
+  R->>R: is_allowed_from_rendered(T), is_valid_uuid(X)
+  R->>S: add_request_id(X), cleanup of expired IDs
+  R->>BG: forward
+  BG->>R: topic X, status SUCCESS
+  R->>R: is_valid_uuid(X)
+  R->>S: claim_response(X) removes X
+  R->>RV: forward
+  BG->>R: topic X again
+  R->>S: claim_response(X) finds nothing
+  Note over R: dropped, warning logged
+```
+
+1. `RenderedTopicService::handle` validates the topic, then, when `requestId` is present, checks it with `is_valid_uuid` and calls `state.ipc.add_request_id(id)`. An invalid `requestId` drops the whole message.
+2. A message from Background whose topic is not one of the topics `BackgroundTopicService` matches falls into the catch-all arm. A topic that is not a UUID is dropped there.
+3. `handle_response_forward` calls `state.ipc.claim_response(&ipc.topic)`. It returns `None` when the ID is unknown, expired or already used: the message is dropped with `Response to an unknown request, dropping`.
+4. Otherwise the message goes to Rendered through `forward_to_rendered`.
+
+`claim_response` is the one-shot point: it calls `proceed_request_id`, which removes the ID, and then takes the matching `pending_requests` entry, if any.
+
+```rust
+pub fn claim_response(&self, request_id: &str) -> Option<ClaimedResponse> {
+    if !self.proceed_request_id(request_id) {
+        return None;
+    }
+    let original_topic = self.pending_requests.lock().unwrap().remove(request_id);
+    Some(ClaimedResponse { original_topic })
+}
+```
+
+So Background cannot answer a request Rendered never made, nor answer the same request twice.
+
+Rust registers one ID of its own the same way: `send_account_kit` calls `add_request_id` before it sends `passbolt.account.set-current` to Background. The reply of Background (`worker.port.emit(requestId, "SUCCESS")`) is then claimed and forwarded to Rendered like any other response.
+
+### Format of a valid request ID
+
+`is_valid_uuid` (`src-tauri/src/services/rendered_topic_service.rs`) uses this regular expression:
+
+```text
+^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$
+```
+
+Lowercase hexadecimal, version digit 0 to 5, variant digit `0`, `8`, `9`, `a` or `b`. The JS side generates IDs with `uuid` `v4()`, which matches.
+
+### Expiry
+
+`REQUEST_ID_TTL_SECONDS` is `1800` (30 minutes). There is no timer: `add_request_id` first calls `cleanup_expired_request_ids`, which drops the IDs older than the TTL. `add_background_request_id` does the same on its own map. The long TTL covers slow operations such as importing a large file or sharing a large folder.

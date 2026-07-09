@@ -24,8 +24,10 @@ pub struct ClaimedResponse {
 /// - `request_ids`: one-shot whitelist of requestIds awaiting a response (with creation timestamp for TTL)
 /// - `pending_requests`: requestId → original topic mapping for response interception
 /// - `pending_messages`: buffer for Background→Rendered messages while Rendered boots
+/// - `background_request_ids`: requests Background sent to Rendered, awaiting the user's answer
 pub struct IpcState {
     request_ids: Mutex<HashMap<String, Instant>>,
+    background_request_ids: Mutex<HashMap<String, Instant>>,
     pending_requests: Mutex<HashMap<String, String>>,
     pending_messages: Mutex<Vec<IpcMessage>>,
 }
@@ -34,6 +36,7 @@ impl Default for IpcState {
     fn default() -> Self {
         Self {
             request_ids: Mutex::new(HashMap::new()),
+            background_request_ids: Mutex::new(HashMap::new()),
             pending_requests: Mutex::new(HashMap::new()),
             pending_messages: Mutex::new(Vec::new()),
         }
@@ -80,6 +83,23 @@ impl IpcState {
         }
         let original_topic = self.pending_requests.lock().unwrap().remove(request_id);
         Some(ClaimedResponse { original_topic })
+    }
+
+    // --- Requests from Background to Rendered ---
+
+    /// Register a request Background sent to Rendered, such as a passphrase
+    /// prompt, so that the answer of Rendered can be delivered once.
+    pub fn add_background_request_id(&self, id: &str) {
+        let ttl = std::time::Duration::from_secs(REQUEST_ID_TTL_SECONDS);
+        let mut request_ids = self.background_request_ids.lock().unwrap();
+        request_ids.retain(|_id, created_at| created_at.elapsed() < ttl);
+        request_ids.insert(id.to_string(), Instant::now());
+    }
+
+    /// Consume a request Background sent to Rendered (one-shot).
+    /// Returns true if it was waiting for an answer.
+    pub fn proceed_background_request_id(&self, id: &str) -> bool {
+        self.background_request_ids.lock().unwrap().remove(id).is_some()
     }
 
     // --- Pending requests (response interception) ---

@@ -23,3 +23,16 @@ They live in `NavigationState` (`src-tauri/src/state/navigation_state.rs`), each
 | `background_ready` | `handle_background_ready` | `reset_ready_flags` | Background has its account and its listeners. |
 
 `AppState::reset_for_navigation` calls `navigation.reset_ready_flags()` (which also clears `mfa_active`) and `ipc.clear_pending_messages()`. It runs before every navigation of both webviews: `navigate_both_webviews`, `redirect_to_workspace`, `rollback_import`.
+
+## The buffer for Rendered
+
+`IpcState::pending_messages` is a `Vec<IpcMessage>`. Messages enter it in two cases:
+
+1. `buffer_or_forward_to_rendered` finds `background_ready` false. This covers the storage sync, the progress events, the vault writes relayed to the UI, `passbolt.auth.after-logout` and the prompts of Background.
+2. `forward_to_rendered` finds `rendered_page_loaded` false. This covers every message to Rendered, responses included.
+
+The buffer is emptied in one place, `handle_rendered_ready`, which replays each message through `forward_to_rendered` in order. It is cleared without delivery on every mode transition.
+
+:::caution
+There is no buffer towards Background. `forward_to_background` drops a message with `Background page not loaded, dropping` when the Background page is loading. The comment in `handlers.rs` notes this is rare but possible during mode transitions.
+:::

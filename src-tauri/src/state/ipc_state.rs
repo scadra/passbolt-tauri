@@ -11,6 +11,13 @@ use crate::models::ipc_message::IpcMessage;
 /// the ID is kept well beyond the time an ordinary request takes.
 const REQUEST_ID_TTL_SECONDS: u64 = 1800;
 
+/// A response someone is waiting for, claimed with `IpcState::claim_response`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClaimedResponse {
+    /// The topic of the request, when it was registered for post-processing.
+    pub original_topic: Option<String>,
+}
+
 /// IPC request/response correlation state.
 ///
 /// Manages the three collections that coordinate the async IPC protocol:
@@ -60,6 +67,19 @@ impl IpcState {
         if removed_count > 0 {
             log::debug!("[IPC] Cleaned up {} expired request IDs", removed_count);
         }
+    }
+
+    /// Claim the response to a request, once.
+    ///
+    /// Consumes the request ID and the topic it was registered with for
+    /// post-processing, if any. Returns `None` when nobody is waiting for this
+    /// response: an unknown ID, an expired one, or one already answered.
+    pub fn claim_response(&self, request_id: &str) -> Option<ClaimedResponse> {
+        if !self.proceed_request_id(request_id) {
+            return None;
+        }
+        let original_topic = self.pending_requests.lock().unwrap().remove(request_id);
+        Some(ClaimedResponse { original_topic })
     }
 
     // --- Pending requests (response interception) ---

@@ -146,3 +146,41 @@ fn import_pending_lifecycle() {
     state.navigation.set_import_pending(false);
     assert!(!state.navigation.is_import_pending());
 }
+
+/// A response is claimed once, with the topic its request was registered
+/// with for post-processing.
+#[test]
+fn response_is_claimed_once_with_its_original_topic() {
+    let state = AppState::new();
+    state.ipc.add_request_id("request-rbac");
+    state.ipc.add_pending_request("request-rbac", "passbolt.rbacs.find-me");
+
+    let claimed = state.ipc.claim_response("request-rbac");
+
+    assert_eq!(
+        claimed.and_then(|response| response.original_topic),
+        Some("passbolt.rbacs.find-me".to_string())
+    );
+    assert!(state.ipc.claim_response("request-rbac").is_none());
+    assert!(!state.ipc.has_pending_request("request-rbac"));
+}
+
+/// A response to a request registered without post-processing is claimed
+/// without an original topic.
+#[test]
+fn response_without_post_processing_is_claimed() {
+    let state = AppState::new();
+    state.ipc.add_request_id("request-plain");
+
+    let claimed = state.ipc.claim_response("request-plain");
+
+    assert_eq!(claimed.map(|response| response.original_topic), Some(None));
+}
+
+/// Nobody is waiting for a response to an unknown request.
+#[test]
+fn response_to_an_unknown_request_is_not_claimed() {
+    let state = AppState::new();
+
+    assert!(state.ipc.claim_response("request-unknown").is_none());
+}

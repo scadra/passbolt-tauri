@@ -36,3 +36,38 @@ The buffer is emptied in one place, `handle_rendered_ready`, which replays each 
 :::caution
 There is no buffer towards Background. `forward_to_background` drops a message with `Background page not loaded, dropping` when the Background page is loading. The comment in `handlers.rs` notes this is rare but possible during mode transitions.
 :::
+
+## The handshake
+
+Each webview announces itself, and Rust tells both sides once both are ready. The topics:
+
+| Topic | From | Sent when |
+|---|---|---|
+| `passbolt.background.listener-ready` | Background `IPCHandler.initListener` | As soon as Background listens on `background-ipc-forward`, in every mode. |
+| `passbolt.background.is-ready` | Background | Auth mode: `DesktopSetAccountController.exec` after the account is set. Workspace mode: `MainWorkspace.listenToEvents` after every event group listens. Not sent in the import mode. |
+| `passbolt.rendered.is-ready` | Rendered | `AppImport` on mount (`port.request`); `AppAuthentication.listen` on mount (`port.emit`); `AppWorkspace.waitForPassboltData` when `_passbolt_data` is missing; `RenderedWebview` on the first `resources` storage update (`port.request`). |
+
+Both `handle_background_ready` and `handle_rendered_ready` end the same way: if the other side is ready too, Rust sends `passbolt.background.is-ready` to Rendered and `passbolt.rendered.is-ready` to Background. Whichever webview is ready last triggers it, so the handshake can be sent more than once in a mode when Rendered announces itself twice.
+
+```mermaid
+sequenceDiagram
+  participant BG as Background
+  participant R as Rust
+  participant RV as Rendered
+  BG->>R: passbolt.background.listener-ready
+  R->>BG: passbolt.account.set-current, account kit
+  BG->>R: passbolt.background.localstorage-update
+  R->>R: background_ready false, buffered
+  RV->>R: passbolt.rendered.is-ready
+  R->>R: rendered_ready = true, drain buffer
+  R->>RV: buffered storage updates
+  BG->>R: passbolt.background.is-ready
+  R->>R: background_ready = true
+  R->>RV: passbolt.background.is-ready
+  R->>BG: passbolt.rendered.is-ready
+```
+
+What each side does with the handshake:
+
+- `AppAuthentication` listens for `passbolt.background.is-ready` and then loads the site settings, the version and the locale.
+- Background (`DesktopEvents`) listens for `passbolt.rendered.is-ready` and runs `DesktopRenderedIsReadyController`, which refreshes the CSRF token.

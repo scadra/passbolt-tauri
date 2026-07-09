@@ -113,3 +113,10 @@ The message is forwarded unchanged: Rust does not read or rewrite `message`.
 - It cannot answer a prompt of Background that does not exist, nor answer one twice.
 
 The listener comments state that `webview.listen` scopes each listener to its webview. In Tauri 2.10.3, the JS `emit` command calls `app.emit`, which reaches every Rust listener of that event name, so the separation rests on each webview emitting its own event name and on the checks above. See [Security](../security/README.md) for the threat model.
+
+## Related
+
+- [Background to Rendered](background-to-rendered.md)
+- [Topic catalog](topic-catalog.md)
+- [Request and response](request-response.md)
+- [Security](../security/README.md)

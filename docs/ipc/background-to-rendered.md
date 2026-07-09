@@ -26,3 +26,37 @@ flowchart TD
   I -- "yes" --> J["inject_desktop_denies"] --> K["forward_to_rendered"]
   I -- "no" --> K
 ```
+
+## Native topics
+
+The handlers live in `src-tauri/src/services/topics/background_handlers.rs` (imported as `bg`). One row per topic, in the order of the `match`.
+
+| Topic | Constant | Handler | What Rust does |
+|---|---|---|---|
+| `passbolt.background.is-ready` | `config::BACKGROUND_READY` | `handle_background_ready` | Sets `background_ready`. Resolves a pending `save-account` request with `IpcMessage::success` to Rendered. Calls `auth_service::deliver_cached_passphrase`. Sends the bilateral handshake if Rendered is ready. |
+| `passbolt.background.listener-ready` | `config::BACKGROUND_LISTENER_READY` | `handle_listener_ready` | Calls `auth_service::send_account_kit`: reads the account metadata and secret from `CredentialCache`, or the keyring, and sends `passbolt.account.set-current` with a fresh request ID to Background. Skipped when there is no account. |
+| `passbolt.auth.after-login` | `AuthenticationTopics::AFTER_LOGIN` | `handle_after_login` | Reads the passphrase (`message` as a string), calls `auth_service::after_login`: ends a pending import (`mark_signed_in`), caches the passphrase in `AuthState`, then `redirect_to_workspace` resets the state and navigates Background to the workspace. |
+| `passbolt.auth.redirect-to-mfa` | `AuthenticationTopics::REQUIRE_MFA` | `handle_require_mfa` | Parses `MfaRequest` (`passphrase`, `provider` default `totp`), calls `auth_service::require_mfa`: caches the passphrase, injects the cookies into the Rendered webview, sets `mfa_active`, navigates Rendered to the MFA page of the trusted domain. |
+| `passbolt.auth.logout` | `AuthenticationTopics::LOG_OUT` | `handle_logout` | Calls `auth_service::logout`: clears `CookieState`, navigates both webviews to the auth mode. |
+| `passbolt.background.save-account` | `config::SAVE_ACCOUNT` | `handle_save_account` | Calls `account_service::save_account`: parses the account kit, writes it to the keyring, caches it, sets the trusted domain, the auth mode and `import_pending`, registers the pending request, navigates both webviews to the auth mode. On failure, sends `IpcMessage::error` to Rendered. |
+| `passbolt.background.authentication-error` | `config::BACKGROUND_AUTHENTICATION_ERROR` | `handle_authentication_error` | Calls `account_service::rollback_import`. Only when an import is pending: removes the account from the keyring, clears the trusted domain, goes back to the import mode. An established account is kept. |
+| `passbolt.background.set-theme` | `config::BACKGROUND_SET_THEME` | `handle_vault_write` | `settings_service::apply_vault_write` writes the theme (a string) to the keyring metadata, then the message is relayed to Rendered with `buffer_or_forward_to_rendered`. |
+| `passbolt.background.set-locale` | `config::BACKGROUND_SET_LOCALE` | `handle_vault_write` | Same, for the locale (a string). |
+| `passbolt.background.set-security-token` | `config::BACKGROUND_SET_SECURITY_TOKEN` | `handle_vault_write` | Same, for the security token (a `SecurityToken` object). |
+| `passbolt.background.rotate-private-key` | `config::BACKGROUND_ROTATE_KEY` | `handle_rotate_key` | Reads the armored key (`message` as a string). `settings_service::rotate_private_key` checks it with `key_validation::check_rotated_private_key` against the public key of the account and writes it to the keyring. On success, `CredentialCache::replace_private_key`. Not relayed. |
+| `passbolt.auth.after-logout` | `config::BACKGROUND_AFTER_LOGOUT` | `handle_after_logout` | Session expired: `auth_service::after_logout` sets the mode to auth, then the message is relayed to Rendered, which shows the dialog. Its **Sign in** button sends `passbolt.tab.reload`, which reloads into the auth mode. |
+| `passbolt.background.localstorage-update` | `LocalStorageTopics::BACKGROUND_LOCALSTORAGE_UPDATE` | `handlers::buffer_or_forward_to_rendered` | Relayed, renamed `passbolt.rendered.localstorage-update`. |
+| `passbolt.background.localstorage-delete` | `LocalStorageTopics::BACKGROUND_LOCALSTORAGE_DELETE` | `handlers::buffer_or_forward_to_rendered` | Relayed, renamed `passbolt.rendered.localstorage-delete`. |
+| `passbolt.background.localstorage-clear` | `LocalStorageTopics::BACKGROUND_LOCALSTORAGE_CLEAR` | `handlers::buffer_or_forward_to_rendered` | Relayed, renamed `passbolt.rendered.localstorage-clear`. |
+| `passbolt.progress.open-progress-dialog` | `ProgressTopics::PROGRESSOPENDIALOG` | `handlers::buffer_or_forward_to_rendered` | Relayed as is. |
+| `passbolt.progress.update-goals` | `ProgressTopics::PROGRESSUPDATEGOALS` | `handlers::buffer_or_forward_to_rendered` | Relayed as is. |
+| `passbolt.progress.close-progress-dialog` | `ProgressTopics::PROGRESSCLOSEDIALOG` | `handlers::buffer_or_forward_to_rendered` | Relayed as is. |
+| `passbolt.progress.update` | `ProgressTopics::PROGRESSUPDATE` | `handlers::buffer_or_forward_to_rendered` | Relayed as is. |
+| `passbolt.passphrase.request` | `SecretTopics::PASSPHRASE_REQUEST` | `handle_request_to_rendered` | Registers the `requestId` in `background_request_ids` when it is a valid UUID, then relays to Rendered. |
+| `passbolt.folders.move-strategy.request` | `FolderTopics::MOVE_STRATEGY_REQUEST` | `handle_request_to_rendered` | Same. |
+| `passbolt.clipboard.copy` | `config::BACKGROUND_CLIPBOARD` | `handle_clipboard` | Reads a `ClipboardRequest` (a string or `{text}`, after `unwrap_ipc_array`) and writes it with `clipboard_service::write_to_clipboard`. Ignores an empty text. |
+| `passbolt.background.clipboard-set-text` | `config::BACKGROUND_CLIPBOARD_SET_TEXT` | `handle_clipboard` | Same. Background overrides `navigator.clipboard.writeText` in the workspace to send this topic. |
+| `passbolt.background.download-file` | `config::BACKGROUND_DOWNLOAD_FILE` | `handle_download_file` | Reads a `DownloadRequest` (`content`, `filename` default `download`) and calls `download_service::download`, which saves it to the downloads folder. |
+| `passbolt.background.get-cookie` | `config::BACKGROUND_GET_COOKIE` | `handle_get_cookie` | Reads the cookie name, looks it up in `CookieState` with `cookie_service::get_cookie`, answers Background with `IpcMessage::success(request_id, value or null)`. |
+| `passbolt.http.fetch` | `config::BACKGROUND_HTTP_FETCH` | `handle_http_fetch` | Needs a `requestId`. Parses `HttpFetchRequest`, spawns `http_fetch_service::handle_fetch` with the trusted domain, `CookieState` and the shared `reqwest` client, then answers Background with `IpcMessage::success(request_id, FetchResponse)`. |
+| any UUID | | `handle_response_forward` | The response to a request of Rendered or of Rust. Claimed once in `request_ids`, RBAC rules injected for `passbolt.rbacs.find-me`, then forwarded with `forward_to_rendered`. |

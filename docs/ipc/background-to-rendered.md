@@ -88,3 +88,22 @@ Two helpers of `src-tauri/src/services/topics/handlers.rs` send to Rendered:
 `buffer_or_forward_to_rendered` also calls `remap_topic_for_rendered`, which renames the three `passbolt.background.localstorage-*` topics to `passbolt.rendered.localstorage-*`. Responses (`handle_response_forward`) and the answers of Rust use `forward_to_rendered` directly, without the `background_ready` check.
 
 The emit itself is spawned on `tauri::async_runtime`: `app.emit_to("rendered-webview", "rendered-ipc-forward", &ipc)`.
+
+## Example: a voluntary logout
+
+```mermaid
+sequenceDiagram
+  participant RV as Rendered
+  participant R as Rust
+  participant BG as Background
+  RV->>R: passbolt.auth.logout, requestId X
+  R->>R: allowed, add_request_id(X)
+  R->>BG: forward
+  BG->>BG: AuthLogoutController signs out on the API
+  BG->>R: passbolt.auth.logout
+  R->>R: handle_logout: cookies cleared
+  R->>RV: navigate to index-auth.html
+  R->>BG: navigate to index-auth.html
+```
+
+The same topic travels both ways: from Rendered it is a business request forwarded to Background; from Background it is a native topic that Rust acts on.

@@ -75,3 +75,16 @@ The handlers live in `src-tauri/src/services/topics/background_handlers.rs` (imp
 | `passbolt.error`, `passbolt.background.import` | Constants defined in `config.rs` and in `appEventEnumeration.js`, not handled by either topic service. |
 
 Any other business topic Background might emit without a request ID, such as a topic of the extension meant for the UI, is dropped the same way. Only the topics above reach Rendered.
+
+## The relay to Rendered
+
+Two helpers of `src-tauri/src/services/topics/handlers.rs` send to Rendered:
+
+| Helper | Checks | When the check fails |
+|---|---|---|
+| `forward_to_rendered` | `is_rendered_page_loaded()` | Pushes the message to `pending_messages`. |
+| `buffer_or_forward_to_rendered` | `is_background_ready()`, then `forward_to_rendered` | Pushes the message to `pending_messages`. |
+
+`buffer_or_forward_to_rendered` also calls `remap_topic_for_rendered`, which renames the three `passbolt.background.localstorage-*` topics to `passbolt.rendered.localstorage-*`. Responses (`handle_response_forward`) and the answers of Rust use `forward_to_rendered` directly, without the `background_ready` check.
+
+The emit itself is spawned on `tauri::async_runtime`: `app.emit_to("rendered-webview", "rendered-ipc-forward", &ipc)`.

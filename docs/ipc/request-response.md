@@ -157,3 +157,10 @@ A request with an ID that Rust registers but never answers stays in `request_ids
 ## On the JS side
 
 `IPCHandler.request` keeps at most one request in flight per webview (`_maxConcurrentRequests = 1`) and releases the slot after the reply or after 1 second (`setTimeout(..., 1000)`), whichever comes first. The Promise itself has no timeout. See [JS IPC API](js-ipc-api.md).
+
+## Related
+
+- [Rendered to Background](rendered-to-background.md)
+- [Background to Rendered](background-to-rendered.md)
+- [Wire envelope](wire-envelope.md)
+- [Security](../security/README.md)

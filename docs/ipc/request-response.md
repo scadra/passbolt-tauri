@@ -79,3 +79,31 @@ Lowercase hexadecimal, version digit 0 to 5, variant digit `0`, `8`, `9`, `a` or
 ### Expiry
 
 `REQUEST_ID_TTL_SECONDS` is `1800` (30 minutes). There is no timer: `add_request_id` first calls `cleanup_expired_request_ids`, which drops the IDs older than the TTL. `add_background_request_id` does the same on its own map. The long TTL covers slow operations such as importing a large file or sharing a large folder.
+
+## Requests from Background to the user
+
+Two topics are requests of Background that the user answers in Rendered:
+
+| Topic | Constant |
+|---|---|
+| `passbolt.passphrase.request` | `SecretTopics::PASSPHRASE_REQUEST` |
+| `passbolt.folders.move-strategy.request` | `FolderTopics::MOVE_STRATEGY_REQUEST` |
+
+```mermaid
+sequenceDiagram
+  participant BG as Background
+  participant R as Rust
+  participant S as IpcState.background_request_ids
+  participant RV as Rendered
+  BG->>R: topic passbolt.passphrase.request, requestId Y
+  R->>S: add_background_request_id(Y)
+  R->>RV: buffer_or_forward_to_rendered
+  RV->>RV: the user types the passphrase
+  RV->>R: topic Y, status SUCCESS, message passphrase
+  R->>R: is_valid_uuid(Y)
+  R->>S: proceed_background_request_id(Y) removes Y
+  R->>BG: forward_to_background
+```
+
+- `handle_request_to_rendered` registers the ID only when it is a valid UUID; without one it logs `without a valid requestId, no answer expected` and still forwards the prompt.
+- On the way back, `RenderedTopicService::handle` checks this case **first**, before the whitelist: a UUID topic that Background is waiting for goes straight to Background. Any other UUID topic from Rendered is not in the whitelist and is dropped.

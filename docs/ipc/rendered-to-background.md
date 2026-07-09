@@ -96,3 +96,12 @@ When `requestId` is present it must pass `is_valid_uuid`, or the message is drop
 | `passbolt.rbacs.find-me` | `rv::handle_rbac_request` | Registers the request in `pending_requests` for the desktop deny rules, then forwards. |
 | `passbolt.folders.move-strategy.request`, `passbolt.passphrase.request`, `passbolt.progress.open-progress-dialog`, `passbolt.progress.update-goals`, `passbolt.progress.close-progress-dialog`, `passbolt.progress.update` | `handlers::forward_to_background` | Forwarded as is. This arm does the same as the default one. |
 | anything else allowed | `handlers::forward_to_background` | Forwarded as is. |
+
+## The forward itself
+
+`forward_to_background` (`src-tauri/src/services/topics/handlers.rs`):
+
+1. Reads `state.navigation.is_background_page_loaded()`. When the Background page is not loaded (it is navigating), the message is **dropped** with `Background page not loaded, dropping`. There is no buffer towards Background.
+2. Otherwise it spawns a task on `tauri::async_runtime` that calls `app.emit_to("background-webview", "background-ipc-forward", &ipc)`. The emit runs off the calling thread so it cannot block the macOS main thread.
+
+The message is forwarded unchanged: Rust does not read or rewrite `message`.

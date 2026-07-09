@@ -107,3 +107,11 @@ sequenceDiagram
 ```
 
 The same topic travels both ways: from Rendered it is a business request forwarded to Background; from Background it is a native topic that Rust acts on.
+
+## Related
+
+- [Rendered to Background](rendered-to-background.md)
+- [Buffering and the ready handshake](buffering-and-ready.md)
+- [Request and response](request-response.md)
+- [Services](../services/README.md)
+- [Security](../security/README.md)

@@ -188,3 +188,26 @@ fn response_to_an_unknown_request_is_not_claimed() {
 
     assert!(state.ipc.claim_response("request-unknown").is_none());
 }
+
+/// Rendered answers a request of Background once: the answer to a
+/// passphrase prompt cannot be replayed.
+#[test]
+fn background_request_is_answered_once() {
+    let state = AppState::new();
+    state.ipc.add_background_request_id("prompt-passphrase");
+
+    assert!(state.ipc.proceed_background_request_id("prompt-passphrase"));
+    assert!(!state.ipc.proceed_background_request_id("prompt-passphrase"));
+}
+
+/// The two directions are kept apart: a request of Rendered does not let
+/// Rendered answer as if Background had asked, and the other way round.
+#[test]
+fn request_directions_are_kept_apart() {
+    let state = AppState::new();
+    state.ipc.add_request_id("from-rendered", WebviewOrigin::Rendered);
+    state.ipc.add_background_request_id("from-background");
+
+    assert!(!state.ipc.proceed_background_request_id("from-rendered"));
+    assert!(state.ipc.claim_response("from-background").is_none());
+}

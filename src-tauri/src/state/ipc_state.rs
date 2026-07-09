@@ -61,13 +61,15 @@ pub struct ClaimedResponse {
 /// - `request_ids`: one-shot whitelist of requestIds awaiting a response, each tagged with its emitting webview
 /// - `pending_requests`: requestId → original topic mapping for response interception
 /// - `pending_messages`: buffer for Background→Rendered messages while Rendered boots
+/// - `background_request_ids`: requests Background sent to Rendered, awaiting the user's answer
 ///
 /// `request_ids` and `pending_requests` are `RwLock` because the lookup paths
 /// (`has_pending_request`, `get_pending_request`) are read-only and called
-/// frequently. `pending_messages` stays a `Mutex` because every access
-/// (`push`/`drain`/`clear`) mutates — readers would never benefit.
+/// frequently. `pending_messages` and `background_request_ids` stay a `Mutex`
+/// because every access mutates — readers would never benefit.
 pub struct IpcState {
     request_ids: RwLock<HashMap<String, RequestEntry>>,
+    background_request_ids: Mutex<HashMap<String, Instant>>,
     pending_requests: RwLock<HashMap<String, String>>,
     pending_messages: Mutex<Vec<IpcMessage>>,
     pending_messages_tray: Mutex<Vec<IpcMessage>>,
@@ -77,6 +79,7 @@ impl Default for IpcState {
     fn default() -> Self {
         Self {
             request_ids: RwLock::new(HashMap::new()),
+            background_request_ids: Mutex::new(HashMap::new()),
             pending_requests: RwLock::new(HashMap::new()),
             pending_messages: Mutex::new(Vec::new()),
             pending_messages_tray: Mutex::new(Vec::new()),
@@ -162,6 +165,23 @@ impl IpcState {
         let origin = self.proceed_request_id(request_id)?;
         let original_topic = self.pending_requests.write().remove(request_id);
         Some(ClaimedResponse { origin, original_topic })
+    }
+
+    // --- Requests from Background to Rendered ---
+
+    /// Register a request Background sent to Rendered, such as a passphrase
+    /// prompt, so that the answer of Rendered can be delivered once.
+    pub fn add_background_request_id(&self, id: &str) {
+        let ttl = std::time::Duration::from_secs(REQUEST_ID_TTL_SECONDS);
+        let mut request_ids = self.background_request_ids.lock();
+        request_ids.retain(|_id, created_at| created_at.elapsed() < ttl);
+        request_ids.insert(id.to_string(), Instant::now());
+    }
+
+    /// Consume a request Background sent to Rendered (one-shot).
+    /// Returns true if it was waiting for an answer.
+    pub fn proceed_background_request_id(&self, id: &str) -> bool {
+        self.background_request_ids.lock().remove(id).is_some()
     }
 
     // --- Pending requests (response interception) ---

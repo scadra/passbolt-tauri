@@ -153,3 +153,7 @@ Some requests never reach the other webview. Rust replies with `IpcMessage::succ
 These replies go through `forward_to_background` or `forward_to_rendered` directly. The IDs of Background requests are not registered in `request_ids`: Rust answers them itself.
 
 A request with an ID that Rust registers but never answers stays in `request_ids` until the TTL removes it. `passbolt.rendered.is-ready` sent with `port.request` (in `AppImport.js` and `RenderedWebview.js`) is one: Rust handles the topic and sends no reply.
+
+## On the JS side
+
+`IPCHandler.request` keeps at most one request in flight per webview (`_maxConcurrentRequests = 1`) and releases the slot after the reply or after 1 second (`setTimeout(..., 1000)`), whichever comes first. The Promise itself has no timeout. See [JS IPC API](js-ipc-api.md).

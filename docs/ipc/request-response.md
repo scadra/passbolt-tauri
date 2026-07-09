@@ -107,3 +107,35 @@ sequenceDiagram
 
 - `handle_request_to_rendered` registers the ID only when it is a valid UUID; without one it logs `without a valid requestId, no answer expected` and still forwards the prompt.
 - On the way back, `RenderedTopicService::handle` checks this case **first**, before the whitelist: a UUID topic that Background is waiting for goes straight to Background. Any other UUID topic from Rendered is not in the whitelist and is dropped.
+
+## Requests Rust post-processes
+
+`pending_requests` maps a request ID to the topic of the request. Rust uses it in two places.
+
+### RBAC: `passbolt.rbacs.find-me`
+
+1. Rendered sends `passbolt.rbacs.find-me` with a request ID. `handle_rbac_request` (`rendered_handlers.rs`) calls `add_pending_request(id, "passbolt.rbacs.find-me")`, then forwards.
+2. Background answers with the RBAC list of the user.
+3. `claim_response` returns `original_topic` `passbolt.rbacs.find-me`, so `handle_response_forward` calls `rbac_service::inject_desktop_denies(&mut ipc.message)` before forwarding.
+
+`inject_desktop_denies` sets `control_function` to `Deny` for these UI actions, adding the entry when it is missing:
+
+| UI action |
+|---|
+| `Administration.viewWorkspace` |
+| `Duo.configuration` |
+| `Avatar.upload` |
+| `Mobile.transfer` |
+| `Desktop.transfer` |
+| `Profil.accountRecovery` |
+
+### Account import: `passbolt.background.save-account`
+
+The import of an account kit answers Rendered only after a full reload into the auth mode:
+
+1. Rendered requests `passbolt.auth-import.import-account` with ID `R`.
+2. Background (`ImportAccountController`) sends `passbolt.background.save-account` with the account kit and `requestId: R` inside the payload.
+3. `account_service::save_account` writes the account to the keyring, calls `add_pending_request(R, "passbolt.background.save-account")`, then navigates both webviews to the auth mode.
+4. When the new Background signals `passbolt.background.is-ready`, `handle_background_ready` calls `take_pending_request_by_topic("passbolt.background.save-account")` and sends `IpcMessage::success(R, None)` to Rendered.
+
+If saving fails, `handle_save_account` sends `IpcMessage::error` to Rendered with the error text, using the `requestId` of the `save-account` message itself.

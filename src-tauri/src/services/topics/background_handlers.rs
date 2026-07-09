@@ -258,16 +258,17 @@ pub fn handle_http_fetch(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
 
 // ── Response forwarding ─────────────────────────────────────────
 
+/// Forward a Background response to the Rendered request it answers.
+///
+/// A response nobody is waiting for is dropped: forwarding it would let
+/// Background answer requests Rendered never made, or answer one twice.
 pub fn handle_response_forward(app: &AppHandle, state: &AppState, mut ipc: IpcMessage) {
-    if state.ipc.proceed_request_id(&ipc.topic) {
-        if let Some(original_topic) = state.ipc.get_pending_request(&ipc.topic) {
-            state.ipc.remove_pending_request(&ipc.topic);
-            if original_topic == crate::topics::rbac_topics::RbacTopics::FIND_ME {
-                crate::services::rbac_service::inject_desktop_denies(&mut ipc.message);
-            }
-        }
-        handlers::forward_to_rendered(app, &ipc);
-    } else {
-        handlers::buffer_or_forward_to_rendered(app, state, ipc);
+    let Some(claimed) = state.ipc.claim_response(&ipc.topic) else {
+        warn!("[BackgroundTopic] Response to an unknown request, dropping: {}", ipc.topic);
+        return;
+    };
+    if claimed.original_topic.as_deref() == Some(crate::topics::rbac_topics::RbacTopics::FIND_ME) {
+        crate::services::rbac_service::inject_desktop_denies(&mut ipc.message);
     }
+    handlers::forward_to_rendered(app, &ipc);
 }

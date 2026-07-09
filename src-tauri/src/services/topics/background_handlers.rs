@@ -156,23 +156,19 @@ pub fn handle_http_fetch(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
 
 // ── Response forwarding ─────────────────────────────────────────
 
+/// Forward a Background response to the webview (Rendered or Tray) whose
+/// request it answers.
+///
+/// A response nobody is waiting for is dropped: forwarding it would let
+/// Background answer requests Rendered or Tray never made, or answer one twice.
 pub fn handle_response_forward(app: &AppHandle, state: &AppState, mut ipc: IpcMessage) {
-    let origin_opt = state.ipc.proceed_request_id(&ipc.topic);
-    debug!(
-        "[BgResponse] requestId={} origin lookup={:?}",
-        ipc.topic, origin_opt
-    );
-    if let Some(origin) = origin_opt {
-        if let Some(original_topic) = state.ipc.get_pending_request(&ipc.topic) {
-            state.ipc.remove_pending_request(&ipc.topic);
-            if original_topic == crate::topics::rbac_topics::RbacTopics::FIND_ME {
-                crate::services::rbac_service::inject_desktop_denies(&mut ipc.message);
-            }
-        }
-        debug!("[BgResponse] forwarding to origin={:?}", origin);
-        handlers::forward_to_origin(app, &ipc, origin);
-    } else {
-        debug!("[BgResponse] no origin tracked → buffer/forward to rendered (default)");
-        handlers::buffer_or_forward_to_rendered(app, state, ipc);
+    let Some(claimed) = state.ipc.claim_response(&ipc.topic) else {
+        warn!("[BgResponse] Response to an unknown request, dropping: {}", ipc.topic);
+        return;
+    };
+    if claimed.original_topic.as_deref() == Some(crate::topics::rbac_topics::RbacTopics::FIND_ME) {
+        crate::services::rbac_service::inject_desktop_denies(&mut ipc.message);
     }
+    debug!("[BgResponse] requestId={} forwarding to origin={:?}", ipc.topic, claimed.origin);
+    handlers::forward_to_origin(app, &ipc, claimed.origin);
 }

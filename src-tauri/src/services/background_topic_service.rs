@@ -50,15 +50,20 @@ impl BackgroundTopicService {
                 handlers::buffer_or_forward_to_rendered(app, state, ipc);
             }
 
-            // Forward to Rendered — dialog/progress events the Rendered UI listens for
+            // Forward to Rendered — progress events the Rendered UI listens for
             t if t == ProgressTopics::PROGRESSOPENDIALOG
                 || t == ProgressTopics::PROGRESSUPDATEGOALS
                 || t == ProgressTopics::PROGRESSCLOSEDIALOG
-                || t == ProgressTopics::PROGRESSUPDATE
-                || t == SecretTopics::PASSPHRASE_REQUEST
-                || t == FolderTopics::MOVE_STRATEGY_REQUEST =>
+                || t == ProgressTopics::PROGRESSUPDATE =>
             {
                 handlers::buffer_or_forward_to_rendered(app, state, ipc);
+            }
+
+            // Forward to Rendered — prompts the user answers, the answer comes back
+            t if t == SecretTopics::PASSPHRASE_REQUEST
+                || t == FolderTopics::MOVE_STRATEGY_REQUEST =>
+            {
+                bg::handle_request_to_rendered(app, state, ipc);
             }
 
             config::BACKGROUND_CLIPBOARD

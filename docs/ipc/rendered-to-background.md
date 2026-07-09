@@ -105,3 +105,11 @@ When `requestId` is present it must pass `is_valid_uuid`, or the message is drop
 2. Otherwise it spawns a task on `tauri::async_runtime` that calls `app.emit_to("background-webview", "background-ipc-forward", &ipc)`. The emit runs off the calling thread so it cannot block the macOS main thread.
 
 The message is forwarded unchanged: Rust does not read or rewrite `message`.
+
+## What the checks protect
+
+- A script in Rendered cannot reach a native handler of Background, such as the keyring writes or the HTTP proxy, because those topics are reserved.
+- It cannot invent topics: anything outside the whitelist is dropped.
+- It cannot answer a prompt of Background that does not exist, nor answer one twice.
+
+The listener comments state that `webview.listen` scopes each listener to its webview. In Tauri 2.10.3, the JS `emit` command calls `app.emit`, which reaches every Rust listener of that event name, so the separation rests on each webview emitting its own event name and on the checks above. See [Security](../security/README.md) for the threat model.

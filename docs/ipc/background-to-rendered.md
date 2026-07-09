@@ -60,3 +60,18 @@ The handlers live in `src-tauri/src/services/topics/background_handlers.rs` (imp
 | `passbolt.background.get-cookie` | `config::BACKGROUND_GET_COOKIE` | `handle_get_cookie` | Reads the cookie name, looks it up in `CookieState` with `cookie_service::get_cookie`, answers Background with `IpcMessage::success(request_id, value or null)`. |
 | `passbolt.http.fetch` | `config::BACKGROUND_HTTP_FETCH` | `handle_http_fetch` | Needs a `requestId`. Parses `HttpFetchRequest`, spawns `http_fetch_service::handle_fetch` with the trusted domain, `CookieState` and the shared `reqwest` client, then answers Background with `IpcMessage::success(request_id, FetchResponse)`. |
 | any UUID | | `handle_response_forward` | The response to a request of Rendered or of Rust. Claimed once in `request_ids`, RBAC rules injected for `passbolt.rbacs.find-me`, then forwarded with `forward_to_rendered`. |
+
+## Topics in the whitelist that Background cannot use
+
+`AllowedTopics` lists 21 native constants, but `BackgroundTopicService` does not use `AllowedTopics`. These native constants have no arm in its `match`, so when Background sends them they are dropped as unknown non-UUID topics:
+
+| Topic | Who uses it |
+|---|---|
+| `passbolt.background.store-passphrase` | Rust to Background, `deliver_cached_passphrase`. |
+| `passbolt.account.set-current` | Rust to Background, `send_account_kit`. |
+| `passbolt.rendered.is-ready` | Rendered to Rust, and Rust to Background in the handshake. |
+| `passbolt.rendered.asset-fetch` | Rendered to Rust. |
+| `passbolt.tab.reload` | Rendered to Rust. |
+| `passbolt.error`, `passbolt.background.import` | Constants defined in `config.rs` and in `appEventEnumeration.js`, not handled by either topic service. |
+
+Any other business topic Background might emit without a request ID, such as a topic of the extension meant for the UI, is dropped the same way. Only the topics above reach Rendered.

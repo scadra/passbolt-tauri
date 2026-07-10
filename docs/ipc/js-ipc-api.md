@@ -137,3 +137,7 @@ return new Response(result.body, {status: result.status, headers: new Headers(re
 :::caution
 Because of the 1 second slot release, a slow request does not block the queue forever, but several requests can then be in flight at once. A request that never gets an answer leaves its Promise pending.
 :::
+
+## destroy
+
+Each file defines `destroy()` twice in the class; the second definition is the one in effect. It calls the Tauri unlisten function, calls every function in `_eventListeners`, clears `_eventListeners` and empties `_listeners`. It is called on `beforeunload`.

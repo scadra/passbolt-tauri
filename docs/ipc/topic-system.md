@@ -111,3 +111,33 @@ t if t == AuthenticationTopics::AFTER_LOGIN => bg::handle_after_login(app, state
 | `user_topics` | `UserTopics` | 11 |
 
 That is 137 entries, 136 distinct strings: `passbolt.password-generator.settings` is declared in both `PasswordGeneratorTopics::GET_SETTINGS` and `SettingTopics::PASSWORD_GENERATOR_SETTINGS`. Every string is listed in the [Topic catalog](topic-catalog.md).
+
+## The native constants of `config.rs`
+
+The topics that Rust handles itself, or sends itself, are plain constants in `src-tauri/src/config.rs`, not `define_topics!` entries:
+
+| Constant | Topic |
+|---|---|
+| `BACKGROUND_READY` | `passbolt.background.is-ready` |
+| `RENDERED_READY` | `passbolt.rendered.is-ready` |
+| `BACKGROUND_LISTENER_READY` | `passbolt.background.listener-ready` |
+| `BACKGROUND_STORE_PASSPHRASE` | `passbolt.background.store-passphrase` |
+| `BACKGROUND_AUTHENTICATION_ERROR` | `passbolt.background.authentication-error` |
+| `BACKGROUND_SET_THEME` | `passbolt.background.set-theme` |
+| `BACKGROUND_SET_LOCALE` | `passbolt.background.set-locale` |
+| `BACKGROUND_SET_SECURITY_TOKEN` | `passbolt.background.set-security-token` |
+| `BACKGROUND_ROTATE_KEY` | `passbolt.background.rotate-private-key` |
+| `BACKGROUND_DOWNLOAD_FILE` | `passbolt.background.download-file` |
+| `BACKGROUND_GET_COOKIE` | `passbolt.background.get-cookie` |
+| `BACKGROUND_CLIPBOARD` | `passbolt.clipboard.copy` |
+| `ACCOUNT_SET_CURRENT` | `passbolt.account.set-current` |
+| `SAVE_ACCOUNT` | `passbolt.background.save-account` |
+| `BACKGROUND_HTTP_FETCH` | `passbolt.http.fetch` |
+| `RENDERED_ASSET_FETCH` | `passbolt.rendered.asset-fetch` |
+| `ERROR` | `passbolt.error` |
+| `BACKGROUND_IMPORT` | `passbolt.background.import` |
+| `BACKGROUND_AFTER_LOGOUT` | `passbolt.auth.after-logout` |
+| `RENDERED_RELOAD` | `passbolt.tab.reload` |
+| `BACKGROUND_CLIPBOARD_SET_TEXT` | `passbolt.background.clipboard-set-text` |
+
+Two of them duplicate a module entry: `passbolt.background.save-account` (`AuthImportTopics::SAVE_ACCOUNT`) and `passbolt.clipboard.copy` (`ClipboardTopics::CLIPBOARD_COPY_EVENT`).

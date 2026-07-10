@@ -69,3 +69,33 @@ Same as `on`, but the listener is removed after its first call. `request` uses i
 ```js
 port.once("passbolt.account.set-current", (requestId, accountKit) => resolve({requestId, accountKit}));
 ```
+
+## emit
+
+Send a message without waiting for an answer.
+
+```js
+await port.emit(topic, ...args);
+await port.emit(requestId, "SUCCESS", result);
+await port.emit(requestId, "ERROR", error);
+await port.emit(envelope);
+```
+
+| Call | Envelope sent |
+|---|---|
+| `emit(topic)` | `{topic, status: null, message: null}` in Background, `{topic, status: null, message: undefined}` in Rendered. |
+| `emit(topic, value)` | `{topic, status: null, message: value}` |
+| `emit(topic, a, b)` | Background: `message: [a, b]`. Rendered: `message: a`, the other arguments are dropped. |
+| `emit(id, "SUCCESS", result)` | `{topic: id, status: "SUCCESS", message: result}` |
+| `emit(id, "ERROR", error)` | `{topic: id, status: "ERROR", message: error}` |
+| `emit({...})` | The object as is. `request` uses this form. |
+
+Background passes `message` through `JSON.parse(JSON.stringify(...))`, so it sends plain JSON. When `status` is set, Background first awaits `window.chrome.storage.local._flush()`, so pending storage updates reach Rendered before the response.
+
+Returns a Promise that resolves when Tauri has accepted the emit.
+
+### Announce the workspace is ready
+
+```js
+this.worker.port.emit("passbolt.background.is-ready");
+```

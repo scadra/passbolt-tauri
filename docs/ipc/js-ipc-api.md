@@ -184,3 +184,9 @@ The asset fetch polyfill matches `.passbolt.local/apps/rendered-webview/dist/` i
 | Storage sync | `_handleEarlyStorageSync` fills `renderedStore` before dispatch | None |
 | Extra export | `renderedStore` | None |
 | Logging | `describeMessage` logs the shape and size of a message, never its content | Same |
+
+## Related
+
+- [Wire envelope](wire-envelope.md)
+- [Request and response](request-response.md)
+- [Webviews](../webviews/README.md)

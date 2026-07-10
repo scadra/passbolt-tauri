@@ -141,3 +141,33 @@ Because of the 1 second slot release, a slow request does not block the queue fo
 ## destroy
 
 Each file defines `destroy()` twice in the class; the second definition is the one in effect. It calls the Tauri unlisten function, calls every function in `_eventListeners`, clears `_eventListeners` and empties `_listeners`. It is called on `beforeunload`.
+
+## Code that wraps `IPCHandler`
+
+### Background
+
+| File | Uses | Topic |
+|---|---|---|
+| `src/polyfill/fetchPolyfill.js` | `request` | `passbolt.http.fetch`: every `fetch` to the API goes through Rust. |
+| `src/polyfill/cookiePolyfill.js` | `request` | `passbolt.background.get-cookie`: `chrome.cookies.get`. |
+| `src/polyfill/storagePolyfill.js` | Tauri `emit` directly | `passbolt.background.localstorage-update`, `-delete`, `-clear`. |
+| `src/services/alarm/authSessionCheckService.js` | `emit` | `passbolt.auth.after-logout` when the session check finds the user signed out. |
+| `src/services/workspaceAccountService.js` | `once`, `emit` | Waits for `passbolt.account.set-current`, answers its request ID. |
+| `src/main-workspace.js` | `emit` | `passbolt.background.clipboard-set-text` from the overridden `navigator.clipboard.writeText`, and `passbolt.background.is-ready`. |
+| `src/controllers/*`, `src/events/*` | `on`, `emit`, `request` | The desktop controllers: `passbolt.auth.after-login`, `passbolt.auth.redirect-to-mfa`, `passbolt.background.authentication-error`, `passbolt.background.save-account`, `passbolt.background.rotate-private-key`, `passbolt.background.download-file`, `passbolt.background.set-theme`, `passbolt.background.set-locale`, `passbolt.background.set-security-token`. |
+
+The constants of these topics are in `apps/background-webview/src/enumerations/appEventEnumeration.js`.
+
+### Rendered
+
+| File | Uses | Topic |
+|---|---|---|
+| `src/polyfill/fetchPolyfill.js` | `request` | `passbolt.rendered.asset-fetch`, for `passbolt://` URLs under `/apps/rendered-webview/dist/`. The port is set by `setFetchPolyfillPort`. |
+| `src/shared/WebviewStorage.js` | `renderedStore` | Reads the storage copy that `_handleEarlyStorageSync` fills. |
+| `src/components/RenderedWebview.js` | `on`, `request` | The three `passbolt.rendered.localstorage-*` topics; `passbolt.rendered.is-ready` on the first `resources` update. |
+| `src/AppAuthentication.js` | `on`, `emit`, `request` | `passbolt.background.is-ready`, `passbolt.rendered.is-ready`, `passbolt.organization-settings.get`, `passbolt.addon.get-version`, `passbolt.locale.get`. |
+| `src/AppWorkspace.js`, `src/AppImport.js` | `emit`, `request` | `passbolt.rendered.is-ready`. |
+
+:::note
+The asset fetch polyfill matches `.passbolt.local/apps/rendered-webview/dist/` in the URL, while `config::DOMAIN_SUFFIX` is `.passbolt.localhost`. A URL that does not match falls through to the original `fetch`.
+:::

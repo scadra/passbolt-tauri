@@ -80,3 +80,11 @@ What each side does with the handshake:
 2. `take_pending_request_by_topic("passbolt.background.save-account")`: when an account import is waiting, send `IpcMessage::success(request_id, None)` to Rendered.
 3. `auth_service::deliver_cached_passphrase`: when `AuthState` holds a passphrase (after login or MFA), take it, send `passbolt.background.store-passphrase` with a fresh request ID to Background, and navigate Rendered to the current mode.
 4. When `rendered_ready` is true, send the handshake.
+
+## `handle_rendered_ready` in full
+
+`src-tauri/src/services/topics/rendered_handlers.rs`, in order:
+
+1. `state.navigation.set_rendered_ready(true)`.
+2. `drain_pending_messages()`, each message sent with `forward_to_rendered`.
+3. When `background_ready` is true, send the handshake.

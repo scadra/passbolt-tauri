@@ -162,3 +162,13 @@ The result holds 155 distinct topics.
 :::note
 A struct must be listed by hand in `all_topic_sets` in `AllowedTopics::default()`. Adding a module to `topics/mod.rs` alone does not put its topics in the whitelist.
 :::
+
+## Topics on the JS side
+
+The JS side does not import the Rust constants. The strings are written in:
+
+- `passbolt-browser-extension` and `passbolt-styleguide`, for the business topics;
+- `apps/background-webview/src/enumerations/appEventEnumeration.js` and `src/services/workspaceAccountService.js`, for the desktop topics;
+- `apps/*/src/shared/IPCHandler.js`, for `passbolt.background.listener-ready` and the `passbolt.rendered.localstorage-*` topics.
+
+A typo on either side makes a topic unknown, and Rust drops it.

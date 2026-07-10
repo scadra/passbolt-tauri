@@ -141,3 +141,24 @@ The topics that Rust handles itself, or sends itself, are plain constants in `sr
 | `BACKGROUND_CLIPBOARD_SET_TEXT` | `passbolt.background.clipboard-set-text` |
 
 Two of them duplicate a module entry: `passbolt.background.save-account` (`AuthImportTopics::SAVE_ACCOUNT`) and `passbolt.clipboard.copy` (`ClipboardTopics::CLIPBOARD_COPY_EVENT`).
+
+## `AllowedTopics`: from declarations to the whitelist
+
+`src-tauri/src/models/messaging.rs`. `AllowedTopics::default()`:
+
+1. Calls `values()` on each of the 33 structs and inserts every string into `topics`, a `HashSet<String>`.
+2. Inserts the 21 native constants of `config.rs`.
+3. Builds `reserved_topics` from 22 topics Rendered may not send.
+
+The result holds 155 distinct topics.
+
+| Method | Returns `true` when |
+|---|---|
+| `is_allowed(topic)` | `topic` is in `topics`. |
+| `is_allowed_from_rendered(topic)` | `topic` is in `topics` and not in `reserved_topics`. |
+
+`RenderedTopicService` owns one `AllowedTopics`, built once when its listener is registered. `BackgroundTopicService` does not use it: it matches its topics directly and accepts UUID topics as responses. See [Rendered to Background](rendered-to-background.md) and [Background to Rendered](background-to-rendered.md).
+
+:::note
+A struct must be listed by hand in `all_topic_sets` in `AllowedTopics::default()`. Adding a module to `topics/mod.rs` alone does not put its topics in the whitelist.
+:::

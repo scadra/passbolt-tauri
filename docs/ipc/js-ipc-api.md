@@ -61,3 +61,11 @@ port.on("passbolt.rendered.localstorage-update", ({key, value}) => {
   window.dispatchEvent(new StorageEvent("storage", {key, newValue: value}));
 });
 ```
+
+## once
+
+Same as `on`, but the listener is removed after its first call. `request` uses it on the request ID.
+
+```js
+port.once("passbolt.account.set-current", (requestId, accountKit) => resolve({requestId, accountKit}));
+```

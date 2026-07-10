@@ -171,3 +171,16 @@ The constants of these topics are in `apps/background-webview/src/enumerations/a
 :::note
 The asset fetch polyfill matches `.passbolt.local/apps/rendered-webview/dist/` in the URL, while `config::DOMAIN_SUFFIX` is `.passbolt.localhost`. A URL that does not match falls through to the original `fetch`.
 :::
+
+## Differences between the two copies
+
+| Point | Rendered | Background |
+|---|---|---|
+| Instance | `new IPCHandler()` per page | `IPCHandler.getInstance()` |
+| `listener-ready` | Not sent | Sent from `initListener` |
+| `emit` with several arguments | Keeps the first | Sends them as an array |
+| `emit` payload | Sent as is | Deep-copied through JSON |
+| Storage flush before a response | No | Yes, `_flush()` |
+| Storage sync | `_handleEarlyStorageSync` fills `renderedStore` before dispatch | None |
+| Extra export | `renderedStore` | None |
+| Logging | `describeMessage` logs the shape and size of a message, never its content | Same |

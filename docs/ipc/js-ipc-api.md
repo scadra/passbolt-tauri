@@ -99,3 +99,41 @@ Returns a Promise that resolves when Tauri has accepted the emit.
 ```js
 this.worker.port.emit("passbolt.background.is-ready");
 ```
+
+## request
+
+Send a request and wait for its answer.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `message` | `string` | Yes | The topic. |
+| `...args` | any | No | The arguments, sent as the array `message`. |
+
+Returns a `Promise` that resolves with the `message` of a `SUCCESS` answer and rejects with the `message` of an `ERROR` answer.
+
+What it does:
+
+1. Waits for a free slot: at most `_maxConcurrentRequests` (1) request is in flight per webview; others wait in `_requestQueue`.
+2. Generates `requestId = uuidv4()` and adds it to `_pendingRequestIds`.
+3. Starts a 1 second timer that releases the slot if no answer came (`_releaseRequestSlot`), to avoid a deadlock. The Promise keeps waiting.
+4. Registers `once(requestId, (status, ...args) => ...)`.
+5. Emits `{topic: message, requestId, message: args}`.
+
+### Read the organization settings from Rendered
+
+```js
+const settings = await this.props.port.request("passbolt.organization-settings.get");
+```
+
+### Fetch through Rust from Background
+
+`apps/background-webview/src/polyfill/fetchPolyfill.js` replaces `window.fetch`:
+
+```js
+const result = await IPCHandler.getInstance().request("passbolt.http.fetch", {url, method, headers, body});
+return new Response(result.body, {status: result.status, headers: new Headers(result.headers || {})});
+```
+
+:::caution
+Because of the 1 second slot release, a slow request does not block the queue forever, but several requests can then be in flight at once. A request that never gets an answer leaves its Promise pending.
+:::

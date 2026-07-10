@@ -69,3 +69,45 @@ The topic services compare against the constants in `match` guards:
 ```rust
 t if t == AuthenticationTopics::AFTER_LOGIN => bg::handle_after_login(app, state, &ipc),
 ```
+
+## The 33 topic modules
+
+`src-tauri/src/topics/mod.rs` declares one module per area. Each file holds one `define_topics!` call.
+
+| Module | Struct | Topics |
+|---|---|---|
+| `account_recovery_topics` | `AccountRecoveryTopics` | 6 |
+| `account_topics` | `AccountTopics` | 1 |
+| `action_logs_topics` | `ActionLogsTopics` | 1 |
+| `auth_import_topics` | `AuthImportTopics` | 5 |
+| `authentication_topics` | `AuthenticationTopics` | 11 |
+| `clipboard_topics` | `ClipboardTopics` | 3 |
+| `comment_topics` | `CommentTopics` | 3 |
+| `favorite_topics` | `FavoriteTopics` | 2 |
+| `folder_topics` | `FolderTopics` | 8 |
+| `group_topics` | `GroupTopics` | 7 |
+| `import_export_topics` | `ImportExportTopics` | 3 |
+| `keyring_topics` | `KeyringTopics` | 6 |
+| `locale_storage_topics` | `LocalStorageTopics` | 6 |
+| `locale_topics` | `LocaleTopics` | 2 |
+| `metadata_topics` | `MetadataTopics` | 3 |
+| `mfa_topics` | `MfaTopics` | 10 |
+| `password_expiry_topics` | `PasswordExpiryTopics` | 2 |
+| `password_generator_topics` | `PasswordGeneratorTopics` | 1 |
+| `password_policies_topics` | `PasswordPoliciesTopics` | 5 |
+| `permission_topics` | `PermissionTopics` | 1 |
+| `powned_password_topics` | `PownedPasswordTopics` | 1 |
+| `progress_topics` | `ProgressTopics` | 4 |
+| `rbac_topics` | `RbacTopics` | 1 |
+| `resource_topics` | `ResourceTopics` | 11 |
+| `resource_type_topics` | `ResourceTypeTopics` | 1 |
+| `role_topics` | `RoleTopics` | 2 |
+| `secret_history_topics` | `SecretHistoryTopics` | 4 |
+| `secret_topics` | `SecretTopics` | 2 |
+| `settings_topics` | `SettingTopics` | 3 |
+| `share_topics` | `ShareTopics` | 4 |
+| `tag_topics` | `TagTopics` | 5 |
+| `theme_topics` | `ThemeTopics` | 2 |
+| `user_topics` | `UserTopics` | 11 |
+
+That is 137 entries, 136 distinct strings: `passbolt.password-generator.settings` is declared in both `PasswordGeneratorTopics::GET_SETTINGS` and `SettingTopics::PASSWORD_GENERATOR_SETTINGS`. Every string is listed in the [Topic catalog](topic-catalog.md).

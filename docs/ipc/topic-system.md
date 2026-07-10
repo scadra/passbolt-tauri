@@ -172,3 +172,9 @@ The JS side does not import the Rust constants. The strings are written in:
 - `apps/*/src/shared/IPCHandler.js`, for `passbolt.background.listener-ready` and the `passbolt.rendered.localstorage-*` topics.
 
 A typo on either side makes a topic unknown, and Rust drops it.
+
+## Related
+
+- [Topic catalog](topic-catalog.md)
+- [Add a topic](add-a-topic.md)
+- [Rendered to Background](rendered-to-background.md)

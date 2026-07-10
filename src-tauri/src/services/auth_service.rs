@@ -172,7 +172,7 @@ pub fn deliver_cached_passphrase(app: &AppHandle, state: &AppState) {
         eprintln!("[MFA_PERF] deliver_cached_passphrase — sending passphrase + navigating Rendered");
         let mut msg = IpcMessage::new(
             config::BACKGROUND_STORE_PASSPHRASE,
-            Some(serde_json::Value::String(passphrase)),
+            Some(serde_json::Value::String(String::clone(&passphrase))),
         );
         msg.request_id = Some(uuid::Uuid::new_v4().to_string());
         handlers::forward_to_background(app, &msg);

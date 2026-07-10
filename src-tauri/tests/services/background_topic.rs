@@ -24,7 +24,7 @@ fn background_ready_delivers_cached_passphrase() {
     state.auth.set_passphrase("my-passphrase".to_string());
 
     let passphrase = state.auth.take_passphrase();
-    assert_eq!(passphrase, Some("my-passphrase".to_string()));
+    assert_eq!(passphrase.as_deref().map(String::as_str), Some("my-passphrase"));
     assert!(state.auth.take_passphrase().is_none());
 }
 
@@ -56,7 +56,7 @@ fn after_login_extracts_passphrase_from_message() {
         state.auth.set_passphrase(passphrase.to_string());
     }
 
-    assert_eq!(state.auth.take_passphrase(), Some("the-passphrase".to_string()));
+    assert_eq!(state.auth.take_passphrase().as_deref().map(String::as_str), Some("the-passphrase"));
 }
 
 /// After login, `redirect_to_workspace` resets all ready flags
@@ -101,7 +101,7 @@ fn require_mfa_extracts_passphrase_from_nested_payload() {
         }
     }
 
-    assert_eq!(state.auth.take_passphrase(), Some("mfa-passphrase".to_string()));
+    assert_eq!(state.auth.take_passphrase().as_deref().map(String::as_str), Some("mfa-passphrase"));
 }
 
 /// LOG_OUT tears down the workspace: resets ready flags, clears
@@ -195,7 +195,7 @@ fn passphrase_two_hop_relay_lifecycle() {
 
     // Step 4: deliver passphrase
     let passphrase = state.auth.take_passphrase();
-    assert_eq!(passphrase, Some("user-secret".to_string()));
+    assert_eq!(passphrase.as_deref().map(String::as_str), Some("user-secret"));
 
     // Step 5: gone
     assert!(state.auth.take_passphrase().is_none());

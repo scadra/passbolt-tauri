@@ -71,7 +71,7 @@ fn passphrase_is_consumed_on_take() {
     assert!(state.auth.take_passphrase().is_none());
 
     state.auth.set_passphrase("my-secret".to_string());
-    assert_eq!(state.auth.take_passphrase(), Some("my-secret".to_string()));
+    assert_eq!(state.auth.take_passphrase().as_deref().map(String::as_str), Some("my-secret"));
     assert!(state.auth.take_passphrase().is_none());
 }
 

@@ -30,8 +30,11 @@ impl AuthState {
     }
 
     /// Take the passphrase (one-shot). Returns None if already consumed.
-    /// The `Zeroizing` wrapper is dropped here, wiping the cached bytes.
-    pub fn take_passphrase(&self) -> Option<String> {
-        self.passphrase.lock().unwrap().take().map(|zeroizing| zeroizing.as_str().to_owned())
+    ///
+    /// The passphrase stays wrapped in `Zeroizing`: the caller's copy is wiped
+    /// when it is dropped, like the cached one. Copying it out into a plain
+    /// `String` would leave the passphrase in freed memory.
+    pub fn take_passphrase(&self) -> Option<Zeroizing<String>> {
+        self.passphrase.lock().unwrap().take()
     }
 }

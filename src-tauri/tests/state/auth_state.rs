@@ -3,7 +3,7 @@ use passbolt::state::auth_state::AuthState;
 #[test]
 fn test_take_passphrase_returns_none_when_never_set() {
     let state = AuthState::default();
-    assert_eq!(state.take_passphrase(), None);
+    assert!(state.take_passphrase().is_none());
 }
 
 #[test]
@@ -12,7 +12,7 @@ fn test_set_and_take_passphrase() {
     state.set_passphrase("correct-horse-battery-staple".to_string());
 
     let taken = state.take_passphrase();
-    assert_eq!(taken, Some("correct-horse-battery-staple".to_string()));
+    assert_eq!(taken.as_deref().map(String::as_str), Some("correct-horse-battery-staple"));
 }
 
 #[test]
@@ -24,7 +24,7 @@ fn test_take_passphrase_is_single_consume() {
     assert!(first_take.is_some());
 
     let second_take = state.take_passphrase();
-    assert_eq!(second_take, None);
+    assert!(second_take.is_none());
 }
 
 #[test]
@@ -34,7 +34,7 @@ fn test_set_passphrase_overwrites_previous() {
     state.set_passphrase("new-passphrase".to_string());
 
     let taken = state.take_passphrase();
-    assert_eq!(taken, Some("new-passphrase".to_string()));
+    assert_eq!(taken.as_deref().map(String::as_str), Some("new-passphrase"));
 }
 
 #[test]
@@ -43,12 +43,12 @@ fn test_set_after_take_works() {
     state.set_passphrase("first-passphrase".to_string());
 
     let first_take = state.take_passphrase();
-    assert_eq!(first_take, Some("first-passphrase".to_string()));
+    assert_eq!(first_take.as_deref().map(String::as_str), Some("first-passphrase"));
 
     state.set_passphrase("second-passphrase".to_string());
 
     let second_take = state.take_passphrase();
-    assert_eq!(second_take, Some("second-passphrase".to_string()));
+    assert_eq!(second_take.as_deref().map(String::as_str), Some("second-passphrase"));
 }
 
 #[test]
@@ -57,5 +57,5 @@ fn test_empty_passphrase_is_valid() {
     state.set_passphrase(String::new());
 
     let taken = state.take_passphrase();
-    assert_eq!(taken, Some(String::new()));
+    assert_eq!(taken.as_deref().map(String::as_str), Some(""));
 }

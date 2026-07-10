@@ -121,3 +121,10 @@ The three `passbolt.background.localstorage-*` topics keep a copy of the storage
 2. Before it emits a response, Background's `IPCHandler.emit` calls `chrome.storage.local._flush()`, so the storage updates reach Rendered before the response that depends on them.
 3. Rust renames them `passbolt.rendered.localstorage-*` and relays them.
 4. Rendered's `IPCHandler._handleEarlyStorageSync` writes them into `renderedStore` (a `Map`) before any listener runs, copies `_passbolt_data` to `sessionStorage`, and dispatches a `storage` event. `WebviewStorage` reads from `renderedStore`.
+
+## Related
+
+- [Background to Rendered](background-to-rendered.md)
+- [JS IPC API](js-ipc-api.md)
+- [Webviews](../webviews/README.md)
+- [Architecture](../architecture/README.md)

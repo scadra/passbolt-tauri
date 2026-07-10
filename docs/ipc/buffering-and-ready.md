@@ -88,3 +88,27 @@ What each side does with the handshake:
 1. `state.navigation.set_rendered_ready(true)`.
 2. `drain_pending_messages()`, each message sent with `forward_to_rendered`.
 3. When `background_ready` is true, send the handshake.
+
+## The login to workspace transition
+
+The handshake also drives the switch from the auth mode to the workspace. Rust navigates Background first, and Rendered only once the new Background is ready.
+
+```mermaid
+sequenceDiagram
+  participant BGA as Background, auth
+  participant R as Rust
+  participant BGW as Background, workspace
+  participant RV as Rendered
+  BGA->>R: passbolt.auth.after-login, passphrase
+  R->>R: cache passphrase in AuthState, reset_for_navigation, mode Workspace
+  R->>BGW: navigate Background to index-workspace.html
+  BGW->>R: passbolt.background.listener-ready
+  R->>BGW: passbolt.account.set-current
+  BGW->>R: passbolt.background.is-ready
+  R->>BGW: passbolt.background.store-passphrase
+  R->>RV: navigate Rendered to index-workspace.html
+  RV->>R: passbolt.rendered.is-ready
+  R->>RV: buffered messages, then the handshake
+```
+
+The workspace Background listens for `passbolt.account.set-current` from its constructor (`waitForAccountKit`), because Rust sends the kit once, as soon as the listener is ready. It uses the kit only when its configuration has no trusted domain (`ensureWorkspaceAccount`), and waits at most `ACCOUNT_KIT_TIMEOUT` (10 seconds). It then writes `_passbolt_data` again (`publishAccountData`) so that Rendered receives the account data through the storage sync, held in the buffer until Rendered is ready.

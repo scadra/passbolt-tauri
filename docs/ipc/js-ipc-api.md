@@ -17,3 +17,13 @@ This page documents `IPCHandler`, the class each webview uses to send and receiv
 The API is the `port` API of the passbolt browser extension (`on`, `once`, `emit`, `request`), so the controllers of `passbolt-browser-extension` and the components of `passbolt-styleguide` run unchanged. The two copies differ in a few points, listed at the end of this page.
 
 Both import `listen` and `emit` from `@tauri-apps/api/event`, and `v4` from `uuid`.
+
+## Constructor and `initListener`
+
+The constructor sets up the listener table and the request queue, then calls `initListener()`, which:
+
+1. Calls `listen("<webview>-ipc-forward", event => this._onMessage(event))` and keeps the unlisten function in `_globalUnlisten`.
+2. Adds a `beforeunload` listener that calls `destroy()`, so that the listener of the old page does not leak across mode transitions.
+3. In Background only: emits `{topic: "passbolt.background.listener-ready"}`. Rust answers with the account kit. See [Buffering and the ready handshake](buffering-and-ready.md).
+
+Background uses a singleton to avoid two `listener-ready` signals and a double account kit delivery.

@@ -27,3 +27,37 @@ The constructor sets up the listener table and the request queue, then calls `in
 3. In Background only: emits `{topic: "passbolt.background.listener-ready"}`. Rust answers with the account kit. See [Buffering and the ready handshake](buffering-and-ready.md).
 
 Background uses a singleton to avoid two `listener-ready` signals and a double account kit delivery.
+
+## on
+
+Call a function each time a message with this topic arrives.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `name` | `string` | Yes | A topic, or a request ID. |
+| `callback` | `function` | Yes | Called with the arguments spread from the envelope. |
+
+Returns nothing.
+
+### Answer a request in Background
+
+This is the shape of every controller of the extension; `getLocale` stands for the work it does.
+
+```js
+worker.port.on("passbolt.locale.get", async requestId => {
+  try {
+    const locale = await getLocale();
+    worker.port.emit(requestId, "SUCCESS", locale);
+  } catch (error) {
+    worker.port.emit(requestId, "ERROR", error);
+  }
+});
+```
+
+### Listen to the storage sync in Rendered
+
+```js
+port.on("passbolt.rendered.localstorage-update", ({key, value}) => {
+  window.dispatchEvent(new StorageEvent("storage", {key, newValue: value}));
+});
+```

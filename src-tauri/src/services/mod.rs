@@ -26,3 +26,4 @@ pub mod keyring_service;
 // ── Platform utilities ────────────────────────────────────────
 pub mod webview_security;
 pub mod url_validation;
+pub mod key_validation;

@@ -112,3 +112,12 @@ sequenceDiagram
 ```
 
 The workspace Background listens for `passbolt.account.set-current` from its constructor (`waitForAccountKit`), because Rust sends the kit once, as soon as the listener is ready. It uses the kit only when its configuration has no trusted domain (`ensureWorkspaceAccount`), and waits at most `ACCOUNT_KIT_TIMEOUT` (10 seconds). It then writes `_passbolt_data` again (`publishAccountData`) so that Rendered receives the account data through the storage sync, held in the buffer until Rendered is ready.
+
+## The storage sync
+
+The three `passbolt.background.localstorage-*` topics keep a copy of the storage of Background in Rendered:
+
+1. The storage polyfill of Background (`apps/background-webview/src/polyfill/storagePolyfill.js`) batches writes for 50 ms, keeps the latest value per key, and emits one `passbolt.background.localstorage-update` per key with `{key, value}`. `remove` emits `passbolt.background.localstorage-delete` with the key, `clear` emits `passbolt.background.localstorage-clear`.
+2. Before it emits a response, Background's `IPCHandler.emit` calls `chrome.storage.local._flush()`, so the storage updates reach Rendered before the response that depends on them.
+3. Rust renames them `passbolt.rendered.localstorage-*` and relays them.
+4. Rendered's `IPCHandler._handleEarlyStorageSync` writes them into `renderedStore` (a `Map`) before any listener runs, copies `_passbolt_data` to `sessionStorage`, and dispatches a `storage` event. `WebviewStorage` reads from `renderedStore`.

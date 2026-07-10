@@ -3,6 +3,7 @@ mod services {
     mod download_service;
     mod http_fetch_service;
     mod ipc_listener_service;
+    mod key_validation;
     mod keyring_service;
     mod local_folder_service;
     mod mfa_service;

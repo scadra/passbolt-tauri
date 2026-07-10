@@ -71,3 +71,12 @@ What each side does with the handshake:
 
 - `AppAuthentication` listens for `passbolt.background.is-ready` and then loads the site settings, the version and the locale.
 - Background (`DesktopEvents`) listens for `passbolt.rendered.is-ready` and runs `DesktopRenderedIsReadyController`, which refreshes the CSRF token.
+
+## `handle_background_ready` in full
+
+`src-tauri/src/services/topics/background_handlers.rs`, in order:
+
+1. `state.navigation.set_background_ready(true)`.
+2. `take_pending_request_by_topic("passbolt.background.save-account")`: when an account import is waiting, send `IpcMessage::success(request_id, None)` to Rendered.
+3. `auth_service::deliver_cached_passphrase`: when `AuthState` holds a passphrase (after login or MFA), take it, send `passbolt.background.store-passphrase` with a fresh request ID to Background, and navigate Rendered to the current mode.
+4. When `rendered_ready` is true, send the handshake.

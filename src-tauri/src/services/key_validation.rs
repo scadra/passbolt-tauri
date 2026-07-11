@@ -104,6 +104,26 @@ pub fn primary_key(armored: &str, kind: ArmorKind) -> Result<PrimaryKey, KeyChec
     Ok(PrimaryKey { public_part, is_encrypted })
 }
 
+/// Check that a private key may replace the private key of the account.
+///
+/// A rotation changes the passphrase of the key, not the key: the new block
+/// must hold the primary key the account is known by, and that key must
+/// still be protected by a passphrase.
+pub fn check_rotated_private_key(
+    private_armored: &str,
+    account_public_armored: &str,
+) -> Result<(), KeyCheckError> {
+    let private_key = primary_key(private_armored, ArmorKind::PrivateKey)?;
+    let account_key = primary_key(account_public_armored, ArmorKind::PublicKey)?;
+    if private_key.public_part != account_key.public_part {
+        return Err(KeyCheckError::DifferentKey);
+    }
+    if !private_key.is_encrypted {
+        return Err(KeyCheckError::NotEncrypted);
+    }
+    Ok(())
+}
+
 /// Decode the base64 body of an armored block of the given kind.
 ///
 /// Armor headers and the CRC-24 checksum line are skipped; the checksum is
@@ -551,6 +571,55 @@ mod tests {
         assert_eq!(
             primary_key(&armor(ArmorKind::PublicKey, &packet(6, &public_part)), ArmorKind::PublicKey),
             Err(KeyCheckError::UnsupportedVersion(3))
+        );
+    }
+
+    fn account_public_key() -> String {
+        armor(ArmorKind::PublicKey, &packet(6, &rsa_public_part(0xc1)))
+    }
+
+    #[test]
+    fn test_accepts_the_account_key_with_a_new_passphrase() {
+        let rotated = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xc1), 254));
+
+        assert_eq!(check_rotated_private_key(&rotated, &account_public_key()), Ok(()));
+    }
+
+    #[test]
+    fn test_refuses_another_key() {
+        let other = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xd2), 254));
+
+        assert_eq!(
+            check_rotated_private_key(&other, &account_public_key()),
+            Err(KeyCheckError::DifferentKey)
+        );
+    }
+
+    #[test]
+    fn test_refuses_the_account_key_without_a_passphrase() {
+        let unprotected = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xc1), 0));
+
+        assert_eq!(
+            check_rotated_private_key(&unprotected, &account_public_key()),
+            Err(KeyCheckError::NotEncrypted)
+        );
+    }
+
+    #[test]
+    fn test_refuses_a_public_key_as_the_rotated_key() {
+        assert_eq!(
+            check_rotated_private_key(&account_public_key(), &account_public_key()),
+            Err(KeyCheckError::NotArmored("PRIVATE KEY BLOCK"))
+        );
+    }
+
+    #[test]
+    fn test_refuses_a_rotation_when_the_account_key_is_unreadable() {
+        let rotated = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xc1), 254));
+
+        assert_eq!(
+            check_rotated_private_key(&rotated, ""),
+            Err(KeyCheckError::NotArmored("PUBLIC KEY BLOCK"))
         );
     }
 

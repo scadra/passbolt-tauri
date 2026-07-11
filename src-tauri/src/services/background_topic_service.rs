@@ -34,7 +34,7 @@ impl BackgroundTopicService {
             config::BACKGROUND_SET_THEME
             | config::BACKGROUND_SET_LOCALE
             | config::BACKGROUND_SET_SECURITY_TOKEN => bg::handle_vault_write(app, state, ipc),
-            config::BACKGROUND_ROTATE_KEY => bg::handle_rotate_key(&ipc),
+            config::BACKGROUND_ROTATE_KEY => bg::handle_rotate_key(state, &ipc),
 
             // Session expired: prepare auth mode, then forward dialog to Rendered.
             // The user will click "Sign in" → `tab.reload` → reloads in Auth mode.

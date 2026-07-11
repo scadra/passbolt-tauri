@@ -104,6 +104,26 @@ pub fn primary_key(armored: &str, kind: ArmorKind) -> Result<PrimaryKey, KeyChec
     Ok(PrimaryKey { public_part, is_encrypted })
 }
 
+/// Check that a private key may replace the private key of the account.
+///
+/// A rotation changes the passphrase of the key, not the key: the new block
+/// must hold the primary key the account is known by, and that key must
+/// still be protected by a passphrase.
+pub fn check_rotated_private_key(
+    private_armored: &str,
+    account_public_armored: &str,
+) -> Result<(), KeyCheckError> {
+    let private_key = primary_key(private_armored, ArmorKind::PrivateKey)?;
+    let account_key = primary_key(account_public_armored, ArmorKind::PublicKey)?;
+    if private_key.public_part != account_key.public_part {
+        return Err(KeyCheckError::DifferentKey);
+    }
+    if !private_key.is_encrypted {
+        return Err(KeyCheckError::NotEncrypted);
+    }
+    Ok(())
+}
+
 /// Decode the base64 body of an armored block of the given kind.
 ///
 /// Armor headers and the CRC-24 checksum line are skipped; the checksum is

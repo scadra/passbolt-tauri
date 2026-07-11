@@ -108,10 +108,16 @@ pub fn handle_vault_write(app: &AppHandle, state: &AppState, ipc: IpcMessage) {
     handlers::buffer_or_forward_to_rendered(app, state, ipc);
 }
 
-pub fn handle_rotate_key(ipc: &IpcMessage) {
+/// Store the private key Background rotated, then refresh the cached copy:
+/// signing in again in the same run must use the key with its new passphrase.
+pub fn handle_rotate_key(state: &AppState, ipc: &IpcMessage) {
     debug!("[BackgroundTopic] Key rotation");
-    if let Some(armored_key) = ipc.message.as_ref().and_then(|msg| msg.as_str()) {
-        crate::services::settings_service::rotate_private_key(armored_key);
+    let Some(armored_key) = ipc.message.as_ref().and_then(|msg| msg.as_str()) else {
+        warn!("[BackgroundTopic] rotate-private-key: missing key");
+        return;
+    };
+    if crate::services::settings_service::rotate_private_key(armored_key) {
+        state.credentials.replace_private_key(armored_key);
     }
 }
 

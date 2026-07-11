@@ -216,3 +216,27 @@ fn test_default_and_new_are_equivalent() {
     assert!(from_new.get_metadata().is_none());
     assert!(from_new.get_secret().is_none());
 }
+
+/// After a rotation, the cache holds the new private key: the next sign-in
+/// in the same run must not use the key encrypted with the old passphrase.
+#[test]
+fn replace_private_key_updates_the_cached_secret() {
+    let state = AppState::new();
+    state.credentials.set_secret(test_secret());
+
+    assert!(state.credentials.replace_private_key("rotated-key"));
+
+    let secret = state.credentials.get_secret().unwrap();
+    assert_eq!(secret.user_private_armored_key, "rotated-key");
+    assert_eq!(secret.user_id, "uuid-1");
+}
+
+/// With nothing cached there is nothing to replace: the key is read from
+/// the keyring the next time it is needed.
+#[test]
+fn replace_private_key_without_a_cached_secret_changes_nothing() {
+    let state = AppState::new();
+
+    assert!(!state.credentials.replace_private_key("rotated-key"));
+    assert!(state.credentials.get_secret().is_none());
+}

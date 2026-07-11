@@ -1,4 +1,5 @@
 use log::trace;
+use zeroize::Zeroize;
 
 use crate::models::account_metadata::AccountMetadata;
 use crate::models::account_secret::AccountSecret;
@@ -79,6 +80,22 @@ impl CredentialCache {
     pub fn with_secret<R>(&self, callback: impl FnOnce(Option<&AccountSecret>) -> R) -> R {
         let guard = self.inner.read();
         callback(guard.secret.as_ref())
+    }
+
+    /// Replace the private key of the cached secret, after a rotation.
+    ///
+    /// The previous key is wiped before it is replaced. Returns false, and
+    /// changes nothing, when no secret is cached: it is read from the keyring
+    /// the next time it is needed.
+    pub fn replace_private_key(&self, armored_key: &str) -> bool {
+        let mut guard = self.inner.write();
+        let Some(secret) = guard.secret.as_mut() else {
+            return false;
+        };
+        secret.user_private_armored_key.zeroize();
+        secret.user_private_armored_key = armored_key.to_string();
+        trace!("[CredentialCache] private key replaced");
+        true
     }
 
     /// Clear both metadata and secret (`ZeroizeOnDrop` scrubs the key).

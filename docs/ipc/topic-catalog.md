@@ -240,3 +240,11 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | Constant | Topic | Notes |
 |---|---|---|
 | `FIND_ACO_PERMISSIONS_FOR_DISPLAY` | `passbolt.permissions.find-aco-permissions-for-display` | Forwarded to Background. |
+
+## Pwned passwords
+
+`src-tauri/src/topics/powned_password_topics.rs`, struct `PownedPasswordTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `CHECK` | `passbolt.secrets.powned-password` | Forwarded to Background. |

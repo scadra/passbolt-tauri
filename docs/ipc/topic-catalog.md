@@ -293,3 +293,12 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | Constant | Topic | Notes |
 |---|---|---|
 | `GET_OR_FIND_RESOURCE_TYPES` | `passbolt.resource-type.get-or-find-all` | Forwarded to Background. |
+
+## Roles
+
+`src-tauri/src/topics/role_topics.rs`, struct `RoleTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_ALL` | `passbolt.role.get-all` | Forwarded to Background. |
+| `UPDATE_LOCAL_STORAGE` | `passbolt.role.update-local-storage` | Forwarded to Background. |

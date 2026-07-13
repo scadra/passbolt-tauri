@@ -83,3 +83,13 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `CLIPBOARD_COPY_TEMPORARILY_EVENT` | `passbolt.clipboard.copy-temporarily` | Forwarded to Background. |
 | `CLIPBOARD_COPY_EVENT` | `passbolt.clipboard.copy` | From Rendered: forwarded. From Background: Rust writes the system clipboard. Also `config::BACKGROUND_CLIPBOARD`. |
 | `CLIPBOARD_CANCEL_FLUSH_EVENT` | `passbolt.clipboard.cancel-content-flush` | Forwarded to Background. |
+
+## Comments
+
+`src-tauri/src/topics/comment_topics.rs`, struct `CommentTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND_ALL_BY_RESSOURCE` | `passbolt.comments.find-all-by-resource` | Forwarded to Background. |
+| `CREATE` | `passbolt.comments.create` | Forwarded to Background. |
+| `DELETE` | `passbolt.comments.delete` | Forwarded to Background. |

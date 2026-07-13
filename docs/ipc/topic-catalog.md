@@ -117,3 +117,17 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `SELECT_AND_SCROLL_TO` | `passbolt.folders.select-and-scroll-to` | Forwarded to Background. |
 | `MOVE_STRATEGY_REQUEST` | `passbolt.folders.move-strategy.request` | From Rendered: forwarded. From Background: a request to the user, relayed to Rendered; the answer is routed back once. |
 | `FIND_DETAILS` | `passbolt.folders.find-details` | Forwarded to Background. |
+
+## Groups
+
+`src-tauri/src/topics/group_topics.rs`, struct `GroupTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `UPDATE_LOCALESTORAGE` | `passbolt.groups.update-local-storage` | Forwarded to Background. |
+| `FINDALL` | `passbolt.groups.find-all` | Forwarded to Background. |
+| `CREATE` | `passbolt.groups.create` | Forwarded to Background. |
+| `UPDATE` | `passbolt.groups.update` | Forwarded to Background. |
+| `DELETE` | `passbolt.groups.delete` | Forwarded to Background. |
+| `DELETE_DRY_RUN` | `passbolt.groups.delete-dry-run` | Forwarded to Background. |
+| `FIND_MY_GROUPS` | `passbolt.groups.find-my-groups` | Forwarded to Background. |

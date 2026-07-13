@@ -35,3 +35,11 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | Constant | Topic | Notes |
 |---|---|---|
 | `GET_ACCOUNT` | `passbolt.account.get` | Forwarded to Background. |
+
+## Action logs
+
+`src-tauri/src/topics/action_logs_topics.rs`, struct `ActionLogsTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND_ALL` | `passbolt.actionlogs.find-all-for` | Forwarded to Background. |

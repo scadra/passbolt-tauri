@@ -27,3 +27,11 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `GET_REQUEST` | `passbolt.account-recovery.get-request` | Forwarded to Background. |
 | `VALIDATE_ORGANIZATION_PRIVATE_KEY` | `passbolt.account-recovery.validate-organization-private-key` | Forwarded to Background. |
 | `HAS_POSTPONED_USER_SETTING_INVITATION` | `passbolt.account-recovery.has-user-postponed-user-setting-invitation` | Forwarded to Background. |
+
+## Account
+
+`src-tauri/src/topics/account_topics.rs`, struct `AccountTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_ACCOUNT` | `passbolt.account.get` | Forwarded to Background. |

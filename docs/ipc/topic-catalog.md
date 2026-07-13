@@ -55,3 +55,21 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `IMPORT_ACCOUNT` | `passbolt.auth-import.import-account` | Forwarded to Background. |
 | `SAVE_ACCOUNT` | `passbolt.background.save-account` | Reserved. From Background: Rust writes the account to the keyring. Also `config::SAVE_ACCOUNT`. |
 | `IMPORT_SIGN_IN` | `passbolt.auth-import.sign-in` | Forwarded to Background. |
+
+## Authentication
+
+`src-tauri/src/topics/authentication_topics.rs`, struct `AuthenticationTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `VERIFY_PASSPHRASE` | `passbolt.auth.verify-passphrase` | Forwarded to Background. |
+| `DESKTOP_AUTHENTICATE` | `passbolt.auth.login` | Forwarded to Background. |
+| `AFTER_LOGIN` | `passbolt.auth.after-login` | Reserved. From Background: Rust caches the passphrase and switches to the workspace. |
+| `IS_AUTHENTICATED` | `passbolt.auth.is-authenticated` | Forwarded to Background. |
+| `VERIFY_SERVER` | `passbolt.auth.verify-server-key` | Forwarded to Background. |
+| `GET_SERVER_KEY` | `passbolt.auth.get-server-key` | Forwarded to Background. |
+| `SET_SERVER_KEY` | `passbolt.auth.replace-server-key` | Forwarded to Background. |
+| `LOG_OUT` | `passbolt.auth.logout` | From Rendered: forwarded. From Background: Rust clears the cookies and goes to the auth mode. |
+| `POST_LOGIN_REDIRECT` | `passbolt.auth.post-login-redirect` | Forwarded to Background. |
+| `REQUIRE_MFA` | `passbolt.auth.redirect-to-mfa` | Reserved. From Background: Rust navigates Rendered to the MFA page. |
+| `DESKTOP_AUTHENTICATE_DESKTOP` | `passbolt.desktop.authenticate` | Forwarded to Background. |

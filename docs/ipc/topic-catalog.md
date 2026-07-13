@@ -203,3 +203,12 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `VERIFY_YUBIKEY_CODE` | `passbolt.mfa-setup.verify-yubikey-code` | Forwarded to Background. |
 | `GET_MFA_SETUP_TOTP_CODE` | `passbolt.mfa-setup.get-totp-code` | Forwarded to Background. |
 | `DISABLE_MFA_FOR_USER` | `passbolt.mfa.disable-for-user` | Forwarded to Background. |
+
+## Password expiry
+
+`src-tauri/src/topics/password_expiry_topics.rs`, struct `PasswordExpiryTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND` | `passbolt.password-expiry.get-or-find` | Forwarded to Background. |
+| `SET` | `passbolt.resources.set-expiration-date` | Forwarded to Background. |

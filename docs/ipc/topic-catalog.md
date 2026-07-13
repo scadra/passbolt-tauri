@@ -232,3 +232,11 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `POLICIES_GET_ADMIN_SETTINGS` | `passbolt.password-policies.get-admin-settings` | Forwarded to Background. |
 | `POLICIES_GET_USER_SETTINGS` | `passbolt.user-passphrase-policies.find` | Forwarded to Background. |
 | `POLICIES_SAVE_USER_SETTINGS` | `passbolt.user-passphrase-policies.save` | Forwarded to Background. |
+
+## Permissions
+
+`src-tauri/src/topics/permission_topics.rs`, struct `PermissionTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND_ACO_PERMISSIONS_FOR_DISPLAY` | `passbolt.permissions.find-aco-permissions-for-display` | Forwarded to Background. |

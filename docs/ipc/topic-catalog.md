@@ -131,3 +131,13 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `DELETE` | `passbolt.groups.delete` | Forwarded to Background. |
 | `DELETE_DRY_RUN` | `passbolt.groups.delete-dry-run` | Forwarded to Background. |
 | `FIND_MY_GROUPS` | `passbolt.groups.find-my-groups` | Forwarded to Background. |
+
+## Import and export
+
+`src-tauri/src/topics/import_export_topics.rs`, struct `ImportExportTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `EXPORT` | `passbolt.export-resources.export-to-file` | Forwarded to Background. |
+| `IMPORT` | `passbolt.import-resources.import-file` | Forwarded to Background. |
+| `EXPORT_POLICIES_GET` | `passbolt.export-policies.get` | Forwarded to Background. |

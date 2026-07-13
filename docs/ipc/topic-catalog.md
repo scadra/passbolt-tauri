@@ -167,3 +167,12 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `RENDERED_LOCALSTORAGE_UPDATE` | `passbolt.rendered.localstorage-update` | Sent by Rust to Rendered, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered, forwarded. |
 | `RENDERED_LOCALSTORAGE_CLEAR` | `passbolt.rendered.localstorage-clear` | Sent by Rust to Rendered, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered, forwarded. |
 | `RENDERED_LOCALSTORAGE_DELETE` | `passbolt.rendered.localstorage-delete` | Sent by Rust to Rendered, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered, forwarded. |
+
+## Locale
+
+`src-tauri/src/topics/locale_topics.rs`, struct `LocaleTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET` | `passbolt.locale.get` | Forwarded to Background. |
+| `UPDATE_USER_LOCALE` | `passbolt.locale.update-user-locale` | Forwarded to Background. |

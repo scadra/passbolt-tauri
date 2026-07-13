@@ -141,3 +141,16 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `EXPORT` | `passbolt.export-resources.export-to-file` | Forwarded to Background. |
 | `IMPORT` | `passbolt.import-resources.import-file` | Forwarded to Background. |
 | `EXPORT_POLICIES_GET` | `passbolt.export-policies.get` | Forwarded to Background. |
+
+## Keyring
+
+`src-tauri/src/topics/keyring_topics.rs`, struct `KeyringTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_PUBLIC_KEY_INFO_BY_USER` | `passbolt.keyring.get-public-key-info-by-user` | Forwarded to Background. |
+| `GET_KEY_INFO` | `passbolt.keyring.get-key-info` | Forwarded to Background. |
+| `DOWNLOAD_MY_PRIVATE_KEY` | `passbolt.keyring.download-my-private-key` | Forwarded to Background. |
+| `DOWNLOAD_MY_PUBLIC_KEY` | `passbolt.keyring.download-my-public-key` | Forwarded to Background. |
+| `CHECK_PASSPHRASE` | `passbolt.keyring.private.checkpassphrase` | Forwarded to Background. |
+| `GET_PRIVATE_KEY` | `passbolt.keyring.get-private-key` | Forwarded to Background. |

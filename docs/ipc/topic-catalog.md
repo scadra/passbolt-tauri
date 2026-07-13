@@ -259,3 +259,11 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `PROGRESSUPDATEGOALS` | `passbolt.progress.update-goals` | From Rendered: forwarded. From Background: relayed to Rendered. |
 | `PROGRESSCLOSEDIALOG` | `passbolt.progress.close-progress-dialog` | From Rendered: forwarded. From Background: relayed to Rendered. |
 | `PROGRESSUPDATE` | `passbolt.progress.update` | From Rendered: forwarded. From Background: relayed to Rendered. |
+
+## RBAC
+
+`src-tauri/src/topics/rbac_topics.rs`, struct `RbacTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND_ME` | `passbolt.rbacs.find-me` | From Rendered: forwarded, and the response gets the desktop deny rules. |

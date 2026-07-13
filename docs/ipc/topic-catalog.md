@@ -285,3 +285,11 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `FIND_ALL_BY_IDS_FOR_DISPLAY_PERMISSIONS` | `passbolt.resources.find-all-by-ids-for-display-permissions` | Forwarded to Background. |
 | `MOVE_BY_IDS` | `passbolt.resources.move-by-ids` | Forwarded to Background. |
 | `RESOURCES_UPDATE_LOCAL_STORAGE_BY_FOLDER_PARENT_ID` | `passbolt.resources.update-local-storage-by-folder-parent-id` | Forwarded to Background. |
+
+## Resource types
+
+`src-tauri/src/topics/resource_type_topics.rs`, struct `ResourceTypeTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_OR_FIND_RESOURCE_TYPES` | `passbolt.resource-type.get-or-find-all` | Forwarded to Background. |

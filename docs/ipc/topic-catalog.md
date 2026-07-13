@@ -43,3 +43,15 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | Constant | Topic | Notes |
 |---|---|---|
 | `FIND_ALL` | `passbolt.actionlogs.find-all-for` | Forwarded to Background. |
+
+## Account kit import
+
+`src-tauri/src/topics/auth_import_topics.rs`, struct `AuthImportTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `VALIDATE_ACCOUNT_KIT` | `passbolt.background.verify-account-kit` | Forwarded to Background. |
+| `VERIFY_PASSPHRASE` | `passbolt.auth-import.verify-passphrase` | Forwarded to Background. |
+| `IMPORT_ACCOUNT` | `passbolt.auth-import.import-account` | Forwarded to Background. |
+| `SAVE_ACCOUNT` | `passbolt.background.save-account` | Reserved. From Background: Rust writes the account to the keyring. Also `config::SAVE_ACCOUNT`. |
+| `IMPORT_SIGN_IN` | `passbolt.auth-import.sign-in` | Forwarded to Background. |

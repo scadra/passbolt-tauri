@@ -154,3 +154,16 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `DOWNLOAD_MY_PUBLIC_KEY` | `passbolt.keyring.download-my-public-key` | Forwarded to Background. |
 | `CHECK_PASSPHRASE` | `passbolt.keyring.private.checkpassphrase` | Forwarded to Background. |
 | `GET_PRIVATE_KEY` | `passbolt.keyring.get-private-key` | Forwarded to Background. |
+
+## Storage sync
+
+`src-tauri/src/topics/locale_storage_topics.rs`, struct `LocalStorageTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `BACKGROUND_LOCALSTORAGE_UPDATE` | `passbolt.background.localstorage-update` | Reserved. From Background: relayed to Rendered as `passbolt.rendered.localstorage-update`. |
+| `BACKGROUND_LOCALSTORAGE_CLEAR` | `passbolt.background.localstorage-clear` | Reserved. From Background: relayed to Rendered as `passbolt.rendered.localstorage-clear`. |
+| `BACKGROUND_LOCALSTORAGE_DELETE` | `passbolt.background.localstorage-delete` | Reserved. From Background: relayed to Rendered as `passbolt.rendered.localstorage-delete`. |
+| `RENDERED_LOCALSTORAGE_UPDATE` | `passbolt.rendered.localstorage-update` | Sent by Rust to Rendered, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered, forwarded. |
+| `RENDERED_LOCALSTORAGE_CLEAR` | `passbolt.rendered.localstorage-clear` | Sent by Rust to Rendered, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered, forwarded. |
+| `RENDERED_LOCALSTORAGE_DELETE` | `passbolt.rendered.localstorage-delete` | Sent by Rust to Rendered, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered, forwarded. |

@@ -220,3 +220,15 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | Constant | Topic | Notes |
 |---|---|---|
 | `GET_SETTINGS` | `passbolt.password-generator.settings` | Declared twice, see `SettingTopics::PASSWORD_GENERATOR_SETTINGS`. |
+
+## Password policies
+
+`src-tauri/src/topics/password_policies_topics.rs`, struct `PasswordPoliciesTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `POLICIES_GET` | `passbolt.password-policies.get` | Forwarded to Background. |
+| `POLICIES_SAVE` | `passbolt.password-policies.save` | Forwarded to Background. |
+| `POLICIES_GET_ADMIN_SETTINGS` | `passbolt.password-policies.get-admin-settings` | Forwarded to Background. |
+| `POLICIES_GET_USER_SETTINGS` | `passbolt.user-passphrase-policies.find` | Forwarded to Background. |
+| `POLICIES_SAVE_USER_SETTINGS` | `passbolt.user-passphrase-policies.save` | Forwarded to Background. |

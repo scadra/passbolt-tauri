@@ -176,3 +176,13 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 |---|---|---|
 | `GET` | `passbolt.locale.get` | Forwarded to Background. |
 | `UPDATE_USER_LOCALE` | `passbolt.locale.update-user-locale` | Forwarded to Background. |
+
+## Metadata
+
+`src-tauri/src/topics/metadata_topics.rs`, struct `MetadataTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_OR_FIND_METADATA_TYPES_SETTINGS` | `passbolt.metadata.get-or-find-metadata-types-settings` | Forwarded to Background. |
+| `SHARE_MISSING_METADATA_PRIVATE_KEYS_WITH_USER` | `passbolt.metadata.share-missing-metadata-private-keys-with-user` | Forwarded to Background. |
+| `GET_OR_FIND_METADATA_KEYS_SETTINGS` | `passbolt.metadata.get-or-find-metadata-keys-settings` | Forwarded to Background. |

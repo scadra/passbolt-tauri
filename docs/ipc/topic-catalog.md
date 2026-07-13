@@ -248,3 +248,14 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | Constant | Topic | Notes |
 |---|---|---|
 | `CHECK` | `passbolt.secrets.powned-password` | Forwarded to Background. |
+
+## Progress dialog
+
+`src-tauri/src/topics/progress_topics.rs`, struct `ProgressTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `PROGRESSOPENDIALOG` | `passbolt.progress.open-progress-dialog` | From Rendered: forwarded. From Background: relayed to Rendered. |
+| `PROGRESSUPDATEGOALS` | `passbolt.progress.update-goals` | From Rendered: forwarded. From Background: relayed to Rendered. |
+| `PROGRESSCLOSEDIALOG` | `passbolt.progress.close-progress-dialog` | From Rendered: forwarded. From Background: relayed to Rendered. |
+| `PROGRESSUPDATE` | `passbolt.progress.update` | From Rendered: forwarded. From Background: relayed to Rendered. |

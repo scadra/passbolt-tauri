@@ -267,3 +267,21 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | Constant | Topic | Notes |
 |---|---|---|
 | `FIND_ME` | `passbolt.rbacs.find-me` | From Rendered: forwarded, and the response gets the desktop deny rules. |
+
+## Resources
+
+`src-tauri/src/topics/resource_topics.rs`, struct `ResourceTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND_ALL_IDS_BY_IS_SHARED_WITH_GROUP` | `passbolt.resources.find-all-ids-by-is-shared-with-group` | Forwarded to Background. |
+| `UPDATE_LOCALSTORAGE` | `passbolt.resources.update-local-storage` | Forwarded to Background. |
+| `UPDATE` | `passbolt.resources.update` | Forwarded to Background. |
+| `CREATE` | `passbolt.resources.create` | Forwarded to Background. |
+| `DELETE_ALL` | `passbolt.resources.delete-all` | Forwarded to Background. |
+| `GET_GRID_SETTING` | `passbolt.resources.get-grid-setting` | Forwarded to Background. |
+| `SET_GRID_SETTING` | `passbolt.resources.set-grid-setting` | Forwarded to Background. |
+| `FIND_DETAILS` | `passbolt.resources.find-details` | Forwarded to Background. |
+| `FIND_ALL_BY_IDS_FOR_DISPLAY_PERMISSIONS` | `passbolt.resources.find-all-by-ids-for-display-permissions` | Forwarded to Background. |
+| `MOVE_BY_IDS` | `passbolt.resources.move-by-ids` | Forwarded to Background. |
+| `RESOURCES_UPDATE_LOCAL_STORAGE_BY_FOLDER_PARENT_ID` | `passbolt.resources.update-local-storage-by-folder-parent-id` | Forwarded to Background. |

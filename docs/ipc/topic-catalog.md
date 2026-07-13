@@ -93,3 +93,12 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `FIND_ALL_BY_RESSOURCE` | `passbolt.comments.find-all-by-resource` | Forwarded to Background. |
 | `CREATE` | `passbolt.comments.create` | Forwarded to Background. |
 | `DELETE` | `passbolt.comments.delete` | Forwarded to Background. |
+
+## Favorites
+
+`src-tauri/src/topics/favorite_topics.rs`, struct `FavoriteTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `ADD` | `passbolt.favorite.add` | Forwarded to Background. |
+| `DELETE` | `passbolt.favorite.delete` | Forwarded to Background. |

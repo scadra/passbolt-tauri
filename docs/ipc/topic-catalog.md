@@ -212,3 +212,11 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 |---|---|---|
 | `FIND` | `passbolt.password-expiry.get-or-find` | Forwarded to Background. |
 | `SET` | `passbolt.resources.set-expiration-date` | Forwarded to Background. |
+
+## Password generator
+
+`src-tauri/src/topics/password_generator_topics.rs`, struct `PasswordGeneratorTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_SETTINGS` | `passbolt.password-generator.settings` | Declared twice, see `SettingTopics::PASSWORD_GENERATOR_SETTINGS`. |

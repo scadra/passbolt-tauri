@@ -186,3 +186,20 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `GET_OR_FIND_METADATA_TYPES_SETTINGS` | `passbolt.metadata.get-or-find-metadata-types-settings` | Forwarded to Background. |
 | `SHARE_MISSING_METADATA_PRIVATE_KEYS_WITH_USER` | `passbolt.metadata.share-missing-metadata-private-keys-with-user` | Forwarded to Background. |
 | `GET_OR_FIND_METADATA_KEYS_SETTINGS` | `passbolt.metadata.get-or-find-metadata-keys-settings` | Forwarded to Background. |
+
+## Multi-factor authentication
+
+`src-tauri/src/topics/mfa_topics.rs`, struct `MfaTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `HAS_POSPONE_MFA_INVITATION` | `passbolt.mfa-policy.has-user-postponed-user-setting-invitation` | Forwarded to Background. |
+| `POSPONE_MFA_INVITATION` | `passbolt.mfa-policy.postpone-user-setting-invitation` | Forwarded to Background. |
+| `GET_POLICY` | `passbolt.mfa-policy.get-policy` | Forwarded to Background. |
+| `GET_MFA_SETTINGS` | `passbolt.mfa-policy.get-mfa-settings` | Forwarded to Background. |
+| `VERIFY_PROVIDER` | `passbolt.mfa-setup.verify-provider` | Forwarded to Background. |
+| `REMOVE_TOTP` | `passbolt.mfa-setup.remove-provider` | Forwarded to Background. |
+| `VERIFY_TOTP_CODE` | `passbolt.mfa-setup.verify-totp-code` | Forwarded to Background. |
+| `VERIFY_YUBIKEY_CODE` | `passbolt.mfa-setup.verify-yubikey-code` | Forwarded to Background. |
+| `GET_MFA_SETUP_TOTP_CODE` | `passbolt.mfa-setup.get-totp-code` | Forwarded to Background. |
+| `DISABLE_MFA_FOR_USER` | `passbolt.mfa.disable-for-user` | Forwarded to Background. |

@@ -14,3 +14,16 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 - **Reserved** means Rendered may not send it (`is_allowed_from_rendered` refuses it). See [Rendered to Background](rendered-to-background.md).
 - **From Background** describes what `BackgroundTopicService` does when Background sends it. A topic with no such note is dropped when Background sends it without being a response. See [Background to Rendered](background-to-rendered.md).
 - A topic is only useful if a listener exists for it in Background (the extension or `apps/background-webview/src/events/`) or in Rendered. The catalog lists what Rust allows, not what each mode listens to: the import and auth modes register far fewer listeners than the workspace.
+
+## Account recovery
+
+`src-tauri/src/topics/account_recovery_topics.rs`, struct `AccountRecoveryTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_USER_REQUESTS` | `passbolt.account-recovery.get-user-requests` | Forwarded to Background. |
+| `GET_ORGANIZATION_POLICY` | `passbolt.account-recovery.get-organization-policy` | Forwarded to Background. |
+| `REVIEW_REQUEST` | `passbolt.account-recovery.review-request` | Forwarded to Background. |
+| `GET_REQUEST` | `passbolt.account-recovery.get-request` | Forwarded to Background. |
+| `VALIDATE_ORGANIZATION_PRIVATE_KEY` | `passbolt.account-recovery.validate-organization-private-key` | Forwarded to Background. |
+| `HAS_POSTPONED_USER_SETTING_INVITATION` | `passbolt.account-recovery.has-user-postponed-user-setting-invitation` | Forwarded to Background. |

@@ -102,3 +102,18 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 |---|---|---|
 | `ADD` | `passbolt.favorite.add` | Forwarded to Background. |
 | `DELETE` | `passbolt.favorite.delete` | Forwarded to Background. |
+
+## Folders
+
+`src-tauri/src/topics/folder_topics.rs`, struct `FolderTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `CREATE` | `passbolt.folders.create` | Forwarded to Background. |
+| `UPDATE` | `passbolt.folders.update` | Forwarded to Background. |
+| `DELETE` | `passbolt.folders.delete` | Forwarded to Background. |
+| `OPEN_DIALOG` | `passbolt.folders.move-by-id` | Forwarded to Background. |
+| `UPDATE_LOCALSTORAGE` | `passbolt.folders.update-local-storage` | Forwarded to Background. |
+| `SELECT_AND_SCROLL_TO` | `passbolt.folders.select-and-scroll-to` | Forwarded to Background. |
+| `MOVE_STRATEGY_REQUEST` | `passbolt.folders.move-strategy.request` | From Rendered: forwarded. From Background: a request to the user, relayed to Rendered; the answer is routed back once. |
+| `FIND_DETAILS` | `passbolt.folders.find-details` | Forwarded to Background. |

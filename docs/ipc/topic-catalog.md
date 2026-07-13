@@ -73,3 +73,13 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `POST_LOGIN_REDIRECT` | `passbolt.auth.post-login-redirect` | Forwarded to Background. |
 | `REQUIRE_MFA` | `passbolt.auth.redirect-to-mfa` | Reserved. From Background: Rust navigates Rendered to the MFA page. |
 | `DESKTOP_AUTHENTICATE_DESKTOP` | `passbolt.desktop.authenticate` | Forwarded to Background. |
+
+## Clipboard
+
+`src-tauri/src/topics/clipboard_topics.rs`, struct `ClipboardTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `CLIPBOARD_COPY_TEMPORARILY_EVENT` | `passbolt.clipboard.copy-temporarily` | Forwarded to Background. |
+| `CLIPBOARD_COPY_EVENT` | `passbolt.clipboard.copy` | From Rendered: forwarded. From Background: Rust writes the system clipboard. Also `config::BACKGROUND_CLIPBOARD`. |
+| `CLIPBOARD_CANCEL_FLUSH_EVENT` | `passbolt.clipboard.cancel-content-flush` | Forwarded to Background. |

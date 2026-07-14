@@ -313,3 +313,12 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `SAVE_SETTINGS` | `passbolt.secret-revisions.save-settings` | Forwarded to Background. |
 | `DELETE_SETTINGS` | `passbolt.secret-revisions.delete-settings` | Forwarded to Background. |
 | `FIND_ALL_BY_RESOURCE_ID_FOR_DISPLAY` | `passbolt.secret-revisions.find-all-by-resource-id-for-display` | Forwarded to Background. |
+
+## Secrets
+
+`src-tauri/src/topics/secret_topics.rs`, struct `SecretTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `DECRYPT_SECRET` | `passbolt.secret.find-by-resource-id` | Forwarded to Background. |
+| `PASSPHRASE_REQUEST` | `passbolt.passphrase.request` | From Rendered: forwarded. From Background: a request to the user, relayed to Rendered; the answer is routed back once. |

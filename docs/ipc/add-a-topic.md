@@ -153,3 +153,10 @@ Add a JS test beside the events or controller file you changed, and run `npm tes
 - Sensitive topics are in `reserved`.
 - A topic from Background that Rendered needs has an arm in `BackgroundTopicService`.
 - A listener exists in the mode where the topic is sent.
+
+## Related
+
+- [Topic system](topic-system.md)
+- [Topic catalog](topic-catalog.md)
+- [Contributing](../contributing/README.md)
+- [Security](../security/README.md)

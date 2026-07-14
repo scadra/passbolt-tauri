@@ -322,3 +322,13 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 |---|---|---|
 | `DECRYPT_SECRET` | `passbolt.secret.find-by-resource-id` | Forwarded to Background. |
 | `PASSPHRASE_REQUEST` | `passbolt.passphrase.request` | From Rendered: forwarded. From Background: a request to the user, relayed to Rendered; the answer is routed back once. |
+
+## Settings
+
+`src-tauri/src/topics/settings_topics.rs`, struct `SettingTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET` | `passbolt.organization-settings.get` | Forwarded to Background. |
+| `GET_VERSION` | `passbolt.addon.get-version` | Forwarded to Background. |
+| `PASSWORD_GENERATOR_SETTINGS` | `passbolt.password-generator.settings` | Declared twice, see `PasswordGeneratorTopics::GET_SETTINGS`. |

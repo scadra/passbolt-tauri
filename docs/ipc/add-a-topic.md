@@ -127,3 +127,21 @@ config::BACKGROUND_EXAMPLE => bg::handle_example(app, &ipc),
 ```
 
 Validate the payload before you act on it: Background runs third-party code, and Rendered shows untrusted content. Never log the content of `message`; it may hold a passphrase or a key.
+
+## 6. Test it
+
+Add Rust tests next to the existing ones:
+
+| File | What to cover |
+|---|---|
+| `src-tauri/tests/models/messaging.rs` | The topic is allowed; a reserved topic is refused by `is_allowed_from_rendered`. |
+| `src-tauri/tests/services/rendered_topic.rs` | Rendered routing of the topic. |
+| `src-tauri/tests/services/background_topic.rs` | Background routing and the native handler. |
+
+Run them:
+
+```bash
+cargo test --manifest-path=src-tauri/Cargo.toml
+```
+
+Add a JS test beside the events or controller file you changed, and run `npm test` in `apps/background-webview` or `apps/rendered-webview`.

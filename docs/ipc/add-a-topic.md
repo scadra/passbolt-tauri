@@ -84,3 +84,17 @@ In Rendered, call it through the port:
 ```js
 const items = await this.props.port.request("passbolt.example.find-all");
 ```
+
+## 4. Relay an event of Background to Rendered
+
+`BackgroundTopicService` drops any non-UUID topic it does not match. Add an arm that relays the message:
+
+```rust title="src-tauri/src/services/background_topic_service.rs"
+t if t == ExampleTopics::UPDATE => {
+    handlers::buffer_or_forward_to_rendered(app, state, ipc);
+}
+```
+
+Use `buffer_or_forward_to_rendered`, not `forward_to_rendered`, so that the message waits in `pending_messages` until Rendered is ready.
+
+If Background expects the user to answer, use `bg::handle_request_to_rendered` instead: it registers the `requestId` in `background_request_ids` so the answer of Rendered is routed back once.

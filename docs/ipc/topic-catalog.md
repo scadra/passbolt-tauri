@@ -302,3 +302,14 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 |---|---|---|
 | `GET_ALL` | `passbolt.role.get-all` | Forwarded to Background. |
 | `UPDATE_LOCAL_STORAGE` | `passbolt.role.update-local-storage` | Forwarded to Background. |
+
+## Secret history
+
+`src-tauri/src/topics/secret_history_topics.rs`, struct `SecretHistoryTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND_SETTINGS` | `passbolt.secret-revisions.find-settings` | Forwarded to Background. |
+| `SAVE_SETTINGS` | `passbolt.secret-revisions.save-settings` | Forwarded to Background. |
+| `DELETE_SETTINGS` | `passbolt.secret-revisions.delete-settings` | Forwarded to Background. |
+| `FIND_ALL_BY_RESOURCE_ID_FOR_DISPLAY` | `passbolt.secret-revisions.find-all-by-resource-id-for-display` | Forwarded to Background. |

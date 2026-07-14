@@ -382,3 +382,31 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `UPDATE_SECURITY_TOKEN` | `passbolt.users.update-security-token` | Forwarded to Background. |
 | `UPDATE_PRIVATE_KEY` | `passbolt.user.update-private-key` | Forwarded to Background. |
 | `UPDATE_AVATAR` | `passbolt.users.update-avatar` | Forwarded to Background. |
+
+## Native topics of `config.rs`
+
+`src-tauri/src/config.rs`. Rust handles these itself or sends them itself.
+
+| Constant | Topic | Direction | What Rust does |
+|---|---|---|---|
+| `BACKGROUND_READY` | `passbolt.background.is-ready` | Background to Rust; Rust to Rendered | Reserved. Sets `background_ready`, resolves a pending account import, delivers the cached passphrase, sends the handshake. |
+| `RENDERED_READY` | `passbolt.rendered.is-ready` | Rendered to Rust; Rust to Background | Sets `rendered_ready`, drains the buffer, sends the handshake. |
+| `BACKGROUND_LISTENER_READY` | `passbolt.background.listener-ready` | Background to Rust | Reserved. Sends the account kit. |
+| `BACKGROUND_STORE_PASSPHRASE` | `passbolt.background.store-passphrase` | Rust to Background | Reserved. Carries the passphrase cached at login to the workspace Background. |
+| `BACKGROUND_AUTHENTICATION_ERROR` | `passbolt.background.authentication-error` | Background to Rust | Reserved. Rolls back an import that never signed in. |
+| `BACKGROUND_SET_THEME` | `passbolt.background.set-theme` | Background to Rust to Rendered | Reserved. Writes the theme to the keyring, then relays. |
+| `BACKGROUND_SET_LOCALE` | `passbolt.background.set-locale` | Background to Rust to Rendered | Reserved. Writes the locale to the keyring, then relays. |
+| `BACKGROUND_SET_SECURITY_TOKEN` | `passbolt.background.set-security-token` | Background to Rust to Rendered | Reserved. Writes the security token to the keyring, then relays. |
+| `BACKGROUND_ROTATE_KEY` | `passbolt.background.rotate-private-key` | Background to Rust | Reserved. Validates and stores the rotated private key. |
+| `BACKGROUND_DOWNLOAD_FILE` | `passbolt.background.download-file` | Background to Rust | Reserved. Saves a file to the downloads folder. |
+| `BACKGROUND_GET_COOKIE` | `passbolt.background.get-cookie` | Background to Rust, answered | Reserved. Returns a cookie value from `CookieState`. |
+| `BACKGROUND_CLIPBOARD` | `passbolt.clipboard.copy` | Background to Rust; Rendered to Background | From Background: writes the system clipboard. From Rendered: forwarded. |
+| `ACCOUNT_SET_CURRENT` | `passbolt.account.set-current` | Rust to Background | Reserved. Carries the account kit, with a request ID Rust registers. |
+| `SAVE_ACCOUNT` | `passbolt.background.save-account` | Background to Rust | Reserved. Writes the imported account to the keyring. |
+| `BACKGROUND_HTTP_FETCH` | `passbolt.http.fetch` | Background to Rust, answered | Reserved. Proxies an HTTP call through `reqwest`. |
+| `RENDERED_ASSET_FETCH` | `passbolt.rendered.asset-fetch` | Rendered to Rust, answered | Returns an embedded asset of the Rendered bundle. |
+| `ERROR` | `passbolt.error` | None | Reserved. In the whitelist, handled by neither topic service. |
+| `BACKGROUND_IMPORT` | `passbolt.background.import` | None | Reserved. In the whitelist, handled by neither topic service. |
+| `BACKGROUND_AFTER_LOGOUT` | `passbolt.auth.after-logout` | Background to Rust to Rendered | Reserved. Sets the auth mode, then relays the session expiry. |
+| `RENDERED_RELOAD` | `passbolt.tab.reload` | Rendered to Rust | Reloads both webviews in the current mode. |
+| `BACKGROUND_CLIPBOARD_SET_TEXT` | `passbolt.background.clipboard-set-text` | Background to Rust | Reserved. Writes the system clipboard. |

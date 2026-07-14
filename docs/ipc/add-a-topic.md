@@ -36,3 +36,18 @@ pub mod example_topics;
 ```
 
 `define_topics!` is exported from `src-tauri/src/lib.rs`; the topic files use it without an import.
+
+## 2. Add the module to the whitelist
+
+A new struct is not in the whitelist until you list it in `AllowedTopics::default()`:
+
+```rust title="src-tauri/src/models/messaging.rs"
+let all_topic_sets: Vec<Vec<&str>> = vec![
+    // ...
+    example_topics::ExampleTopics::values(),
+];
+```
+
+A new constant in an existing struct needs nothing more: `values()` picks it up.
+
+If Rendered must never send the topic, also add it to the `reserved` list in the same function. Do this for any topic that writes to the keyring, to the disk or to the clipboard, carries a secret, or changes the session.

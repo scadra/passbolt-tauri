@@ -355,3 +355,12 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `UPDATE` | `passbolt.tags.update` | Forwarded to Background. |
 | `DELETE` | `passbolt.tags.delete` | Forwarded to Background. |
 | `UPDATE_RESOURCE_TAGS` | `passbolt.tags.update-resource-tags` | Forwarded to Background. |
+
+## Themes
+
+`src-tauri/src/topics/theme_topics.rs`, struct `ThemeTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND_ALL` | `passbolt.themes.find-all` | Forwarded to Background. |
+| `CHANGE` | `passbolt.themes.change` | Forwarded to Background. |

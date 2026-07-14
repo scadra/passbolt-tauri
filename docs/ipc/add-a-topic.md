@@ -98,3 +98,32 @@ t if t == ExampleTopics::UPDATE => {
 Use `buffer_or_forward_to_rendered`, not `forward_to_rendered`, so that the message waits in `pending_messages` until Rendered is ready.
 
 If Background expects the user to answer, use `bg::handle_request_to_rendered` instead: it registers the `requestId` in `background_request_ids` so the answer of Rendered is routed back once.
+
+## 5. Handle the topic in Rust
+
+For a topic Rust acts on:
+
+1. Add the constant to `src-tauri/src/config.rs` next to the other native topics, or use the module constant.
+2. Add the constant to the `native` list of `AllowedTopics::default()` if it is only in `config.rs`, and to `reserved` if Rendered must not send it.
+3. Write the handler in `src-tauri/src/services/topics/background_handlers.rs` (topics from Background) or `rendered_handlers.rs` (topics from Rendered). Keep it thin: read the payload with `unwrap_ipc_array` when it comes from `IPCHandler.request`, delegate to a service, answer with `IpcMessage::success` or `IpcMessage::error`.
+4. Add the arm in `BackgroundTopicService::handle` or `RenderedTopicService::handle`.
+
+```rust title="src-tauri/src/services/topics/background_handlers.rs"
+pub fn handle_example(app: &AppHandle, ipc: &IpcMessage) {
+    use crate::models::ipc_message::unwrap_ipc_array;
+
+    let Some(request_id) = ipc.request_id.clone() else {
+        warn!("[BackgroundTopic] example: missing requestId");
+        return;
+    };
+    let value = ipc.message.as_ref().map(unwrap_ipc_array).cloned();
+    let result = crate::services::example_service::run(value);
+    handlers::forward_to_background(app, &IpcMessage::success(&request_id, Some(result)));
+}
+```
+
+```rust title="src-tauri/src/services/background_topic_service.rs"
+config::BACKGROUND_EXAMPLE => bg::handle_example(app, &ipc),
+```
+
+Validate the payload before you act on it: Background runs third-party code, and Rendered shows untrusted content. Never log the content of `message`; it may hold a passphrase or a key.

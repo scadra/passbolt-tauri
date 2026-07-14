@@ -410,3 +410,10 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `BACKGROUND_AFTER_LOGOUT` | `passbolt.auth.after-logout` | Background to Rust to Rendered | Reserved. Sets the auth mode, then relays the session expiry. |
 | `RENDERED_RELOAD` | `passbolt.tab.reload` | Rendered to Rust | Reloads both webviews in the current mode. |
 | `BACKGROUND_CLIPBOARD_SET_TEXT` | `passbolt.background.clipboard-set-text` | Background to Rust | Reserved. Writes the system clipboard. |
+
+## Related
+
+- [Topic system](topic-system.md)
+- [Add a topic](add-a-topic.md)
+- [Background to Rendered](background-to-rendered.md)
+- [Rendered to Background](rendered-to-background.md)

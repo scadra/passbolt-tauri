@@ -364,3 +364,21 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 |---|---|---|
 | `FIND_ALL` | `passbolt.themes.find-all` | Forwarded to Background. |
 | `CHANGE` | `passbolt.themes.change` | Forwarded to Background. |
+
+## Users
+
+`src-tauri/src/topics/user_topics.rs`, struct `UserTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND_LOGGED_IN_USER` | `passbolt.users.find-logged-in-user` | Forwarded to Background. |
+| `UPDATE_LOCALSTORAGE` | `passbolt.users.update-local-storage` | Forwarded to Background. |
+| `GET_ALL` | `passbolt.users.get-all` | Forwarded to Background. |
+| `CREATE` | `passbolt.users.create` | Forwarded to Background. |
+| `UPDATE` | `passbolt.users.update` | Forwarded to Background. |
+| `DELETE_DRY_RUN` | `passbolt.users.delete-dry-run` | Forwarded to Background. |
+| `DELETE` | `passbolt.users.delete` | Forwarded to Background. |
+| `RESEND_INVITE` | `passbolt.users.resend-invite` | Forwarded to Background. |
+| `UPDATE_SECURITY_TOKEN` | `passbolt.users.update-security-token` | Forwarded to Background. |
+| `UPDATE_PRIVATE_KEY` | `passbolt.user.update-private-key` | Forwarded to Background. |
+| `UPDATE_AVATAR` | `passbolt.users.update-avatar` | Forwarded to Background. |

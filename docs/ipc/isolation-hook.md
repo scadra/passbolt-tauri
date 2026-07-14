@@ -87,3 +87,10 @@ The generated `index-<mode>.html` of each webview limits `connect-src` for IPC t
 | Windows | `https://ipc.localhost/plugin:event\|listen`, `https://ipc.localhost/plugin:event\|emit`, `https://ipc.localhost/plugin:event\|unlisten` |
 
 The full CSP of each mode is described with the webviews.
+
+## Related
+
+- [Traffic overview](overview.md)
+- [Rendered to Background](rendered-to-background.md)
+- [Webviews](../webviews/README.md)
+- [Security](../security/README.md)

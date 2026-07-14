@@ -76,3 +76,14 @@ Each webview has its own capability file in `src-tauri/capabilities/`:
 |---|---|---|
 | `rendered-webview.json` | `main`, `rendered-webview` | `opener:default`, `core:default`, `core:event:allow-listen` and `core:event:allow-emit` scoped to `rendered-webview`, `opener:allow-open-url` for `https://help.passbolt.com/*`, `https://www.passbolt.com/*` and `https://en.wikipedia.org/wiki/Phishing`. |
 | `background-webview.json` | `background-webview` | `core:default`, `core:event:allow-listen` and `core:event:allow-emit` scoped to `background-webview`. No opener. |
+
+## The CSP
+
+The generated `index-<mode>.html` of each webview limits `connect-src` for IPC to the three event commands, as returned by `config::ipc_connect_src()`:
+
+| Platform | Allowed IPC URLs |
+|---|---|
+| macOS, Linux | `ipc://localhost/plugin:event\|listen`, `ipc://localhost/plugin:event\|emit`, `ipc://localhost/plugin:event\|unlisten` |
+| Windows | `https://ipc.localhost/plugin:event\|listen`, `https://ipc.localhost/plugin:event\|emit`, `https://ipc.localhost/plugin:event\|unlisten` |
+
+The full CSP of each mode is described with the webviews.

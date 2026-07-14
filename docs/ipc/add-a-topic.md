@@ -51,3 +51,36 @@ let all_topic_sets: Vec<Vec<&str>> = vec![
 A new constant in an existing struct needs nothing more: `values()` picks it up.
 
 If Rendered must never send the topic, also add it to the `reserved` list in the same function. Do this for any topic that writes to the keyring, to the disk or to the clipboard, carries a secret, or changes the session.
+
+## 3. Let Rendered send it, Background answer it
+
+Nothing else is needed in Rust: `RenderedTopicService` forwards any allowed topic, and `BackgroundTopicService` forwards the answer whose topic is the request ID.
+
+On the Background side, register a listener in the event group of the mode that needs it (`apps/background-webview/src/events/`, called from `main-workspace.js`, `main-auth.js` or `main-import.js`):
+
+```js title="apps/background-webview/src/events/exampleEvents.js"
+const listen = function(worker, apiClientOptions, account) {
+  worker.port.on("passbolt.example.find-all", async requestId => {
+    try {
+      const items = await findAllExamples(apiClientOptions);
+      worker.port.emit(requestId, "SUCCESS", items);
+    } catch (error) {
+      worker.port.emit(requestId, "ERROR", error);
+    }
+  });
+};
+
+export const ExampleEvents = {listen};
+```
+
+Call it from `listenToEvents` in `main-workspace.js`:
+
+```js
+ExampleEvents.listen(this.worker, apiClientOptions, account);
+```
+
+In Rendered, call it through the port:
+
+```js
+const items = await this.props.port.request("passbolt.example.find-all");
+```

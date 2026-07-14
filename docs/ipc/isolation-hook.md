@@ -67,3 +67,12 @@ Rust deserializes the envelope again with `serde` (`parse_ipc_payload`), so a me
 :::note
 The hook cannot see which webview sent a call: Tauri v2 does not pass the sender to it. The comment in `index.js` leaves sender checks to Rust. See [Rendered to Background](rendered-to-background.md) for what Rust checks.
 :::
+
+## Capabilities
+
+Each webview has its own capability file in `src-tauri/capabilities/`:
+
+| File | Windows | Permissions |
+|---|---|---|
+| `rendered-webview.json` | `main`, `rendered-webview` | `opener:default`, `core:default`, `core:event:allow-listen` and `core:event:allow-emit` scoped to `rendered-webview`, `opener:allow-open-url` for `https://help.passbolt.com/*`, `https://www.passbolt.com/*` and `https://en.wikipedia.org/wiki/Phishing`. |
+| `background-webview.json` | `background-webview` | `core:default`, `core:event:allow-listen` and `core:event:allow-emit` scoped to `background-webview`. No opener. |

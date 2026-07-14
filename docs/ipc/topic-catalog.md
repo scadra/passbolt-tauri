@@ -343,3 +343,15 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `SAVE_RESOURCES` | `passbolt.share.resources.save` | Forwarded to Background. |
 | `SAVE_FOLDERS` | `passbolt.share.folders.save` | Forwarded to Background. |
 | `SEARCH_AROS` | `passbolt.share.search-aros` | Forwarded to Background. |
+
+## Tags
+
+`src-tauri/src/topics/tag_topics.rs`, struct `TagTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `FIND_ALL` | `passbolt.tags.find-all` | Forwarded to Background. |
+| `ADD` | `passbolt.tags.add-resources-tag` | Forwarded to Background. |
+| `UPDATE` | `passbolt.tags.update` | Forwarded to Background. |
+| `DELETE` | `passbolt.tags.delete` | Forwarded to Background. |
+| `UPDATE_RESOURCE_TAGS` | `passbolt.tags.update-resource-tags` | Forwarded to Background. |

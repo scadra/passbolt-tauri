@@ -145,3 +145,11 @@ cargo test --manifest-path=src-tauri/Cargo.toml
 ```
 
 Add a JS test beside the events or controller file you changed, and run `npm test` in `apps/background-webview` or `apps/rendered-webview`.
+
+## Checklist
+
+- The string is identical in Rust and in JS.
+- The struct is listed in `all_topic_sets`.
+- Sensitive topics are in `reserved`.
+- A topic from Background that Rendered needs has an arm in `BackgroundTopicService`.
+- A listener exists in the mode where the topic is sent.

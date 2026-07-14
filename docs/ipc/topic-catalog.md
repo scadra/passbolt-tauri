@@ -332,3 +332,14 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `GET` | `passbolt.organization-settings.get` | Forwarded to Background. |
 | `GET_VERSION` | `passbolt.addon.get-version` | Forwarded to Background. |
 | `PASSWORD_GENERATOR_SETTINGS` | `passbolt.password-generator.settings` | Declared twice, see `PasswordGeneratorTopics::GET_SETTINGS`. |
+
+## Sharing
+
+`src-tauri/src/topics/share_topics.rs`, struct `ShareTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_FOLDERS` | `passbolt.share.get-folders` | Forwarded to Background. |
+| `SAVE_RESOURCES` | `passbolt.share.resources.save` | Forwarded to Background. |
+| `SAVE_FOLDERS` | `passbolt.share.folders.save` | Forwarded to Background. |
+| `SEARCH_AROS` | `passbolt.share.search-aros` | Forwarded to Background. |

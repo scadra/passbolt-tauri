@@ -24,3 +24,18 @@ flowchart TB
   end
   RP <-->|"Tauri events, through Rust"| BP
 ```
+
+## Pages
+
+| Page | What you learn |
+|---|---|
+| [What runs where](overview.md) | The two apps side by side, the three modes and six bundles, how a page is loaded, what the isolation hook allows. |
+| [Background webview](background-webview.md) | Entry points, polyfill order, the boot of each mode, the sign in, the passphrase hand-over, the desktop event modules and the topics Background emits. |
+| [Background polyfills](background-polyfills.md) | `chrome.runtime`, `chrome.storage.local` and `session`, `chrome.alarms`, `chrome.commands`, `chrome.cookies`, `chrome.scripting`, `window.fetch` and the keyboard lock: behaviour and limits. |
+| [Storage sync](storage-sync.md) | How Background's writes reach Rendered, the 50 ms batching, the flush before responses, and how `_passbolt_data` survives a mode change. |
+| [JavaScript IPC client](ipc-client.md) | `IPCHandler`: the message envelope, `on`, `once`, `emit`, `request`, the one-request-at-a-time queue, argument dispatch and log redaction. |
+| [Browser extension reuse](extension-reuse.md) | Which extension event modules run as they are, which are rebuilt, which controllers are replaced and why. |
+| [Rendered webview](rendered-webview.md) | The three React apps, their provider trees and routes, the login box, `RenderedWebview`, theme loading with `Stylesheet.js`. |
+| [Rendered polyfills](rendered-polyfills.md) | The desktop marker, locale fetch over IPC, external links through the opener plugin, drag and drop rebuilt from mouse events. |
+| [Bundling and embedding](bundling.md) | The webpack configs, the `dist/` outputs, `rust-embed`, how `ProtocolService` serves each path, the CSP each page gets, and the unused Vite template. |
+| [Testing the webviews](testing.md) | Jest environments and setup files, what is covered, and the lint checks. |

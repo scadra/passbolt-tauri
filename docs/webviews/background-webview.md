@@ -61,3 +61,40 @@ this.worker = {port: IPCHandler.getInstance()};
 ```
 
 Every event module then registers listeners with `worker.port.on(topic, handler)`. A handler receives the `requestId` first, then the arguments, and answers with `worker.port.emit(requestId, 'SUCCESS', result)` or `worker.port.emit(requestId, 'ERROR', error)`.
+
+## Import mode
+
+`MainImport` checks an account kit file and hands it to Rust.
+
+```js title="apps/background-webview/src/main-import.js"
+async listen() {
+  await localStorage.clear();
+  AuthImportEvents.listen(this.worker);
+  PownedPasswordEvents.listen(this.worker);
+}
+```
+
+| Topic | Controller | What it does |
+|---|---|---|
+| `passbolt.background.verify-account-kit` | `VerifyAccountKitController` | Runs `VerifyAccountKitService.verify`, checks the domain is `https:`, stores an `AuthImportEntity` in `AuthImportStorageService`, answers with the account kit. |
+| `passbolt.auth-import.verify-passphrase` | `VerifyPassphraseController` | Checks the passphrase against the imported private key, then stores it in the `AuthImportEntity`. |
+| `passbolt.auth-import.import-account` | `ImportAccountController` | Sends the account kit to Rust with `passbolt.background.save-account`. |
+| `passbolt.secrets.powned-password` | extension `PownedPasswordEvents` | Checks a passphrase against the pwned passwords range API. |
+
+`VerifyAccountKitService.verify` takes the base64 string of the uploaded file and:
+
+1. Rejects an empty value, a non-string, or a string `validator.isBase64` refuses.
+2. Decodes it with `Buffer.from(..., "base64")` into an OpenPGP clear-signed message, read with `OpenpgpAssertion.readClearMessageOrFail`.
+3. Parses the signed text as JSON and validates it with `new AuthImportEntity({account_kit})`, which applies the extension's `AccountEntity` schema.
+4. Verifies the signature with the kit's own `user_public_armored_key` through the extension's `VerifyMessageService.verifyClearMessage`.
+
+`AuthImportStorageService` is a static in-memory holder (`set`, `get`, `flush`, `findPrivate`). Its `findPrivate()` returns `{armoredKey}` from the kit, which lets `VerifyPassphraseController` pass the service itself to the extension's `CheckPassphraseService` as if it were a keyring.
+
+`ImportAccountController` sends the kit with the pending request ID attached:
+
+```js
+const accountKit = authImportAccount.account_kit.toDto(AccountEntity.ALL_CONTAIN_OPTIONS);
+await this.worker.port.request(SAVE_ACCOUNT, {...accountKit, requestId: this.requestId});
+```
+
+Rust writes the account to the OS keyring, switches to auth mode and navigates both webviews. It keeps the Rendered `requestId` and answers it with `SUCCESS` once the new Background announces `passbolt.background.is-ready`.

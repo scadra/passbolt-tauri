@@ -52,3 +52,15 @@ flowchart LR
   R -- "rendered-ipc-forward" --> RIPC
   RIPC --> WS
 ```
+
+## Three modes, six bundles
+
+The app has three modes. Rust decides the first one at startup in `src-tauri/src/main.rs`: `Auth` when the OS keyring holds an account, `Import` otherwise. Each mode loads its own pair of bundles.
+
+| Mode | When | Rendered bundle and root component | Background bundle and main class |
+|---|---|---|---|
+| Import | No account stored yet | `rendered-import.js`, `AppImport` | `background-import.js`, `MainImport` |
+| Auth | Sign in with the passphrase | `rendered-auth.js`, `AppAuthentication` | `background-auth.js`, `MainAuth` |
+| Workspace | After sign in, and after MFA | `rendered-workspace.js`, `AppWorkspace` | `background-workspace.js`, `MainWorkspace` |
+
+A mode change is a full page navigation of the webview to another `index-MODE.html`. Nothing in JavaScript memory survives it, except what was written to `sessionStorage` (see [storage sync](storage-sync.md)).

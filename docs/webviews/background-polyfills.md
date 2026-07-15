@@ -8,3 +8,21 @@ sidebar_position: 4
 This page describes, API by API, how the Background webview fakes the WebExtensions environment the browser extension code expects, and where each shim stops.
 
 The extension code calls `chrome.*` and `browser.*` as it would in a Chrome or Firefox extension. A Tauri webview is a plain page: none of these APIs exist. The files in `apps/background-webview/src/polyfill/` create them, in the order the entry points import them (see [Background webview](background-webview.md)).
+
+## Summary
+
+| API | File | Backed by | Frozen |
+|---|---|---|---|
+| `window.chrome`, `global.browser` | `browserPolyfill.js` | A plain object | No |
+| Keyboard and context menu lock | `browserSecurityPolyfill.js` | DOM listeners | n/a |
+| `chrome.commands` | `commandPolyfill.js` | An event with no source | Yes |
+| `chrome.desktop` | `desktopPolyfill.js` | The value `true` | No |
+| `chrome.storage.local` | `storagePolyfill.js` | An in-memory `Map`, `sessionStorage`, IPC sync to Rendered | Yes |
+| `chrome.runtime` | `runtimePolyfill.js` | Constants | Yes |
+| `chrome.alarms` | `alarmPolyfill.js` | `setTimeout` and `setInterval` | Yes |
+| `chrome.cookies` | `cookiePolyfill.js` | IPC to Rust, `passbolt.background.get-cookie` | Yes |
+| `chrome.scripting` | `scriptingPolyfill.js` | The extension's own `ScriptingPolyfill` | Yes |
+| `chrome.storage.session` | `sessionStoragePolyfill.js` | The extension's own `SessionStoragePolyfill`, in memory | Yes |
+| `window.fetch` for `https://` | `fetchPolyfill.js` | IPC to Rust, `passbolt.http.fetch`, then `reqwest` | No |
+
+APIs not listed here, such as `chrome.tabs`, `chrome.i18n`, `chrome.action` or `chrome.storage.onChanged`, are not shimmed in Background. The desktop entry points never load the extension modules that need them: see [Browser extension reuse](extension-reuse.md).

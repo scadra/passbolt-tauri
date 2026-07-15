@@ -26,3 +26,12 @@ The extension code calls `chrome.*` and `browser.*` as it would in a Chrome or F
 | `window.fetch` for `https://` | `fetchPolyfill.js` | IPC to Rust, `passbolt.http.fetch`, then `reqwest` | No |
 
 APIs not listed here, such as `chrome.tabs`, `chrome.i18n`, `chrome.action` or `chrome.storage.onChanged`, are not shimmed in Background. The desktop entry points never load the extension modules that need them: see [Browser extension reuse](extension-reuse.md).
+
+## `window.chrome` and `browser`
+
+```js title="apps/background-webview/src/polyfill/browserPolyfill.js"
+window.chrome = window.chrome || {};
+global.browser = window.chrome;
+```
+
+The extension code uses both names. With the alias, `browser.alarms` and `chrome.alarms` are the same object. Webpack provides `global` in the browser bundle.

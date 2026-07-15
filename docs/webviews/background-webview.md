@@ -51,3 +51,13 @@ The order matters:
 - `cookiePolyfill` and `fetchPolyfill` call `IPCHandler.getInstance()`, which creates the singleton port and starts listening on `background-ipc-forward` before the main class runs.
 
 ES module imports are hoisted and run in order, so all polyfills are in place before the extension modules imported by `main-*.js` evaluate.
+
+## The worker and its port
+
+The extension code expects a `worker` object with a `port` that has `on`, `once`, `emit` and `request`, as in the browser extension. Each main class builds it the same way:
+
+```js
+this.worker = {port: IPCHandler.getInstance()};
+```
+
+Every event module then registers listeners with `worker.port.on(topic, handler)`. A handler receives the `requestId` first, then the arguments, and answers with `worker.port.emit(requestId, 'SUCCESS', result)` or `worker.port.emit(requestId, 'ERROR', error)`.

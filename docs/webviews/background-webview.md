@@ -277,3 +277,26 @@ sequenceDiagram
 | `themeEvents.js` | `passbolt.themes.find-all`, `passbolt.themes.change` | workspace |
 | `userEvents.js` | `passbolt.users.get-all`, `create`, `find-logged-in-user`, `update`, `update-avatar`, `update-security-token`, `delete-dry-run`, `delete`, `update-local-storage`, `resend-invite`, and `passbolt.user.update-private-key` | workspace |
 | `userPassphrasePolicies.js` | `passbolt.user-passphrase-policies.find`, `passbolt.user-passphrase-policies.save` | workspace |
+
+## Topics the desktop code emits
+
+`src/enumerations/appEventEnumeration.js` lists the topics Background sends to Rust on its own initiative.
+
+| Constant | Topic | Emitted by |
+|---|---|---|
+| `USER_LOGGED_IN` | `passbolt.auth.after-login` | `DesktopAuthenticateController` |
+| `REQUIRE_MFA` | `passbolt.auth.redirect-to-mfa` | `DesktopAuthenticateController` |
+| `USER_LOGGED_OUT` | `passbolt.auth.logout` | `AuthLogoutController` |
+| `BACKGROUND_READY` | `passbolt.background.is-ready` | `DesktopSetAccountController`, `MainWorkspace` |
+| `BACKGROUND_AUTHENTICATION_ERROR` | `passbolt.background.authentication-error` | `DesktopAuthenticateController` |
+| `SAVE_ACCOUNT` | `passbolt.background.save-account` | `ImportAccountController` |
+| `LOCALSTORAGE_UPDATE`, `LOCALSTORAGE_DELETE`, `LOCALSTORAGE_CLEAR` | `passbolt.background.localstorage-update`, `-delete`, `-clear` | `storagePolyfill` |
+| `DOWNLOAD_FILE` | `passbolt.background.download-file` | key download, export and key rotation controllers |
+| `UPDATE_THEME` | `passbolt.background.set-theme` | `ThemeEvents` |
+| `UPDATE_LOCALE` | `passbolt.background.set-locale` | `LocaleEvents` |
+| `UPDATE_SECURITY_TOKEN` | `passbolt.background.set-security-token` | `UserEvents` |
+| `ROTATE_KEY` | `passbolt.background.rotate-private-key` | `UpdatePrivateKeyController` |
+| `CLIPBOARD_SET_TEXT` | `passbolt.background.clipboard-set-text` | the `navigator.clipboard.writeText` override |
+| `BACKGROUND_IMPORT`, `ERROR` | `passbolt.background.import`, `passbolt.error` | defined, not emitted by the desktop code |
+
+Two more topics are emitted with string literals: `passbolt.background.listener-ready` by `IPCHandler.initListener`, and `passbolt.auth.after-logout` by `AuthSessionCheckService`.

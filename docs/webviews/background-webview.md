@@ -300,3 +300,10 @@ sequenceDiagram
 | `BACKGROUND_IMPORT`, `ERROR` | `passbolt.background.import`, `passbolt.error` | defined, not emitted by the desktop code |
 
 Two more topics are emitted with string literals: `passbolt.background.listener-ready` by `IPCHandler.initListener`, and `passbolt.auth.after-logout` by `AuthSessionCheckService`.
+
+## Related
+
+- [Background polyfills](background-polyfills.md): the `chrome.*` APIs the extension code relies on.
+- [Browser extension reuse](extension-reuse.md): which extension modules run, and which are replaced.
+- [Storage sync](storage-sync.md): how `_passbolt_data` and the cached data reach Rendered.
+- [IPC](../ipc/README.md): how Rust handles the topics above.

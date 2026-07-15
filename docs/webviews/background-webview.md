@@ -255,3 +255,25 @@ sequenceDiagram
 ```
 
 `DesktopPassphraseStorageController` stores it with `PassphraseStorageService.set(passphrase, -1)`: `-1` keeps it for the whole session, so the user is not prompted again for each decryption.
+
+## Desktop event modules
+
+| Module | Topics | Mode |
+|---|---|---|
+| `authImportEvents.js` | `passbolt.background.verify-account-kit`, `passbolt.auth-import.verify-passphrase`, `passbolt.auth-import.import-account` | import |
+| `authEvents.js` | `passbolt.auth.login`, `verify-server-key`, `get-server-key`, `replace-server-key`, `verify-passphrase`, `post-login-redirect` | auth, workspace |
+| `desktopEvents.js` | `passbolt.auth.logout`, `passbolt.background.store-passphrase`, `passbolt.auth-import.sign-in`, `passbolt.rendered.is-ready` | auth, workspace |
+| `localeEvents.js` | `passbolt.locale.get`, `passbolt.locale.update-user-locale` | auth, workspace |
+| `accountRecoveryEvents.js` | `passbolt.account-recovery.get-organization-policy`, `get-user-requests`, `get-request`, `review-request`, `validate-organization-private-key`, `has-user-postponed-user-setting-invitation` | workspace |
+| `clipboardEvents.js` | `passbolt.clipboard.copy`, `passbolt.clipboard.copy-temporarily` | workspace |
+| `exportResourcesEvents.js` | `passbolt.export-resources.export-to-file`, `passbolt.export-policies.get` | workspace |
+| `favoriteEvents.js` | `passbolt.favorite.add`, `passbolt.favorite.delete` | workspace |
+| `keyringEvents.js` | `passbolt.keyring.get-public-key-info-by-user`, `get-key-info`, `private.checkpassphrase`, `download-my-public-key`, `download-my-private-key`, `get-private-key` | workspace |
+| `metadataEvents.js` | `passbolt.metadata.get-or-find-metadata-types-settings`, `share-missing-metadata-private-keys-with-user`, `get-or-find-metadata-keys-settings` | workspace |
+| `passwordExpiryEvents.js` | `passbolt.password-expiry.get-or-find` | workspace |
+| `rbacEvents.js` | `passbolt.rbacs.find-me` | workspace |
+| `secretHistoryEvents.js` | `passbolt.secret-revisions.find-settings`, `save-settings`, `delete-settings`, `find-all-by-resource-id-for-display` | workspace |
+| `tagEvents.js` | `passbolt.tags.find-all`, `update`, `delete`, `update-resource-tags`, `add-resources-tag` | workspace |
+| `themeEvents.js` | `passbolt.themes.find-all`, `passbolt.themes.change` | workspace |
+| `userEvents.js` | `passbolt.users.get-all`, `create`, `find-logged-in-user`, `update`, `update-avatar`, `update-security-token`, `delete-dry-run`, `delete`, `update-local-storage`, `resend-invite`, and `passbolt.user.update-private-key` | workspace |
+| `userPassphrasePolicies.js` | `passbolt.user-passphrase-policies.find`, `passbolt.user-passphrase-policies.save` | workspace |

@@ -39,3 +39,11 @@ flowchart TB
 | [Rendered polyfills](rendered-polyfills.md) | The desktop marker, locale fetch over IPC, external links through the opener plugin, drag and drop rebuilt from mouse events. |
 | [Bundling and embedding](bundling.md) | The webpack configs, the `dist/` outputs, `rust-embed`, how `ProtocolService` serves each path, the CSP each page gets, and the unused Vite template. |
 | [Testing the webviews](testing.md) | Jest environments and setup files, what is covered, and the lint checks. |
+
+## Key facts
+
+- Each mode (import, auth, workspace) has its own pair of bundles. A mode change is a full page navigation of both webviews; only `sessionStorage` survives it.
+- Background never calls the network itself: `window.fetch` for `https://` goes to Rust with `passbolt.http.fetch`, and Rust only talks to the account's domain and the pwned passwords API.
+- Rendered never sees the private key or the API: it reads a one-way copy of Background's storage, pushed with `passbolt.background.localstorage-update`.
+- Each webview sends at most one `request()` at a time; a slot is freed on the answer or after 1 second.
+- The account itself lives in the OS keyring. Rust sends it to Background as an account kit (`passbolt.account.set-current`) every time Background starts listening, once the keyring holds an account.

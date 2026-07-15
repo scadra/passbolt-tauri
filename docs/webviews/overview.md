@@ -109,3 +109,11 @@ For the event commands, the event name must be one of `rendered-ipc-message`, `b
 :::note
 The Content Security Policy keeps each webview inside its lane. Rendered has `connect-src` set to the IPC endpoints and its own origin only, so it cannot reach the API even if a component tried. Background has no HTTPS host in `connect-src` either: every API call goes through the fetch polyfill and Rust.
 :::
+
+## Related
+
+- [Background webview](background-webview.md): entry points and boot sequence per mode.
+- [Rendered webview](rendered-webview.md): the React apps per mode.
+- [JavaScript IPC client](ipc-client.md): the `IPCHandler` both webviews share.
+- [Bundling and embedding](bundling.md): how the six bundles are built and served.
+- [IPC](../ipc/README.md): how Rust routes the topics.

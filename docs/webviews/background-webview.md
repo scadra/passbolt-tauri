@@ -98,3 +98,90 @@ await this.worker.port.request(SAVE_ACCOUNT, {...accountKit, requestId: this.req
 ```
 
 Rust writes the account to the OS keyring, switches to auth mode and navigates both webviews. It keeps the Rendered `requestId` and answers it with `SUCCESS` once the new Background announces `passbolt.background.is-ready`.
+
+## Auth mode
+
+`MainAuth` does nothing until Rust sends the account. It registers one listener in its constructor:
+
+```js title="apps/background-webview/src/main-auth.js"
+this.worker.port.on('passbolt.account.set-current', async(requestId, account) => {
+  // keep only the keys starting with "resourceGridUserSetting-"
+  ...
+  localStorage.clear();
+  ...
+  const controller = new DesktopSetAccountController(this.worker, requestId, account);
+  await controller._exec();
+  await this.listen();
+});
+```
+
+The handler:
+
+1. Clears the webview's `localStorage`, keeping the `resourceGridUserSetting-*` keys (the column settings of the resource grid).
+2. Runs `DesktopSetAccountController`, which turns the account kit into the extension's local data and emits `passbolt.background.is-ready`.
+3. Calls `listen()`, which reads the account back with `GetLegacyAccountService.get()`, builds `apiClientOptions` with `BuildApiClientOptionsService.buildFromAccount`, and registers `AuthEvents`, `ConfigEvents`, `LocaleEvents`, `DesktopEvents` and `OrganizationSettingsEvents`.
+
+`DesktopSetAccountController.initAccount()` does the account setup that both auth and workspace modes need:
+
+```js title="apps/background-webview/src/controllers/desktopSetAccountController.js"
+const accountDto = new AccountEntity({...this.accountKit.accountMetaData, ...this.accountKit.accountSecret});
+await this.initPassboltDataLocalStorageService.initPassboltData(accountDto);
+await Config.init();
+if (this.accountKit.accountMetaData?.theme) {
+  Config.write('user.settings.theme', this.accountKit.accountMetaData.theme);
+}
+if (this.accountKit.accountMetaData?.locale) {
+  Config.write('user.settings.locale', this.accountKit.accountMetaData.locale);
+}
+```
+
+`InitPassboltDataLocalStorageService.initPassboltData` writes an empty `_passbolt_data` object to `localStorage`, adds the account with the extension's `AccountModel.add`, then reloads the extension's `LocalStorage`. `AccountModel.add` writes through `chrome.storage.local`, which the [storage sync](storage-sync.md) copies to Rendered.
+
+### Sign in
+
+The Rendered login form sends `passbolt.auth.login` with the passphrase. `DesktopAuthenticateController.exec` runs:
+
+1. `Config.init()`.
+2. `LoginUserService.checkPassphrase`: decrypts the private key with the extension's `CheckPassphraseService` over a `Keyring`.
+3. `OrganizationSettingsModel.getOrFind(true)`: a fresh request that also gets the CSRF cookie set.
+4. `LoginUserService.login`: the GPGAuth challenge with `AuthVerifyLoginChallengeService.verifyAndValidateLoginChallenge(userKeyFingerprint, userPrivateArmoredKey, passphrase)`, then `PassphraseStorageService.set(passphrase, -1)`. A `UserAlreadyLoggedInError` is ignored.
+5. `LoginUserService.isMfaRequired`: calls `AuthenticationStatusService.isAuthenticated()` and returns `error.details.mfa_providers[0]` on a `MfaAuthenticationRequiredError`.
+6. Emits `passbolt.auth.redirect-to-mfa` with `{provider, passphrase}`, or `passbolt.auth.after-login` with the passphrase.
+
+On any error it answers `ERROR` and also emits `passbolt.background.authentication-error`. Rust uses that signal to roll back an import that never signed in.
+
+```mermaid
+sequenceDiagram
+  participant RV as Rendered AppAuthentication
+  participant Rust
+  participant BG as Background MainAuth
+  BG->>Rust: passbolt.background.listener-ready
+  Rust->>BG: passbolt.account.set-current with accountMetaData and accountSecret
+  BG->>BG: DesktopSetAccountController.initAccount
+  BG->>Rust: passbolt.background.localstorage-update for _passbolt_data
+  BG->>Rust: passbolt.background.is-ready
+  RV->>Rust: passbolt.rendered.is-ready
+  Rust->>RV: passbolt.background.is-ready
+  RV->>Rust: passbolt.auth.login with passphrase
+  Rust->>BG: passbolt.auth.login
+  BG->>Rust: passbolt.http.fetch, GPGAuth challenge
+  BG->>Rust: passbolt.auth.after-login with passphrase
+  Rust->>Rust: cache passphrase, navigate Background to workspace
+```
+
+### Server key checks
+
+`AuthEvents` binds the server key topics:
+
+| Topic | Controller |
+|---|---|
+| `passbolt.auth.verify-server-key` | `AuthVerifyServerKeyDesktopController` |
+| `passbolt.auth.get-server-key` | extension `GetServerKeyController` |
+| `passbolt.auth.replace-server-key` | extension `ReplaceServerKeyController` |
+| `passbolt.auth.verify-passphrase` | extension `CheckPassphraseController` |
+| `passbolt.auth.post-login-redirect` | answers `SUCCESS` and does nothing else |
+
+`AuthVerifyServerKeyDesktopController` wraps the extension's `AuthVerifyServerKeyController` in a subclass, `DesktopServerKeyVerifier`. It changes two behaviours:
+
+- When the server answers that there is "no user associated" with the key, the extension would hand the tab over to the server page. The desktop app has no tab, so it throws an `AccountNotFoundError` with a message that asks the user to import the account again.
+- When the verify fails with "x-gpgauth-authenticated should be set to false during the verify stage", a session is still open: it calls `AuthModel.logout()` and retries once.

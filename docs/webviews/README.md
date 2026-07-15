@@ -47,3 +47,10 @@ flowchart TB
 - Rendered never sees the private key or the API: it reads a one-way copy of Background's storage, pushed with `passbolt.background.localstorage-update`.
 - Each webview sends at most one `request()` at a time; a slot is freed on the answer or after 1 second.
 - The account itself lives in the OS keyring. Rust sends it to Background as an account kit (`passbolt.account.set-current`) every time Background starts listening, once the keyring holds an account.
+
+## Related
+
+- [IPC](../ipc/README.md): how Rust validates, routes and buffers the topics.
+- [Architecture](../architecture/README.md): the whole system and its modes.
+- [Security](../security/README.md): CSP, isolation and the threat model.
+- [Rust services](../services/README.md): the Rust side of each native topic.

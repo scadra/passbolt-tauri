@@ -39,3 +39,24 @@ The extension code uses both names. With the alias, `browser.alarms` and `chrome
 ## `chrome.desktop`
 
 `desktopPolyfill.js` sets `window.chrome.desktop = true`. It is a marker for code that needs to know it runs inside the desktop app.
+
+## `chrome.runtime`
+
+```js title="apps/background-webview/src/polyfill/runtimePolyfill.js"
+window.chrome.runtime = {
+  id: {},
+  lastError: null,
+  getManifest: () => ({version}),
+  getURL: () => ""
+};
+Object.freeze(window.chrome.runtime);
+```
+
+| Member | Value | Effect on the extension code |
+|---|---|---|
+| `id` | `{}` | Truthy, so checks for "running as an extension" pass. |
+| `lastError` | `null` | Callback-style code such as the extension's `sdk/storage.js` sees no error. |
+| `getManifest()` | `{version}` from `apps/background-webview/package.json` (`2.1.0`) | `passbolt.addon.get-version` returns this version. `manifest_version` is undefined, so the clipboard provider picks `navigator.clipboard`. |
+| `getURL()` | `""` | Any extension resource URL resolves to an empty string. |
+
+There is no `sendMessage`, `connect`, `onMessage` or `onInstalled`: messaging goes through `IPCHandler` instead.

@@ -60,3 +60,26 @@ Object.freeze(window.chrome.runtime);
 | `getURL()` | `""` | Any extension resource URL resolves to an empty string. |
 
 There is no `sendMessage`, `connect`, `onMessage` or `onInstalled`: messaging goes through `IPCHandler` instead.
+
+## `chrome.storage.local`
+
+The storage polyfill keeps every key in a module-level `Map`, with no size limit (the resources cache can reach about 15 MB). It also copies `_passbolt_data` to `sessionStorage`, and sends every change to Rendered over IPC.
+
+| Method | Behaviour |
+|---|---|
+| `get(key, callback)` | Reads the first key of an array, or the key itself. Looks in the `Map`, then in `sessionStorage`. Parses the stored JSON. Resolves with `{[key]: value}`, `undefined` when missing. If a `callback` is given, it is called with `{_passbolt_data: value}` whatever the key. |
+| `set(object)` | Writes the first key of the object only, serialised with `JSON.stringify`. Mirrors `_passbolt_data` to `sessionStorage`. Queues an update for Rendered. Returns nothing. |
+| `set(key, value)` | Two-argument form: stores `value` as given (expected to be a string already). Same mirroring and queueing. |
+| `remove(key)` | Deletes from the `Map` (and `sessionStorage` for `_passbolt_data`), then emits `passbolt.background.localstorage-delete` with the key. |
+| `clear()` | Clears the `Map` and all of `sessionStorage`, then emits `passbolt.background.localstorage-clear`. |
+| `_flush()` | Sends the queued updates now. `IPCHandler.emit` calls it before sending any response. |
+
+The callback quirk exists because the only callback-style caller is the extension's legacy `sdk/storage.js`, which reads `_passbolt_data` and nothing else.
+
+:::caution
+`set` with an object writes only its first key, and `get` with an array reads only its first key. The extension code calls them one key at a time. Code that relies on multi-key reads or writes would silently lose data.
+:::
+
+Writes are debounced: each `set` resets a 50 ms timer, and only the latest value per key is kept. When the timer fires, `_flush` emits one `passbolt.background.localstorage-update` per key, with `{key, value}`. The batching keeps a burst of writes from flooding the macOS main thread. [Storage sync](storage-sync.md) follows these messages to Rendered.
+
+The polyfill only installs itself when `window.chrome.storage?.local` is missing, then freezes `chrome.storage.local`.

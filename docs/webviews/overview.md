@@ -92,3 +92,20 @@ The generated HTML has no `div` for React: the Rendered entry point creates its 
 </body>
 </html>
 ```
+
+## What each side may call
+
+Both webviews run behind the Tauri isolation pattern. The hook in `src/isolation/index.js` lets through four commands only:
+
+| Command | Who uses it |
+|---|---|
+| `plugin:event\|emit` | Both, through `IPCHandler.emit` and the storage polyfill |
+| `plugin:event\|listen` | Both, through `IPCHandler.initListener` |
+| `plugin:event\|unlisten` | Both, on page unload |
+| `plugin:opener\|open_url` | Rendered, from `externalLinkPolyfill.js` |
+
+For the event commands, the event name must be one of `rendered-ipc-message`, `background-ipc-message`, `rendered-ipc-forward`, `background-ipc-forward`, and an emitted payload must be a plain object with a non-empty `topic` string. The details of the hook and the Rust routing are in [IPC](../ipc/README.md) and [Security](../security/README.md).
+
+:::note
+The Content Security Policy keeps each webview inside its lane. Rendered has `connect-src` set to the IPC endpoints and its own origin only, so it cannot reach the API even if a component tried. Background has no HTTPS host in `connect-src` either: every API call goes through the fetch polyfill and Rust.
+:::

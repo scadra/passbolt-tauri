@@ -185,3 +185,73 @@ sequenceDiagram
 
 - When the server answers that there is "no user associated" with the key, the extension would hand the tab over to the server page. The desktop app has no tab, so it throws an `AccountNotFoundError` with a message that asks the user to import the account again.
 - When the verify fails with "x-gpgauth-authenticated should be set to false during the verify stage", a session is still open: it calls `AuthModel.logout()` and retries once.
+
+## Workspace mode
+
+`MainWorkspace` boots the full extension. Its constructor starts listening for the account kit before it awaits anything, because Rust sends it once, as soon as the listener is ready:
+
+```js title="apps/background-webview/src/main-workspace.js"
+constructor() {
+  this.worker = {port: IPCHandler.getInstance()};
+  this.accountKit = waitForAccountKit(this.worker.port);
+  this.initWorkspace();
+}
+
+async initWorkspace() {
+  await this.initStorage();                       // LocalStorage.init(), Config.init()
+  await ensureWorkspaceAccount(this.worker, this.accountKit);
+  await publishAccountData();
+  await this.listenToEvents();                    // ends with emit(BACKGROUND_READY)
+  StartLoopAuthSessionCheckService.exec();
+  KeepSessionAliveService.start();
+  browser.alarms.onAlarm.removeListener(GlobalAlarmService.exec);
+  browser.alarms.onAlarm.addListener(GlobalAlarmService.exec);
+  navigator.clipboard.writeText = async data => {
+    await this.worker.port.emit(CLIPBOARD_SET_TEXT, data);
+  };
+}
+```
+
+The account normally survives the navigation from auth mode: the storage polyfill keeps `_passbolt_data` in `sessionStorage`. `src/services/workspaceAccountService.js` covers the case where it does not:
+
+| Function | Behaviour |
+|---|---|
+| `waitForAccountKit(port)` | Returns a promise resolved by the first `passbolt.account.set-current` message, with `{requestId, accountKit}`. |
+| `hasTrustedDomain()` | `true` when `Config.read("user.settings.trustedDomain")` is defined. |
+| `ensureWorkspaceAccount(worker, accountKitPromise, timeout)` | Returns at once if the configuration knows the domain. Otherwise it waits for the account kit, at most `ACCOUNT_KIT_TIMEOUT` (10000 ms), runs `DesktopSetAccountController.initAccount()` and answers the kit's `requestId` with `SUCCESS`. It throws "The account of the workspace is missing and was not received." on timeout. |
+| `publishAccountData(storage)` | Reads `_passbolt_data` from `browser.storage.local` and writes it back, so the storage sync sends it to Rendered again. Rust holds it until Rendered is ready. |
+
+`listenToEvents()` reads `apiClientOptions` from `User.getInstance().getApiClientOptions()` and the account with `GetLegacyAccountService.get({role: true})`, registers 34 event modules (listed in [Browser extension reuse](extension-reuse.md)), then emits `passbolt.background.is-ready`.
+
+After the listeners, three loops start:
+
+- `StartLoopAuthSessionCheckService.exec()` from the extension schedules the `AuthSessionCheck` alarm.
+- `KeepSessionAliveService.start()` from the extension schedules its keep-alive alarm.
+- `GlobalAlarmService.exec` dispatches each alarm by name: `AuthSessionCheck` to `AuthSessionCheckService.handleAuthStatusCheckAlarm`, and `KeepSessionAliveService.ALARM_NAME` to `KeepSessionAliveService.handleKeepSessionAlive`.
+
+`AuthSessionCheckService.handleAuthStatusCheckAlarm` calls `CheckAuthStatusService.checkAuthStatus(true)` and emits `passbolt.auth.after-logout` when the session is gone. Rust then switches the mode to auth and forwards the event to Rendered, which shows the session expired dialog.
+
+The override of `navigator.clipboard.writeText` routes clipboard writes from the extension's `CopyToClipboardController` to Rust, with the topic `passbolt.background.clipboard-set-text`. The extension's `ClipboardProviderService` returns `navigator.clipboard` in this environment, because the runtime polyfill reports no `manifest_version`.
+
+### Passphrase hand-over
+
+The passphrase cached by Rust at sign in reaches the workspace Background after it is ready:
+
+```mermaid
+sequenceDiagram
+  participant BG as Background MainWorkspace
+  participant Rust
+  participant RV as Rendered AppWorkspace
+  BG->>Rust: passbolt.background.listener-ready
+  Rust->>BG: passbolt.account.set-current
+  BG->>BG: initStorage, ensureWorkspaceAccount, publishAccountData
+  BG->>Rust: passbolt.background.localstorage-update, buffered
+  BG->>Rust: passbolt.background.is-ready
+  Rust->>BG: passbolt.background.store-passphrase
+  BG->>BG: PassphraseStorageService.set passphrase, -1
+  Rust->>RV: navigate to index-workspace.html
+  RV->>Rust: passbolt.rendered.is-ready
+  Rust->>RV: buffered localstorage updates, then passbolt.background.is-ready
+```
+
+`DesktopPassphraseStorageController` stores it with `PassphraseStorageService.set(passphrase, -1)`: `-1` keeps it for the whole session, so the user is not prompted again for each decryption.

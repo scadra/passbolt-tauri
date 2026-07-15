@@ -35,3 +35,7 @@ global.browser = window.chrome;
 ```
 
 The extension code uses both names. With the alias, `browser.alarms` and `chrome.alarms` are the same object. Webpack provides `global` in the browser bundle.
+
+## `chrome.desktop`
+
+`desktopPolyfill.js` sets `window.chrome.desktop = true`. It is a marker for code that needs to know it runs inside the desktop app.

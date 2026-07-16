@@ -132,3 +132,11 @@ console.log('[Background IPC] Received event:', eventName, 'message:', describeM
 ```
 
 `describeMessage` prints only the shape and size: `string(12)`, `array(3)`, `object(5 keys)`, or `response(status 200, body 5120B)` for a fetch result. Messages can carry a passphrase, a private key or decrypted secrets, and the console of a debug build is easy to copy.
+
+## Life cycle
+
+- `initListener()` runs in the constructor. It awaits `listen(...)`, keeps the `unlisten` function and registers a `beforeunload` handler that calls `destroy()`. Without it, the Tauri listener of the old page would leak at each mode change and duplicate handlers.
+- Background then emits `passbolt.background.listener-ready`. Rust answers by sending the account kit (`passbolt.account.set-current`) when the keyring holds an account.
+- `destroy()` calls `unlisten` and clears the listeners.
+
+The class declares `destroy()` twice. The second declaration wins: it calls `unlisten` and clears `_listeners` and `_eventListeners`, but does not reset `_globalUnlisten`, `_pendingRequestIds` or `_requestQueue`. The page is unloading at that point, so this has no visible effect.

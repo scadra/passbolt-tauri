@@ -133,3 +133,43 @@ Only `get` exists, and only `cookie.name` is used: the `url` is ignored. Rust an
 ## `chrome.scripting`
 
 `scriptingPolyfill.js` installs the extension's `ScriptingPolyfill`, which maps `executeScript` and `insertCSS` onto `chrome.tabs`. There are no tabs in Background, so these calls would fail. The extension modules the desktop app loads do not inject scripts.
+
+## `window.fetch`
+
+The Background CSP has no HTTPS host in `connect-src`, and WKWebView refuses `fetch()` from a page served on a custom scheme. `fetchPolyfill.js` replaces `window.fetch` so the API calls of the extension go through Rust.
+
+```mermaid
+sequenceDiagram
+  participant EXT as Extension code
+  participant FP as fetchPolyfill
+  participant IPC as IPCHandler
+  participant Rust as Rust http_fetch_service
+  participant API as Passbolt API
+  EXT->>FP: fetch https://passbolt.example.com/auth/verify.json
+  FP->>FP: normalise headers and body to strings
+  FP->>IPC: request passbolt.http.fetch with url, method, headers, body
+  IPC->>Rust: background-ipc-message
+  Rust->>Rust: classify_origin, add session cookies
+  Rust->>API: reqwest
+  API-->>Rust: response
+  Rust-->>IPC: requestId SUCCESS with status, headers, body
+  IPC-->>FP: resolve
+  FP-->>EXT: new Response body, status, headers
+```
+
+What the polyfill does with a call:
+
+| Input | Handling |
+|---|---|
+| URL not starting with `https://`, or containing `ipc.localhost` | Passed to the original `fetch`. This covers `passbolt://`, `data:`, `blob:` and Tauri's own IPC on Windows (`https://ipc.localhost/`). |
+| Headers as `Headers`, array of pairs or object | Flattened into a plain object. |
+| Body as `ArrayBuffer` or `Uint8Array` | Decoded to text with `TextDecoder`. |
+| Body as `FormData` | Encoded with `URLSearchParams`, and `content-type` set to `application/x-www-form-urlencoded` if absent. |
+| Body as `URLSearchParams` or `Blob` | Converted to text. |
+| `Request` object | URL, method and body (`clone().text()`) are read from it. |
+
+The answer is rebuilt with `new Response(result.body, {status, headers})`. The Rust side only accepts the trusted domain of the account and the pwned passwords range API; any other host is refused. See [IPC](../ipc/README.md) and [Security](../security/README.md).
+
+:::note
+Bodies travel as strings. Binary request bodies are decoded as UTF-8 text, so a non-text upload would be altered. Response bodies come back as the string Rust puts in `body`.
+:::

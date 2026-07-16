@@ -118,3 +118,14 @@ Limits:
 ## `chrome.commands`
 
 `CommandsPolyfill` exposes `onCommand`, an `OnAlarmEvent` instance. Listeners can be added, but nothing ever triggers it: there are no keyboard commands in the desktop app.
+
+## `chrome.cookies`
+
+```js title="apps/background-webview/src/polyfill/cookiePolyfill.js"
+async get(cookie) {
+  const cookieValue = await this.port.request("passbolt.background.get-cookie", cookie.name);
+  return {value: cookieValue};
+}
+```
+
+Only `get` exists, and only `cookie.name` is used: the `url` is ignored. Rust answers from the cookie jar its HTTP proxy keeps for the trusted domain (`cookie_service::get_cookie`), or `null`. The extension uses it to read `csrfToken` in `User.retrieveAndStoreCsrfToken`, for example when Rendered reports it is ready (`DesktopRenderedIsReadyController`).

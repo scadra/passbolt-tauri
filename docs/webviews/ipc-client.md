@@ -140,3 +140,10 @@ console.log('[Background IPC] Received event:', eventName, 'message:', describeM
 - `destroy()` calls `unlisten` and clears the listeners.
 
 The class declares `destroy()` twice. The second declaration wins: it calls `unlisten` and clears `_listeners` and `_eventListeners`, but does not reset `_globalUnlisten`, `_pendingRequestIds` or `_requestQueue`. The page is unloading at that point, so this has no visible effect.
+
+## Related
+
+- [Storage sync](storage-sync.md): the storage topics and the flush before responses.
+- [Background webview](background-webview.md): how the port becomes the extension's `worker.port`.
+- [Rendered webview](rendered-webview.md): how the port reaches the styleguide components.
+- [IPC](../ipc/README.md): request ID tracking, whitelists and buffering in Rust.

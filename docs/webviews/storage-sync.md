@@ -80,3 +80,17 @@ The buffer is what makes `publishAccountData()` work in workspace mode: Backgrou
 `renderedStore` is a module-level `Map` exported by `IPCHandler.js`. Values stay as the JSON strings Background sent.
 
 Then the regular listeners run. `RenderedWebview` (the wrapper component of every app) listens to the same three topics. On an update it dispatches a second event, a real `StorageEvent`, for the React components. The first update of the `resources` key also makes it call `passbolt.rendered.is-ready` once. Its clear and delete handlers do nothing: the early sync already did the work.
+
+## 4. React reads through `WebviewStorage`
+
+The entry points pass `new WebviewStorage().storage` to the apps as the `storage` prop. The styleguide contexts use it as they would use `browser.storage` in the extension.
+
+| Member | Behaviour |
+|---|---|
+| `local.get(key)` | First key of an array, or the key. Reads `renderedStore`, then `sessionStorage`. Parses JSON, or returns the raw string if parsing fails. Resolves `{[key]: value}`, with `null` when missing. |
+| `local.set(key, value)` | Writes `JSON.stringify(value)` to `renderedStore` and notifies its own listeners. Never reaches Background. |
+| `local.remove(key)`, `local.clear()` | Change `renderedStore` and notify its own listeners. |
+| `onChanged.addListener(callback)` | Adds a listener and, the first time, one `storage` listener on `window`. Each event becomes `{[key]: {newValue}}` with the parsed value. Events with a `null` key are ignored. |
+| `onChanged.removeListener(callback)` | Removes it, and removes the `window` listener when none is left. |
+
+Styleguide contexts subscribe with `onChanged` and use `newValue`: `ExtAppContext` for `resources`, `folders`, `users` and `_passbolt_data`, and `RoleContext`, `ResourceTypesLocalStorageContext` and `MetadataTypesSettingsLocalStorageContext` for their own keys. Each `storage` event reaches them twice (once from the early sync, once from `RenderedWebview`), so a handler runs twice per update.

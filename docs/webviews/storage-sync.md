@@ -94,3 +94,18 @@ The entry points pass `new WebviewStorage().storage` to the apps as the `storage
 | `onChanged.removeListener(callback)` | Removes it, and removes the `window` listener when none is left. |
 
 Styleguide contexts subscribe with `onChanged` and use `newValue`: `ExtAppContext` for `resources`, `folders`, `users` and `_passbolt_data`, and `RoleContext`, `ResourceTypesLocalStorageContext` and `MetadataTypesSettingsLocalStorageContext` for their own keys. Each `storage` event reaches them twice (once from the early sync, once from `RenderedWebview`), so a handler runs twice per update.
+
+## How `_passbolt_data` survives navigation
+
+`_passbolt_data` holds the extension configuration and the account: domain, user, security token, theme, locale. Every mode change reloads both pages, and both `Map` stores are lost. `sessionStorage` is not: it belongs to the webview and its origin, and each webview keeps its UUID host for the whole run.
+
+| Webview | Written to `sessionStorage` by | Read from `sessionStorage` by |
+|---|---|---|
+| Background | `storagePolyfill` `set` | `storagePolyfill` `get`, as a fallback after the `Map` |
+| Rendered | `IPCHandler._handleEarlyStorageSync` | `WebviewStorage.getStorage`, as a fallback; `src/js/Stylesheet.js`, which runs before React and reads only `sessionStorage` |
+
+This is how `AppAuthentication` can read the user settings and `Stylesheet.js` can pick the theme as soon as the page loads, and how `MainWorkspace` finds the account configured by `MainAuth`.
+
+:::note
+If the copy is lost anyway, the workspace recovers it. Background asks Rust for the account kit (`ensureWorkspaceAccount`) and re-publishes `_passbolt_data` (`publishAccountData`). Rendered's `AppWorkspace` waits for `_passbolt_data` before mounting, and says `passbolt.rendered.is-ready` early so that Rust delivers the buffered copy.
+:::

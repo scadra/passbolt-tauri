@@ -66,3 +66,17 @@ Rust handles the three topics in `BackgroundTopicService` with `handlers::buffer
 - `passbolt.rendered.is-ready` from Rendered drains the buffer in order.
 
 The buffer is what makes `publishAccountData()` work in workspace mode: Background re-writes `_passbolt_data` while Rendered is still on its way, and Rust delivers it once Rendered is listening. The details are in [IPC](../ipc/README.md).
+
+## 3. Rendered stores the copy
+
+`apps/rendered-webview/src/shared/IPCHandler.js` writes the copy as soon as a message arrives, before it looks for listeners. This is `_handleEarlyStorageSync`, and it works even if no React component has mounted yet.
+
+| Topic | Action |
+|---|---|
+| `passbolt.rendered.localstorage-update` | `renderedStore.set(key, value)`. If `key` is `_passbolt_data`, also `sessionStorage.setItem`. Dispatches a `storage` `Event` on `window` with `key` and `newValue`. |
+| `passbolt.rendered.localstorage-delete` | `renderedStore.delete(key)`. Dispatches a `storage` event with `newValue` set to `null`. |
+| `passbolt.rendered.localstorage-clear` | `renderedStore.clear()`. No event, and `sessionStorage` is left as is. |
+
+`renderedStore` is a module-level `Map` exported by `IPCHandler.js`. Values stay as the JSON strings Background sent.
+
+Then the regular listeners run. `RenderedWebview` (the wrapper component of every app) listens to the same three topics. On an update it dispatches a second event, a real `StorageEvent`, for the React components. The first update of the `resources` key also makes it call `passbolt.rendered.is-ready` once. Its clear and delete handlers do nothing: the early sync already did the work.

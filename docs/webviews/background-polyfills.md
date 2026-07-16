@@ -114,3 +114,7 @@ Limits:
 - Alarms live in the page. A mode change drops them, and they do not fire while the machine sleeps the way browser alarms catch up.
 - `create` with `delayInMinutes` and no period creates no alarm, unlike the WebExtensions API.
 - `scheduledTime` is not updated after each periodic trigger.
+
+## `chrome.commands`
+
+`CommandsPolyfill` exposes `onCommand`, an `OnAlarmEvent` instance. Listeners can be added, but nothing ever triggers it: there are no keyboard commands in the desktop app.

@@ -173,3 +173,12 @@ The answer is rebuilt with `new Response(result.body, {status, headers})`. The R
 :::note
 Bodies travel as strings. Binary request bodies are decoded as UTF-8 text, so a non-text upload would be altered. Response bodies come back as the string Rust puts in `body`.
 :::
+
+## Keyboard and context menu lock
+
+`browserSecurityPolyfill.js` is shared word for word with Rendered. It listens in the capture phase and calls `preventDefault()` and `stopImmediatePropagation()` on:
+
+- The function keys `F3`, `F5` and `F10`, with any modifier.
+- These combinations, with `meta` or `ctrl`: `r` and `shift+r` (reload), `u` (view source), `f`, `g` and `shift+g` (find), `p` (print), `o` (open), `j` (downloads).
+
+It also blocks the native `contextmenu` event. Copy, paste, cut, select all, undo, redo and Tab navigation still work. Developer tools are controlled natively with `.devtools(cfg!(debug_assertions))` on the webview builder.

@@ -34,3 +34,25 @@ sequenceDiagram
   IPC->>UI: window storage event with key and newValue
   UI->>RS: storage.local.get key
 ```
+
+## 1. Background writes
+
+`chrome.storage.local.set({key: value})` in `apps/background-webview/src/polyfill/storagePolyfill.js`:
+
+1. Serialises the value with `JSON.stringify` and stores it in the module-level `memoryStore` `Map`.
+2. If the key is `_passbolt_data`, also writes it to `sessionStorage`.
+3. Queues `{key, value}` in `_pendingUpdates`, replacing any queued value for the same key.
+4. Restarts a 50 ms timer. When it fires, `_flush()` emits one `passbolt.background.localstorage-update` per queued key on `background-ipc-message`.
+
+`remove(key)` and `clear()` are not debounced: they emit `passbolt.background.localstorage-delete` (with the key) and `passbolt.background.localstorage-clear` at once.
+
+### Updates before responses
+
+A Rendered request often makes Background write to storage and then answer. With the debounce, the answer could reach Rendered before the data it refers to. `IPCHandler.emit` prevents this: when the message has a `status` (`SUCCESS` or `ERROR`), it first awaits `chrome.storage.local._flush()`.
+
+```js title="apps/background-webview/src/shared/IPCHandler.js"
+if (ipc.status) {
+  await window.chrome?.storage?.local?._flush?.();
+}
+await tauriEmit('background-ipc-message', ipc);
+```

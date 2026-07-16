@@ -56,3 +56,13 @@ if (ipc.status) {
 }
 await tauriEmit('background-ipc-message', ipc);
 ```
+
+## 2. Rust buffers and renames
+
+Rust handles the three topics in `BackgroundTopicService` with `handlers::buffer_or_forward_to_rendered`:
+
+- It renames the topic with `remap_topic_for_rendered`: `passbolt.background.localstorage-*` becomes `passbolt.rendered.localstorage-*`. The constants are in `src-tauri/src/topics/locale_storage_topics.rs`.
+- If Background has not announced `passbolt.background.is-ready`, or the Rendered page is still loading, the message goes to `pending_messages`.
+- `passbolt.rendered.is-ready` from Rendered drains the buffer in order.
+
+The buffer is what makes `publishAccountData()` work in workspace mode: Background re-writes `_passbolt_data` while Rendered is still on its way, and Rust delivers it once Rendered is listening. The details are in [IPC](../ipc/README.md).

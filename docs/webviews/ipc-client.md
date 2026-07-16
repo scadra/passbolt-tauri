@@ -122,3 +122,13 @@ The timer only frees the slot: the promise itself has no timeout. A request whos
 | neither | `(...message)` if an array, else `(message)` |
 
 So a Background handler registered with `port.on('passbolt.tags.update', (requestId, tagDto) => ...)` receives the request ID first, then the arguments Rendered passed to `request()`. And a response, whose topic is the request ID, reaches the `once` listener `request()` set up as `(status, result)`.
+
+## Logging without secrets
+
+Both copies log each incoming message, with `describeMessage` in place of the content:
+
+```js
+console.log('[Background IPC] Received event:', eventName, 'message:', describeMessage(eventData.message), ...);
+```
+
+`describeMessage` prints only the shape and size: `string(12)`, `array(3)`, `object(5 keys)`, or `response(status 200, body 5120B)` for a fetch result. Messages can carry a passphrase, a private key or decrypted secrets, and the console of a debug build is easy to copy.

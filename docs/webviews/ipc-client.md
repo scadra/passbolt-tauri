@@ -107,3 +107,18 @@ Inside, `request()`:
 :::caution
 The timer only frees the slot: the promise itself has no timeout. A request whose answer never comes stays pending forever. And since a slot is freed after 1 second anyway, a slow request (an export, a large share) lets the next one start before it finished.
 :::
+
+## Dispatch of an incoming message
+
+`_onMessage` takes `event.payload`, picks the listener key (`topic`, or `requestId` when there is no topic), and calls each listener with arguments that depend on the envelope:
+
+| Envelope | Listener called with |
+|---|---|
+| `requestId` and `status` | `(status, message)` |
+| `requestId`, `message` is an array | `(requestId, ...message)` |
+| `requestId`, `withMultipleParam` | `(requestId, ...JSON.parse(message))` |
+| `requestId`, other `message` | `(requestId, message)` |
+| `status`, no `requestId` | `(status, message)` |
+| neither | `(...message)` if an array, else `(message)` |
+
+So a Background handler registered with `port.on('passbolt.tags.update', (requestId, tagDto) => ...)` receives the request ID first, then the arguments Rendered passed to `request()`. And a response, whose topic is the request ID, reaches the `once` listener `request()` set up as `(status, result)`.

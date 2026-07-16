@@ -119,3 +119,10 @@ The Background page also uses the browser's own `localStorage`, which is not syn
 - `InitPassboltDataLocalStorageService` writes `_passbolt_data` as `{}` there before adding the account.
 
 `chrome.storage.session`, where the extension keeps the passphrase, is in memory and never synced: see [Background polyfills](background-polyfills.md).
+
+## Related
+
+- [Background polyfills](background-polyfills.md): the full `chrome.storage.local` contract.
+- [Rendered webview](rendered-webview.md): which components wait for which key.
+- [JavaScript IPC client](ipc-client.md): message dispatch on both sides.
+- [IPC](../ipc/README.md): `pending_messages` and the ready handshake.

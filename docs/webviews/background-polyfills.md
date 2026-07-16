@@ -182,3 +182,10 @@ Bodies travel as strings. Binary request bodies are decoded as UTF-8 text, so a 
 - These combinations, with `meta` or `ctrl`: `r` and `shift+r` (reload), `u` (view source), `f`, `g` and `shift+g` (find), `p` (print), `o` (open), `j` (downloads).
 
 It also blocks the native `contextmenu` event. Copy, paste, cut, select all, undo, redo and Tab navigation still work. Developer tools are controlled natively with `.devtools(cfg!(debug_assertions))` on the webview builder.
+
+## Related
+
+- [Storage sync](storage-sync.md): where the `localstorage-update` messages go.
+- [JavaScript IPC client](ipc-client.md): the `request` call used by the cookie and fetch polyfills.
+- [Rendered polyfills](rendered-polyfills.md): the shims of the visible webview.
+- [Security](../security/README.md): why fetch is proxied and which hosts are allowed.

@@ -83,3 +83,12 @@ The callback quirk exists because the only callback-style caller is the extensio
 Writes are debounced: each `set` resets a 50 ms timer, and only the latest value per key is kept. When the timer fires, `_flush` emits one `passbolt.background.localstorage-update` per key, with `{key, value}`. The batching keeps a burst of writes from flooding the macOS main thread. [Storage sync](storage-sync.md) follows these messages to Rendered.
 
 The polyfill only installs itself when `window.chrome.storage?.local` is missing, then freezes `chrome.storage.local`.
+
+## `chrome.storage.session`
+
+```js title="apps/background-webview/src/polyfill/sessionStoragePolyfill.js"
+import SessionStoragePolyfill from "passbolt-browser-extension/src/all/common/polyfill/sessionStoragePolyfill";
+window.chrome.storage.session = new SessionStoragePolyfill();
+```
+
+This is the extension's own shim. It stores deep copies of the values in an in-memory object, with promise-based `get(key)`, `set(object)`, `remove(key)` and `clear()`. `get()` with no key returns everything. The data dies with the page, at every mode change. The extension keeps the passphrase there through `PassphraseStorageService`, which is why Rust carries the passphrase across the auth to workspace navigation itself.

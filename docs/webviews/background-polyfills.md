@@ -129,3 +129,7 @@ async get(cookie) {
 ```
 
 Only `get` exists, and only `cookie.name` is used: the `url` is ignored. Rust answers from the cookie jar its HTTP proxy keeps for the trusted domain (`cookie_service::get_cookie`), or `null`. The extension uses it to read `csrfToken` in `User.retrieveAndStoreCsrfToken`, for example when Rendered reports it is ready (`DesktopRenderedIsReadyController`).
+
+## `chrome.scripting`
+
+`scriptingPolyfill.js` installs the extension's `ScriptingPolyfill`, which maps `executeScript` and `insertCSS` onto `chrome.tabs`. There are no tabs in Background, so these calls would fail. The extension modules the desktop app loads do not inject scripts.

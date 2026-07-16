@@ -92,3 +92,25 @@ window.chrome.storage.session = new SessionStoragePolyfill();
 ```
 
 This is the extension's own shim. It stores deep copies of the values in an in-memory object, with promise-based `get(key)`, `set(object)`, `remove(key)` and `clear()`. `get()` with no key returns everything. The data dies with the page, at every mode change. The extension keeps the passphrase there through `PassphraseStorageService`, which is why Rust carries the passphrase across the auth to workspace navigation itself.
+
+## `chrome.alarms`
+
+`AlarmsPolyfill` maps the alarms API onto timers. `create(name, options)` picks a timer pattern from the options:
+
+| Options | Timer | Stored alarm |
+|---|---|---|
+| `when` only | One `setTimeout` at `when - Date.now()` | `{name, scheduledTime}` |
+| `periodInMinutes` and `when` | `setTimeout` until `when`, then `setInterval` every period | `{name, periodInMinutes, scheduledTime}` |
+| `periodInMinutes` and `delayInMinutes` | `setTimeout` for the delay, then `setInterval` every period | `{name, periodInMinutes, scheduledTime}` |
+| `periodInMinutes` only | `setInterval` every period, first trigger after one period | `{name, periodInMinutes}` |
+| `delayInMinutes` only | Nothing is created | none |
+
+`get(name)` returns the alarm or `null`, `getAll()` returns all alarms, `clear(name)` and `clearAll()` stop the timers and forget the alarms.
+
+`onAlarm` is an `OnAlarmEvent` with `addListener`, `removeListener`, `hasListener` and `triggerAlarm`. `addListener` first removes the same callback, so a listener registered twice runs once. This guards against the duplicate listener loop seen in the desktop app.
+
+Limits:
+
+- Alarms live in the page. A mode change drops them, and they do not fire while the machine sleeps the way browser alarms catch up.
+- `create` with `delayInMinutes` and no period creates no alarm, unlike the WebExtensions API.
+- `scheduledTime` is not updated after each periodic trigger.

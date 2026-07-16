@@ -109,3 +109,13 @@ This is how `AppAuthentication` can read the user settings and `Stylesheet.js` c
 :::note
 If the copy is lost anyway, the workspace recovers it. Background asks Rust for the account kit (`ensureWorkspaceAccount`) and re-publishes `_passbolt_data` (`publishAccountData`). Rendered's `AppWorkspace` waits for `_passbolt_data` before mounting, and says `passbolt.rendered.is-ready` early so that Rust delivers the buffered copy.
 :::
+
+## Other storages in Background
+
+The Background page also uses the browser's own `localStorage`, which is not synced:
+
+- `MainImport` clears it.
+- `MainAuth` clears it when the account arrives, keeping the `resourceGridUserSetting-*` keys.
+- `InitPassboltDataLocalStorageService` writes `_passbolt_data` as `{}` there before adding the account.
+
+`chrome.storage.session`, where the extension keeps the passphrase, is in memory and never synced: see [Background polyfills](background-polyfills.md).

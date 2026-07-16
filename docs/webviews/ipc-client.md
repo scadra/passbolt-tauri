@@ -49,3 +49,61 @@ Every message is one JSON object. Rust deserialises it into `IpcMessage` (`src-t
   "message": {"password": "..."}
 }
 ```
+
+## API
+
+### on
+
+Register a listener for a topic, or for a request ID.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `name` | string | Topic or request ID. |
+| `callback` | function | Called with the arguments described in [dispatch](#dispatch-of-an-incoming-message). |
+
+### once
+
+Same as `on`, but the listener is removed after its first call.
+
+### emit
+
+Send a message. Returns a `Promise` resolved once Tauri has taken it.
+
+| Call | Envelope sent |
+|---|---|
+| `emit(topic)` | `{topic, status: null, message: null}` |
+| `emit(topic, data)` | `{topic, status: null, message: data}` |
+| `emit(topic, a, b, ...)` | Background: `{topic, status: null, message: [a, b, ...]}`. Rendered: only `a` is sent. |
+| `emit(requestId, 'SUCCESS', result)` | `{topic: requestId, status: 'SUCCESS', message: result}` |
+| `emit(requestId, 'ERROR', error)` | `{topic: requestId, status: 'ERROR', message: error}` |
+| `emit(envelopeObject)` | The object as is. |
+
+In Background, `message` is deep-copied with `JSON.parse(JSON.stringify(...))`. Class instances become plain objects, through their `toJSON` when they have one. A plain `Error` without `toJSON` loses its non-enumerable `message` and `stack` in the process. Rendered does not copy its messages.
+
+### request
+
+Send a topic and wait for the answer.
+
+```js
+const settings = await port.request("passbolt.organization-settings.get");
+await port.request("passbolt.auth.login", passphrase);
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `message` | string | The topic. |
+| `...args` | any | The arguments, sent as the `message` array. |
+
+Returns a `Promise` resolved with the response's `message` on `SUCCESS`, rejected with it on `ERROR`.
+
+Inside, `request()`:
+
+1. Waits for a free slot. `_maxConcurrentRequests` is `1`: one request at a time per webview, the others queue in `_requestQueue`.
+2. Creates a `requestId` with `uuidv4()` and registers a `once` listener on it.
+3. Arms a 1 second timer that frees the slot if no answer came, so a lost answer cannot block the queue for good.
+4. Emits `{topic, requestId, message: args}`.
+5. On the answer, frees the slot and settles the promise.
+
+:::caution
+The timer only frees the slot: the promise itself has no timeout. A request whose answer never comes stays pending forever. And since a slot is freed after 1 second anyway, a slow request (an export, a large share) lets the next one start before it finished.
+:::

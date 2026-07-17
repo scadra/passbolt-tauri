@@ -22,3 +22,41 @@ This page describes the visible webview: its three React apps, how they mount `p
 | `src/js/Stylesheet.js` | Plain script, not bundled: picks the CSS theme. |
 | `img/`, `fonts/` | Static images (`img/logo/icon-90.jpg`, `img/controls/infinite-bar.gif`) and a font. |
 | `test/jest.setup.js` | Jest setup. See [Testing](testing.md). |
+
+## Entry points
+
+Each entry point installs its polyfills, creates the port and the storage, and renders the root component into a new `div` appended to `body`. React 17's `ReactDOM.render` is used.
+
+```js title="apps/rendered-webview/index-workspace.js"
+import "./src/polyfill/browserPolyfill";
+import "./src/polyfill/browserSecurityPolyfill";
+import AppWorkspace from "./src/AppWorkspace";
+import IPCHandler from "./src/shared/IPCHandler";
+import React from "react";
+import ReactDOM from "react-dom";
+import WebviewStorage from "./src/shared/WebviewStorage";
+import "./src/polyfill/dragAndDropPolyfill"
+import "./src/polyfill/externalLinkPolyfill"
+import { setFetchPolyfillPort } from "./src/polyfill/fetchPolyfill"
+
+export async function main() {
+    const channel = new IPCHandler();
+    setFetchPolyfillPort(channel);
+    const storage = new WebviewStorage().storage;
+    const domContainer = document.createElement("div");
+    document.body.appendChild(domContainer);
+    ReactDOM.render(<AppWorkspace port={channel} storage={storage} />, domContainer);
+}
+
+main()
+```
+
+| Polyfill | Import | Auth | Workspace |
+|---|---|---|---|
+| `browserPolyfill` | Yes | Yes | Yes |
+| `browserSecurityPolyfill` | Yes | Yes | Yes |
+| `externalLinkPolyfill` | Yes | Yes | Yes |
+| `fetchPolyfill` with `setFetchPolyfillPort` | No | Yes | Yes |
+| `dragAndDropPolyfill` | No | No | Yes |
+
+`port` and `storage` are the two props every styleguide app expects. In the browser extension they are a `chrome.runtime` port and `browser.storage`. Here they are `IPCHandler` and `WebviewStorage`, so the styleguide components run without change.

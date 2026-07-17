@@ -60,3 +60,23 @@ main()
 | `dragAndDropPolyfill` | No | No | Yes |
 
 `port` and `storage` are the two props every styleguide app expects. In the browser extension they are a `chrome.runtime` port and `browser.storage`. Here they are `IPCHandler` and `WebviewStorage`, so the styleguide components run without change.
+
+## Import mode: `AppImport`
+
+`AppImport` renders the account kit import flow of the styleguide:
+
+```text
+RenderedWebview
+└─ AppContext.Provider  value: port, storage, extensionVersion "2.0.1", siteSettings {url: ""}
+   └─ TranslationProvider  loadingPath "/apps/rendered-webview/dist/locales/{{lng}}/{{ns}}.json"
+      └─ Router
+         ├─ LogoSVG
+         ├─ Route "/"
+         │  └─ ImportAccountKitContextProvider
+         │     └─ OrchestrateAccountKitImportation
+         └─ Footer
+```
+
+On mount it calls `port.request("passbolt.rendered.is-ready")`. `extensionVersion` comes from `apps/rendered-webview/package.json`.
+
+`ImportAccountKitContextProvider` (from `passbolt-styleguide/src/react-extension/contexts/Desktop/`) drives the import with four requests: `passbolt.background.verify-account-kit`, `passbolt.auth-import.verify-passphrase`, `passbolt.auth-import.import-account`, then `passbolt.auth.login`. Their Background side is in [Background webview](background-webview.md).

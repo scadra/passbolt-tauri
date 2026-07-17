@@ -78,3 +78,16 @@ The browser extension relies on things a desktop app does not have: a browser ta
 | `ExportResourcesFileDesktopController` with `ExportResourcesFileService` | The extension's export controller | Same download path. The file is `passbolt-export-YYYY-MM-DD.kdbx` or `.csv`, with MIME `application/x-keepass` or `text/csv`. Uses the passphrase from `PassphraseStorageService`. |
 | `UpdatePrivateKeyController` | The extension's passphrase change | After `AccountModel.rotatePrivateKeyPassphrase` and `updatePrivateKey`, flushes and re-stores the passphrase, emits `passbolt.background.rotate-private-key` so Rust updates the keyring, and downloads `passbolt-recovery-kit.asc`. |
 | `ImportAccountController`, `VerifyAccountKitController`, `VerifyPassphraseController` | none | The desktop account kit import. |
+
+## What the extension sees of its environment
+
+| Extension expectation | Desktop answer |
+|---|---|
+| `worker.port` with `on`, `emit`, `request` | `IPCHandler` |
+| `chrome.storage.local`, `chrome.storage.session` | Polyfills, see [Background polyfills](background-polyfills.md) |
+| `chrome.alarms` for session checks and keep-alive | Timer polyfill, plus `GlobalAlarmService` |
+| `chrome.cookies.get` for the CSRF token | IPC to Rust's cookie jar |
+| `fetch` to the API | IPC to Rust's `reqwest` client |
+| `navigator.clipboard` | Overridden to emit `passbolt.background.clipboard-set-text` |
+| `chrome.runtime.getManifest().version` | `2.1.0`, the version of `apps/background-webview/package.json` |
+| i18n through `passbolt-browser-extension/src/all/background_page/sdk/i18n` | The extension's i18next setup; locale files are copied by webpack, see [Bundling and embedding](bundling.md) |

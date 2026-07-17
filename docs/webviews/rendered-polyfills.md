@@ -57,3 +57,16 @@ The regular expression expects the host to end in `.passbolt.local`, the suffix 
 :::
 
 The port is set by `setFetchPolyfillPort(channel)` in `index-auth.js` and `index-workspace.js`. `index-import.js` does not import the polyfill, so the import app fetches its locale files with the native `fetch`. On Windows, page URLs start with `https://passbolt.`, not `passbolt://`, so the polyfill lets them through and WebView2 loads the file through the protocol handler.
+
+## External links
+
+The Rendered webview must never navigate away to another site: Rust's navigation guard blocks it. Help links and the like must open in the user's browser. `externalLinkPolyfill.js` does it with the Tauri opener plugin.
+
+| Hook | Behaviour |
+|---|---|
+| `window.open(url, ...)` | If `url` is external, calls `openUrl(url)` from `@tauri-apps/plugin-opener` and returns a stub window `{closed: true, close, focus, blur, postMessage}`. Otherwise calls the original `window.open`. |
+| `click` on `document`, capture phase | Finds the closest `a` ancestor of the target. If its `href` is external, cancels the click and calls `openUrl(href)`. Runs before React handlers. |
+
+A URL is external when its protocol is `http:` or `https:` and its host differs from the page's host. A URL that `new URL` cannot parse is external if it starts with `http://` or `https://`.
+
+`openUrl` only succeeds for the URLs the Rendered capability allows (`src-tauri/capabilities/rendered-webview.json`): `https://help.passbolt.com/*`, `https://www.passbolt.com/*` and `https://en.wikipedia.org/wiki/Phishing`. Failures are logged outside production builds and otherwise ignored.

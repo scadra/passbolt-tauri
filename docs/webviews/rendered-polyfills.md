@@ -18,3 +18,12 @@ The files are in `apps/rendered-webview/src/polyfill/`. Unlike Background, Rende
 | `externalLinkPolyfill.js` | `window.open` and clicks on external links open the system browser | all |
 | `fetchPolyfill.js` | `fetch` of `passbolt://` assets goes through IPC | auth, workspace |
 | `dragAndDropPolyfill.js` | Rebuilds HTML5 drag and drop from mouse events | workspace |
+
+## Desktop marker
+
+```js title="apps/rendered-webview/src/polyfill/browserPolyfill.js"
+window.chrome = window.chrome || {};
+window.chrome.webview = true;
+```
+
+The name comes from WebView2, used by the Windows version of Passbolt Desktop. The styleguide tests `window.chrome?.webview` to switch to its desktop behaviour: see [Rendered webview](rendered-webview.md).

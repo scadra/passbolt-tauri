@@ -19,3 +19,28 @@ import Keyring from "passbolt-browser-extension/src/all/background_page/model/ke
 There is no build of the extension and no manifest. Webpack bundles the imported modules and everything they import, including `openpgp` (`^6.1.1`), which the desktop code never imports itself: all OpenPGP work goes through the extension's services, such as `OpenpgpAssertion`, `CheckPassphraseService`, `VerifyMessageService`, `Keyring` and the decrypt and encrypt services behind the resource and secret controllers.
 
 The extension ships `AppEvents` (`src/all/background_page/event/appEvents.js`), a large module that binds the topics of its main app. The desktop app does not load it. Each `main-*.js` registers only the event modules the mode needs. The comment in `accountRecoveryEvents.js` states the intent: avoid loading `AppEvents` and the events the desktop app does not need.
+
+## Extension event modules used as they are
+
+These modules come from `passbolt-browser-extension/src/all/background_page/event/` and are registered unchanged.
+
+| Module | Main topics | Modes |
+|---|---|---|
+| `PownedPasswordEvents` | `passbolt.secrets.powned-password` | import, workspace |
+| `ConfigEvents` | `passbolt.config.read`, `passbolt.config.readAll`, `passbolt.addon.is-configured`, `passbolt.addon.check-domain`, `passbolt.addon.get-domain`, `passbolt.addon.get-version`, `passbolt.addon.get-url` | auth, workspace |
+| `OrganizationSettingsEvents` | `passbolt.organization-settings.get` | auth, workspace |
+| `AccountEvents` | `passbolt.account.get` | workspace |
+| `ActionLogEvents` | `passbolt.actionlogs.find-all-for` | workspace |
+| `CommentEvents` | `passbolt.comments.find-all-by-resource`, `create`, `delete` | workspace |
+| `FolderEvents` | 6 folder topics | workspace |
+| `GroupEvents` | 6 group topics | workspace |
+| `ImportResourcesEvents` | `passbolt.import-resources.import-file` | workspace |
+| `MfaEvents` | `passbolt.mfa-policy.*`, `passbolt.mfa-setup.*` | workspace |
+| `MultiFactorAuthenticationEvents` | `passbolt.mfa.disable-for-user` | workspace |
+| `PasswordPoliciesEvents` | `passbolt.password-policies.get`, `save`, `get-admin-settings` | workspace |
+| `PermissionEvents` | `passbolt.permissions.find-aco-permissions-for-display` | workspace |
+| `ResourceEvents` | 13 resource topics | workspace |
+| `ResourceTypeEvents` | `passbolt.resource-type.get-or-find-all`, `find-all-by-deleted-and-non-deleted`, `passbolt.resource-types.update-all-deleted-status` | workspace |
+| `RoleEvents` | `passbolt.role.get-all`, `passbolt.role.update-local-storage` | workspace |
+| `SecretEvents` | `passbolt.secret.find-by-resource-id` | workspace |
+| `ShareEvents` | `passbolt.share.get-folders`, `resources.save`, `folders.save`, `search-aros` | workspace |

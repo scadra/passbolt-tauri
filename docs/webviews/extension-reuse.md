@@ -91,3 +91,10 @@ The browser extension relies on things a desktop app does not have: a browser ta
 | `navigator.clipboard` | Overridden to emit `passbolt.background.clipboard-set-text` |
 | `chrome.runtime.getManifest().version` | `2.1.0`, the version of `apps/background-webview/package.json` |
 | i18n through `passbolt-browser-extension/src/all/background_page/sdk/i18n` | The extension's i18next setup; locale files are copied by webpack, see [Bundling and embedding](bundling.md) |
+
+## Styleguide code in Background
+
+Background also imports a few modules of `passbolt-styleguide`:
+
+- `src/shared/services/api/auth/AuthLogoutService` in `AuthLogoutController`.
+- `src/shared/models/entity/abstract/entity` and `entitySchema` in `AuthImportEntity`.

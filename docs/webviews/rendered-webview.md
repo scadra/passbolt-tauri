@@ -205,3 +205,10 @@ The script:
 4. Listens to `storage` events: when `_passbolt_data` carries another valid theme, it swaps the stylesheet. Changing the theme in the settings therefore applies at once.
 
 The theme folders come from `passbolt-styleguide/build/css/themes`, copied by webpack. See [Bundling and embedding](bundling.md).
+
+## Desktop detection in the styleguide
+
+`browserPolyfill.js` sets `window.chrome.webview = true`. The styleguide checks it in two places:
+
+- `canUseService.canRoleUseAction`: the desktop RBAC rules decide first when defined. Rust adds its own denies to the `passbolt.rbacs.find-me` answer.
+- `NavigationContext.onGoToUserSettingsDuoSetupRequested`: goes to the extension's MFA settings instead of the API page.

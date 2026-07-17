@@ -70,3 +70,26 @@ The Rendered webview must never navigate away to another site: Rust's navigation
 A URL is external when its protocol is `http:` or `https:` and its host differs from the page's host. A URL that `new URL` cannot parse is external if it starts with `http://` or `https://`.
 
 `openUrl` only succeeds for the URLs the Rendered capability allows (`src-tauri/capabilities/rendered-webview.json`): `https://help.passbolt.com/*`, `https://www.passbolt.com/*` and `https://en.wikipedia.org/wiki/Phishing`. Failures are logged outside production builds and otherwise ignored.
+
+## Drag and drop
+
+Native HTML5 drag and drop does not work reliably in the webviews: the comments name WebView2, whose native drag swallows the mouse events. The styleguide uses drag and drop to move resources and folders into folders. `dragAndDropPolyfill.js` rebuilds it from mouse events, in the workspace only.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Pressed: mousedown, left button, on a draggable ancestor
+  Pressed --> Dragging: mousemove beyond 5 px, dispatch dragstart
+  Dragging --> Dragging: mousemove, move ghost, dispatch dragleave and dragover
+  Dragging --> Idle: mouseup, dispatch drop then dragend
+  Pressed --> Idle: mouseup, dispatch dragend
+```
+
+Details:
+
+- `mousedown` with the left button on an element that has, or is inside, `draggable="true"` calls `preventDefault()` to stop the native drag, and records the start point.
+- The drag starts only after the pointer moves 5 px in either direction, so a click stays a click. It creates one `MockDataTransfer` for the whole drag and dispatches `dragstart` on the dragged element.
+- Events are `MouseEvent`s with a `dataTransfer` property set to the mock. They bubble and are cancelable.
+- `MockDataTransfer` implements `setData`, `getData`, `clearData`, `files`, `items`, `types`, `dropEffect` (`move`) and `effectAllowed` (`all`). Its `setDragImage(element, x, y)` clones the element on the next animation frame, gives it the id `drag-image`, positions it absolutely at the pointer with `z-index: 9999` and `pointer-events: none`, and appends it to `body`.
+- On each move, the ghost (`#drag-image`) follows the pointer with a CSS `transform`. It is hidden for a moment to find the element under the pointer with `document.elementFromPoint`, which gets `dragover` on every move (the styleguide opens folders on a long drag over). Leaving an element dispatches `dragleave`.
+- `mouseup` dispatches `drop` on the element under the pointer, removes the ghost, dispatches `dragend` on the dragged element and resets the state.

@@ -182,3 +182,13 @@ The `Handle*` components answer requests from Background. For example, `HandlePa
 ### `ResourcesWebviewContext`
 
 This invisible component watches the `storage` events. When `resources` changes while the resource workspace has no filter (`ResourceWorkspaceFilterTypes.NONE`), it navigates to `/app/passwords` with the `ALL` filter. In practice it opens the password list the first time the resources arrive from Background.
+
+## `RenderedWebview`
+
+Every app is wrapped in `RenderedWebview`, a `div` that registers three listeners on the port:
+
+| Topic | Handler |
+|---|---|
+| `passbolt.rendered.localstorage-update` | Dispatches a `StorageEvent` with `key` and `newValue`. The first time `key` is `resources`, calls `port.request("passbolt.rendered.is-ready")`. |
+| `passbolt.rendered.localstorage-clear` | Nothing: the IPC handler already cleared `renderedStore`. |
+| `passbolt.rendered.localstorage-delete` | Nothing, for the same reason. |

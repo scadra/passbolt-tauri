@@ -212,3 +212,10 @@ The theme folders come from `passbolt-styleguide/build/css/themes`, copied by we
 
 - `canUseService.canRoleUseAction`: the desktop RBAC rules decide first when defined. Rust adds its own denies to the `passbolt.rbacs.find-me` answer.
 - `NavigationContext.onGoToUserSettingsDuoSetupRequested`: goes to the extension's MFA settings instead of the API page.
+
+## Related
+
+- [Rendered polyfills](rendered-polyfills.md): fetch, external links, drag and drop.
+- [Storage sync](storage-sync.md): where `renderedStore` gets its data.
+- [Background webview](background-webview.md): the other side of each request.
+- [Security](../security/README.md): the Rendered CSP and the navigation guard.

@@ -27,3 +27,7 @@ window.chrome.webview = true;
 ```
 
 The name comes from WebView2, used by the Windows version of Passbolt Desktop. The styleguide tests `window.chrome?.webview` to switch to its desktop behaviour: see [Rendered webview](rendered-webview.md).
+
+## Keyboard and context menu lock
+
+The same file as in Background: browser shortcuts (reload, view source, find, print, open, downloads, and `F3`, `F5`, `F10`) and the native context menu are blocked in the capture phase. The styleguide's own React context menus still open: their `onContextMenu` handlers run `ContextualMenuContext.show()` before the default action is cancelled. See [Background polyfills](background-polyfills.md) for the full list.

@@ -121,3 +121,64 @@ RenderedWebview
 | `LOADING` | `LoadingSpinner` |
 
 There is no "remember me" and no SSO on the desktop. After a successful sign in, Rust navigates the webviews to the workspace, or Rendered to the server's MFA page.
+
+## Workspace mode: `AppWorkspace`
+
+`AppWorkspace` is the full password manager. Its first job is to wait for the account data.
+
+```js title="apps/rendered-webview/src/AppWorkspace.js"
+async waitForPassboltData() {
+  window.addEventListener("storage", this.handleStorageChange);
+  if (await this.hasPassboltData()) {
+    this.handlePassboltDataReady();
+    return;
+  }
+  this.props.port.emit("passbolt.rendered.is-ready");
+}
+```
+
+`ExtAppContextProvider` reads `_passbolt_data` as it mounts, so the tree below it is rendered only when `hasPassboltData` is `true`. If the data is missing, the app says it is ready at once: Rust then delivers the buffered `_passbolt_data` that Background re-published, and the `storage` event mounts the app.
+
+Once mounted, the tree is the extension's app, with a desktop subset of providers:
+
+```text
+RenderedWebview
+└─ ExtAppContextProvider  port, storage
+   └─ TranslationProvider  loadingPath "dist/locales/{{lng}}/{{ns}}.json"
+      └─ RbacContextProvider
+         └─ AccountRecoveryUserContextProvider  ExtAppAccountRecoveryUserService(port)
+            └─ PasswordPoliciesContext
+               └─ WorkflowContextProvider
+                  └─ MfaContextProvider
+                     └─ ActionFeedbackContextProvider
+                        └─ ManagedClipboardServiceProvider
+                           └─ DialogContextProvider
+                              └─ AnnouncementContextProvider
+                                 └─ ContextualMenuContextProvider
+                                    └─ RoleContextProvider
+                                       └─ LoadingContextProvider
+                                          └─ ProgressContextProvider
+                                             ├─ DisplayActionFeedbacks
+                                             ├─ HandleFolderMoveStrategyEvents
+                                             ├─ HandleProgressEvents
+                                             ├─ HandleSessionExpired
+                                             ├─ HandlePassphraseEntryEvents
+                                             └─ Router
+                                                └─ NavigationContextProvider
+                                                   └─ Switch: the routes below
+```
+
+| Routes | Providers | Main component |
+|---|---|---|
+| `/app/folders/view/:filterByFolderId`, `/app/passwords/view/:selectedResourceId`, `/app/passwords` | `PasswordExpirySettingsContextProvider`, `ExportPoliciesSettingsContextProvider`, `ResourceWorkspaceContextProvider`, `MetadataTypesSettingsLocalStorageContextProvider`, `ResourceTypesLocalStorageContextProvider`, `SecretRevisionsSettingsContextProvider`, `ResourcePasswordGeneratorContextProvider`, `DragContextProvider`, `ResizableSidebarContextProvider` | `ResourcesWebviewContext` and `DisplayResourcesWorkspace` |
+| `/app/groups/view/:selectedGroupId`, `/app/groups/edit/:selectedGroupId`, `/app/users/view/:selectedUserId`, `/app/users` | `UserWorkspaceContextProvider`, `DragContextProvider`, `ResizableSidebarContextProvider` | `DisplayUserWorkspace` |
+| `/app/settings` | `UserSettingsContextProvider`, `UserPassphrasePoliciesContextProvider` | `DisplayUserSettingsWorkspace`, with `ManageAnnouncements` |
+| `/` | none | `HandleRouteFallback` |
+
+The password and user routes also mount `ManageDialogs`, `ManageWorkflows` and `ManageContextualMenu`; the settings route mounts `ManageDialogs`. There is no route for the administration workspace.
+
+The `Handle*` components answer requests from Background. For example, `HandlePassphraseEntryEvents` shows the passphrase dialog when Background sends `passbolt.passphrase.request`, and its answer goes back with the request ID as topic. `HandleSessionExpired` shows the dialog when `passbolt.auth.after-logout` arrives.
+
+### `ResourcesWebviewContext`
+
+This invisible component watches the `storage` events. When `resources` changes while the resource workspace has no filter (`ResourceWorkspaceFilterTypes.NONE`), it navigates to `/app/passwords` with the `ALL` filter. In practice it opens the password list the first time the resources arrive from Background.

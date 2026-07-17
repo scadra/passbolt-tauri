@@ -61,3 +61,20 @@ The 17 modules in `apps/background-webview/src/events/` rebuild a subset of the 
 | `keyringEvents.js` | The two key downloads go to desktop controllers; `passbolt.keyring.get-private-key` is inline. |
 | `localeEvents.js`, `themeEvents.js` | Inline handlers that also emit `passbolt.background.set-locale` or `passbolt.background.set-theme`, so Rust stores the choice in the account metadata of the OS keyring (`settings_service::apply_vault_write`). |
 | `userEvents.js` | Inline handlers on `UserModel` and `AccountModel`; `passbolt.users.update-security-token` also emits `passbolt.background.set-security-token`; `passbolt.user.update-private-key` goes to `UpdatePrivateKeyController`. |
+
+## Replaced controllers
+
+The browser extension relies on things a desktop app does not have: a browser tab, `browser.downloads`, the `chrome.runtime` port. These controllers replace the extension's behaviour.
+
+| Desktop controller | Replaces | Why |
+|---|---|---|
+| `DesktopAuthenticateController` with `LoginUserService` | The extension's login controller | No "remember me" and no SSO. Emits `passbolt.auth.after-login` or `passbolt.auth.redirect-to-mfa` with the passphrase, so Rust can carry it to the workspace and drive the MFA page. |
+| `AuthVerifyServerKeyDesktopController` with `DesktopServerKeyVerifier` | `AuthVerifyServerKeyController` | No tab to hand over to the server page on an unknown key: throws `AccountNotFoundError`. Retries once after a logout when a session is still open. |
+| `AuthLogoutController` | The extension's logout controller | Uses `AuthLogoutService` from `passbolt-styleguide`, then emits `passbolt.auth.logout` so Rust navigates both webviews to auth mode. |
+| `DesktopSetAccountController` | none | The account comes from the OS keyring through Rust, as an account kit, at each start, instead of persisting in the extension's storage. |
+| `DesktopPassphraseStorageController` | none | Receives the passphrase Rust carried across the navigation. |
+| `DesktopRenderedIsReadyController` | none | Refreshes the CSRF token with `User.retrieveAndStoreCsrfToken()` when Rendered is ready. |
+| `DownloadUserPrivateKeyController`, `DownloadUserPublicKeyController` | The extension's key download controllers | Build a `data:` URL with `FileService.blobToDataURL` and emit `passbolt.background.download-file` with `{content, filename}`. Rust decodes it and writes the file to the user's download folder (`download_service::download`). Filenames: `passbolt_private.asc`, `passbolt_public.asc`. |
+| `ExportResourcesFileDesktopController` with `ExportResourcesFileService` | The extension's export controller | Same download path. The file is `passbolt-export-YYYY-MM-DD.kdbx` or `.csv`, with MIME `application/x-keepass` or `text/csv`. Uses the passphrase from `PassphraseStorageService`. |
+| `UpdatePrivateKeyController` | The extension's passphrase change | After `AccountModel.rotatePrivateKeyPassphrase` and `updatePrivateKey`, flushes and re-stores the passphrase, emits `passbolt.background.rotate-private-key` so Rust updates the keyring, and downloads `passbolt-recovery-kit.asc`. |
+| `ImportAccountController`, `VerifyAccountKitController`, `VerifyPassphraseController` | none | The desktop account kit import. |

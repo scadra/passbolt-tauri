@@ -31,3 +31,29 @@ The name comes from WebView2, used by the Windows version of Passbolt Desktop. T
 ## Keyboard and context menu lock
 
 The same file as in Background: browser shortcuts (reload, view source, find, print, open, downloads, and `F3`, `F5`, `F10`) and the native context menu are blocked in the capture phase. The styleguide's own React context menus still open: their `onContextMenu` handlers run `ContextualMenuContext.show()` before the default action is cancelled. See [Background polyfills](background-polyfills.md) for the full list.
+
+## Locale files through IPC
+
+The styleguide's `TranslationProvider` loads its JSON files with `fetch`. WKWebView refuses `fetch()` on a custom scheme such as `passbolt://`, and the Rendered CSP allows `connect-src` only for the IPC endpoints and its own origin. `fetchPolyfill.js` sends these requests to Rust instead.
+
+```js title="apps/rendered-webview/src/polyfill/fetchPolyfill.js"
+if (!url.startsWith('passbolt://') || !_port) {
+  return originalFetch(input, init);
+}
+const pathMatch = url.match(/\.passbolt\.local\/apps\/rendered-webview\/dist\/(.+)$/);
+if (!pathMatch) {
+  return originalFetch(input, init);
+}
+const result = await _port.request('passbolt.rendered.asset-fetch', pathMatch[1]);
+```
+
+1. Only URLs starting with `passbolt://` and containing `.passbolt.local/apps/rendered-webview/dist/` are proxied. Everything else goes to the original `fetch`.
+2. The path after `dist/`, such as `locales/fr-FR/common.json`, is sent with `passbolt.rendered.asset-fetch`.
+3. Rust's `asset_service::resolve_asset` refuses empty, absolute or `..` paths, looks the file up in the embedded Rendered `dist/`, and retries `locales/X` as `locales/passbolt-X`. It answers `{status, body, encoding, headers}`: text as UTF-8, binary as base64.
+4. The polyfill decodes base64 into a `Uint8Array` and returns `new Response(body, {status, headers})`.
+
+:::caution
+The regular expression expects the host to end in `.passbolt.local`, the suffix used before `config::DOMAIN_SUFFIX` became `.passbolt.localhost`. A URL such as `passbolt://UUID.passbolt.localhost/apps/rendered-webview/dist/locales/fr-FR/common.json` does not match, so with the current hosts these requests fall through to the native `fetch`. The IPC path above only runs for URLs that still use the old suffix.
+:::
+
+The port is set by `setFetchPolyfillPort(channel)` in `index-auth.js` and `index-workspace.js`. `index-import.js` does not import the polyfill, so the import app fetches its locale files with the native `fetch`. On Windows, page URLs start with `https://passbolt.`, not `passbolt://`, so the polyfill lets them through and WebView2 loads the file through the protocol handler.

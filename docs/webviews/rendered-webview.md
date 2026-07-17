@@ -192,3 +192,16 @@ Every app is wrapped in `RenderedWebview`, a `div` that registers three listener
 | `passbolt.rendered.localstorage-update` | Dispatches a `StorageEvent` with `key` and `newValue`. The first time `key` is `resources`, calls `port.request("passbolt.rendered.is-ready")`. |
 | `passbolt.rendered.localstorage-clear` | Nothing: the IPC handler already cleared `renderedStore`. |
 | `passbolt.rendered.localstorage-delete` | Nothing, for the same reason. |
+
+## Themes with `Stylesheet.js`
+
+The theme CSS is not bundled. Rust's generated HTML includes `src/js/Stylesheet.js` in the `head`, with the CSS file of the mode in `data-file`: `ext_authentication.min.css` for import and auth, `ext_app.min.css` for the workspace.
+
+The script:
+
+1. Reads `_passbolt_data` from `sessionStorage` (React and `renderedStore` do not exist yet).
+2. Uses `config["user.settings.theme"]` if it is one of `default`, `midgar`, `solarized_light`, `solarized_dark`. Otherwise `midgar` when the system prefers a dark scheme, `default` if not.
+3. Creates or updates `link#stylesheet` with `href` set to `/apps/rendered-webview/dist/themes/THEME/FILE`.
+4. Listens to `storage` events: when `_passbolt_data` carries another valid theme, it swaps the stylesheet. Changing the theme in the settings therefore applies at once.
+
+The theme folders come from `passbolt-styleguide/build/css/themes`, copied by webpack. See [Bundling and embedding](bundling.md).

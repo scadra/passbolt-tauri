@@ -44,3 +44,20 @@ These modules come from `passbolt-browser-extension/src/all/background_page/even
 | `RoleEvents` | `passbolt.role.get-all`, `passbolt.role.update-local-storage` | workspace |
 | `SecretEvents` | `passbolt.secret.find-by-resource-id` | workspace |
 | `ShareEvents` | `passbolt.share.get-folders`, `resources.save`, `folders.save`, `search-aros` | workspace |
+
+## Desktop event modules
+
+The 17 modules in `apps/background-webview/src/events/` rebuild a subset of the extension's event files. Most of them bind the same topics to the same extension controllers, but pick only the topics the desktop app needs, so that no unused controller (with its browser dependencies) is loaded. A few bind desktop controllers instead.
+
+| Desktop module | What differs from the extension |
+|---|---|
+| `accountRecoveryEvents.js` | Only the 6 account recovery topics of the workspace; extension controllers. |
+| `authEvents.js` | `passbolt.auth.login` goes to `DesktopAuthenticateController`; `verify-server-key` to `AuthVerifyServerKeyDesktopController`. |
+| `authImportEvents.js` | Desktop only: account kit import. |
+| `clipboardEvents.js` | Extension `CopyToClipboardController`, but `navigator.clipboard.writeText` is overridden to go to Rust. |
+| `desktopEvents.js` | Desktop only: logout, passphrase hand-over, `passbolt.auth-import.sign-in`, `passbolt.rendered.is-ready`. |
+| `exportResourcesEvents.js` | `export-to-file` goes to `ExportResourcesFileDesktopController`. |
+| `favoriteEvents.js`, `metadataEvents.js`, `passwordExpiryEvents.js`, `rbacEvents.js`, `secretHistoryEvents.js`, `tagEvents.js`, `userPassphrasePolicies.js` | Extension controllers, a selection of topics. |
+| `keyringEvents.js` | The two key downloads go to desktop controllers; `passbolt.keyring.get-private-key` is inline. |
+| `localeEvents.js`, `themeEvents.js` | Inline handlers that also emit `passbolt.background.set-locale` or `passbolt.background.set-theme`, so Rust stores the choice in the account metadata of the OS keyring (`settings_service::apply_vault_write`). |
+| `userEvents.js` | Inline handlers on `UserModel` and `AccountModel`; `passbolt.users.update-security-token` also emits `passbolt.background.set-security-token`; `passbolt.user.update-private-key` goes to `UpdatePrivateKeyController`. |

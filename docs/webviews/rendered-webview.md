@@ -80,3 +80,44 @@ RenderedWebview
 On mount it calls `port.request("passbolt.rendered.is-ready")`. `extensionVersion` comes from `apps/rendered-webview/package.json`.
 
 `ImportAccountKitContextProvider` (from `passbolt-styleguide/src/react-extension/contexts/Desktop/`) drives the import with four requests: `passbolt.background.verify-account-kit`, `passbolt.auth-import.verify-passphrase`, `passbolt.auth-import.import-account`, then `passbolt.auth.login`. Their Background side is in [Background webview](background-webview.md).
+
+## Auth mode: `AppAuthentication`
+
+`AppAuthentication` shows the login form once Background is ready.
+
+1. On mount, it listens to `passbolt.background.is-ready` and emits `passbolt.rendered.is-ready`.
+2. Rust answers with `passbolt.background.is-ready` when both sides are ready (the bilateral handshake).
+3. `handleBackgroundReady` removes the `#temporary-skeleton` element if any, then loads the state:
+
+| State | Source |
+|---|---|
+| `userSettings` | `new UserSettings(_passbolt_data.config)` from `storage.local.get`. If the data is not there yet, it waits for the `storage` event of `_passbolt_data`. |
+| `siteSettings` | `new SiteSettings(await port.request("passbolt.organization-settings.get"))` |
+| `extensionVersion` | `port.request("passbolt.addon.get-version")` |
+| `locale` | `port.request("passbolt.locale.get")`, `en-UK` by default |
+
+The app renders only when all four are set (`isReady`). It also exposes `onUpdateLocaleRequested`, which reads the locale again.
+
+```text
+RenderedWebview
+└─ AppContext.Provider  value: port, storage, userSettings, siteSettings, extensionVersion, locale
+   └─ TranslationProvider  loadingPath "dist/locales/{{lng}}/{{ns}}.json"
+      └─ Router
+         └─ AuthenticationLoginContextProvider
+            ├─ LogoSVG
+            ├─ OrchestrateLoginBoxMain
+            └─ Footer
+```
+
+`OrchestrateLoginBoxMain` is a reduced copy of the styleguide's login orchestrator. It maps the states of `AuthenticationLoginContext` to components:
+
+| `AuthenticationLoginWorkflowStates` | Component |
+|---|---|
+| `SIGN_IN` | `Login` with `canRememberMe={false}`, `isSsoAvailable={false}`, `isDesktop={true}` |
+| `ACCEPT_NEW_SERVER_KEY` | `AcceptLoginServerKeyChange` |
+| `SIGNING_IN` | `LoadingSpinner` "Signing in, please wait..." |
+| `SIGN_IN_ERROR` | `DisplayUnexpectedError` "Sorry, you have not been signed in." |
+| `UNEXPECTED_ERROR` | `DisplayUnexpectedError` |
+| `LOADING` | `LoadingSpinner` |
+
+There is no "remember me" and no SSO on the desktop. After a successful sign in, Rust navigates the webviews to the workspace, or Rendered to the server's MFA page.

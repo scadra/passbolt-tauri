@@ -98,3 +98,9 @@ Background also imports a few modules of `passbolt-styleguide`:
 
 - `src/shared/services/api/auth/AuthLogoutService` in `AuthLogoutController`.
 - `src/shared/models/entity/abstract/entity` and `entitySchema` in `AuthImportEntity`.
+
+## Related
+
+- [Background webview](background-webview.md): when each module is registered.
+- [Background polyfills](background-polyfills.md): the APIs the extension code calls.
+- [IPC](../ipc/README.md): what Rust does with `download-file`, `rotate-private-key` and the other native topics.

@@ -59,3 +59,33 @@ The `https://background.dist/` host is the virtual host of the Windows (WebView2
 :::
 
 There is no `module.rules` entry: the Background code is plain modern JavaScript, bundled as is. `.babelrc` (`@babel/preset-env`) is used by Jest only.
+
+## Rendered webpack config
+
+`apps/rendered-webview/webpack.config.js`:
+
+| Setting | Value | Why |
+|---|---|---|
+| `resolve.alias` | `react`, `react-dom`, `react-router-dom`, `react-i18next` to the app's own `node_modules` | One copy of React for the app and the styleguide. Two copies would break hooks and contexts. |
+| `resolve.extensions` | `*`, `.js`, `.jsx` | |
+| `babel-loader` rule | `.js` and `.jsx`, preset `@babel/react`, excludes `node_modules` except `passbolt-styleguide` | The styleguide ships JSX source. |
+| `@svgr/webpack` rule | `.svg` to React components, SVGO `preset-default` keeping `viewBox`, ids, title and desc, no id prefixing | Icons such as `LogoSVG`. |
+| `CopyWebpackPlugin` | Locales as above to `dist/locales/passbolt-LOCALE/common.json`; `passbolt-styleguide/build/css/themes` to `dist/themes`; `passbolt-styleguide/src/fonts` to `dist/fonts` | CSS themes and fonts are served as files, not bundled. |
+| `ReplaceInFileWebpackPlugin` | In the three bundles, `/webAccessibleResources/` becomes `/apps/rendered-webview/`, and `/dist/locales/{{lng}}/` becomes `/apps/rendered-webview/dist/locales/passbolt-{{lng}}/` | Rewrites the extension paths baked into the styleguide. |
+
+The resulting tree:
+
+```text
+apps/rendered-webview/dist/
+├── rendered-import.js
+├── rendered-auth.js
+├── rendered-workspace.js
+├── vendors-node_modules_cross-fetch_dist_browser-ponyfill_js.js
+├── locales/passbolt-en-UK/common.json, passbolt-fr-FR/common.json, ...
+├── themes/
+│   ├── default/          ext_app.min.css, ext_authentication.min.css, api_*.min.css, ...
+│   ├── midgar/
+│   ├── solarized_dark/
+│   └── solarized_light/
+└── fonts/
+```

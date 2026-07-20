@@ -136,3 +136,9 @@ The CSP is built per webview and mode in `src-tauri/src/services/local_folder_se
 | `frame-src` | the isolation iframe origin | the isolation iframe origin |
 
 The bundles, the themes and the fonts are placed to fit these rules: scripts only from `BASE`, styles only from `dist/themes/`, fonts only from `fonts/`. A change of output paths in webpack must follow the CSP, or the reverse. The rules are explained in [Security](../security/README.md).
+
+## The root Vite setup
+
+The repository root still has the files of the Tauri project template: `vite.config.js`, `@vitejs/plugin-react`, `react@^18.3.1` in the root `package.json`, and `"beforeDevCommand": "npm run dev"` with `"devUrl": "http://localhost:1420"` in `tauri.conf.json`. Vite listens on port 1420 (`strictPort: true`), with HMR on 1421 when `TAURI_DEV_HOST` is set, and ignores `src-tauri/`.
+
+None of it reaches the webviews. `webview_service::create_webviews` builds both windows from `passbolt://` URLs (or their `https://passbolt.` form on Windows), never from `devUrl`, and `frontendDist` (`../apps/rendered-webview/dist`) is not where the pages come from either. The only code from the root `src/` folder that runs is `src/isolation/`, the isolation hook Tauri loads from `app.security.pattern.options.dir`.

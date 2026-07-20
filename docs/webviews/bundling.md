@@ -106,3 +106,33 @@ In a release build, `rust-embed` compiles the files into the executable. In a de
 :::caution
 `RenderedSrcAssets` embeds the whole `apps/rendered-webview/src` folder, including the JSX sources and tests, although only `src/js/Stylesheet.js` is meant to be served. The Rendered CSP limits what the page can load, but the files are in the binary.
 :::
+
+## Serve a request
+
+`ProtocolService::handle_request` handles every `passbolt://` URL:
+
+1. Refuses any URL or decoded path containing `..` (403), and any host not ending in `.passbolt.localhost` (403).
+2. Picks the webview from the UUID at the start of the host. An unknown UUID gets a 404.
+3. Strips the `apps/rendered-webview/` or `apps/background-webview/` prefix.
+4. `index-import.html`, `index-auth.html` or `index-workspace.html`: generates the page with `local_folder_service::generate_index_html`, sends the CSP as a header too, with `Cache-Control: no-cache, no-store, must-revalidate`.
+5. `dist/X`: the file from the webview's `dist` struct. If missing and `X` starts with `locales/`, retries with `locales/passbolt-`.
+6. `src/X` and `img/X`: Rendered only.
+7. Anything else: looked up in the webview's `dist`. This is how the theme CSS's relative font URLs, which resolve to `/apps/rendered-webview/fonts/...`, find `dist/fonts/...`.
+
+Embedded files get `Cache-Control: public, max-age=31536000, immutable` and a MIME type from `mime_type_for_path`: `js`, `css`, `html`, `json`, `woff2`, `woff`, `ttf`, `png`, `jpg`/`jpeg`, `svg`, `ico`, `map`, otherwise `application/octet-stream`.
+
+### What the CSP lets each page load
+
+The CSP is built per webview and mode in `src-tauri/src/services/local_folder_service.rs`. `BASE` stands for `passbolt://UUID.passbolt.localhost/apps/WEBVIEW/`.
+
+| Directive | Rendered | Background |
+|---|---|---|
+| `default-src`, `object-src`, `base-uri`, `form-action` | `'none'` | `'none'` |
+| `script-src` | `BASE` | `BASE` |
+| `style-src` | `'self' 'unsafe-inline' BASEdist/themes/` | `'unsafe-inline'` |
+| `font-src` | `BASEfonts/` | not set |
+| `img-src` | import: `BASEimg/`; auth: plus the trusted domain; workspace: plus `data:` and `blob:` | not set |
+| `connect-src` | import: the three IPC URLs; auth and workspace: plus the page origin | the three IPC URLs and the page origin |
+| `frame-src` | the isolation iframe origin | the isolation iframe origin |
+
+The bundles, the themes and the fonts are placed to fit these rules: scripts only from `BASE`, styles only from `dist/themes/`, fonts only from `fonts/`. A change of output paths in webpack must follow the CSP, or the reverse. The rules are explained in [Security](../security/README.md).

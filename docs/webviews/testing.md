@@ -85,3 +85,22 @@ function createPort() {
   };
 }
 ```
+
+## Rendered environment
+
+`apps/rendered-webview/jest.config.json`:
+
+| Setting | Value |
+|---|---|
+| `testEnvironment` | `jsdom` |
+| `transform` | `babel-jest` with `@babel/env`, `@babel/react` and `@babel/plugin-transform-runtime` |
+| `transformIgnorePatterns` | `/node_modules/(.!passbolt-styleguide)` |
+| `setupFilesAfterEnv` | `test/jest.setup.js` |
+
+The setup sets `TextEncoder`, `TextDecoder` and `fetch` as in Background, and creates the same `window.chrome.webview` stub.
+
+The only Rendered test file is `src/shared/IPCHandler.test.js`, with its data in `src/shared/IPCHander.test.data.js`. The React apps, `WebviewStorage`, `Stylesheet.js` and the polyfills have no tests.
+
+:::caution
+Both `IPCHandler.test.js` files still describe the transport of the Windows app: they expect `window.chrome.webview.postMessage` to be called with a JSON string, `addEventListener("message", ...)` on `chrome.webview`, and incoming events shaped as `{data: ...}`. The current `IPCHandler` uses `emit` and `listen` from `@tauri-apps/api/event` and reads `event.payload`, and no setup file mocks `@tauri-apps/api`. Update these tests together with the handler; do not read them as a description of the current behaviour.
+:::

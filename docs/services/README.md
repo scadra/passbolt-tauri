@@ -36,3 +36,31 @@ flowchart LR
     D2 --> ST["AppState"]
     RH --> ST
 ```
+
+## Which topic triggers which service
+
+Every special topic handled natively by Rust, and where it lands.
+
+| Topic | From | Handler | Service |
+|---|---|---|---|
+| `passbolt.background.is-ready` | Background | `handle_background_ready` | `auth_service::deliver_cached_passphrase` |
+| `passbolt.background.listener-ready` | Background | `handle_listener_ready` | `auth_service::send_account_kit` |
+| `passbolt.auth.after-login` | Background | `handle_after_login` | `auth_service::after_login` |
+| `passbolt.auth.redirect-to-mfa` | Background | `handle_require_mfa` | `auth_service::require_mfa` |
+| `passbolt.auth.logout` | Background | `handle_logout` | `auth_service::logout` |
+| `passbolt.auth.after-logout` | Background | `handle_after_logout` | `auth_service::after_logout` |
+| `passbolt.background.save-account` | Background | `handle_save_account` | `account_service::save_account` |
+| `passbolt.background.authentication-error` | Background | `handle_authentication_error` | `account_service::rollback_import` |
+| `passbolt.background.set-theme`, `set-locale`, `set-security-token` | Background | `handle_vault_write` | `settings_service::apply_vault_write` |
+| `passbolt.background.rotate-private-key` | Background | `handle_rotate_key` | `settings_service::rotate_private_key` |
+| `passbolt.clipboard.copy`, `passbolt.background.clipboard-set-text` | Background | `handle_clipboard` | `clipboard_service::write_to_clipboard` |
+| `passbolt.background.download-file` | Background | `handle_download_file` | `download_service::download` |
+| `passbolt.background.get-cookie` | Background | `handle_get_cookie` | `cookie_service::get_cookie` |
+| `passbolt.http.fetch` | Background | `handle_http_fetch` | `http_fetch_service::handle_fetch` |
+| a UUID (response) | Background | `handle_response_forward` | `rbac_service::inject_desktop_denies` when the request was `passbolt.rbacs.find-me` |
+| `passbolt.rendered.is-ready` | Rendered | `handle_rendered_ready` | drains `IpcState` pending messages |
+| `passbolt.rendered.asset-fetch` | Rendered | `handle_asset_fetch` | `asset_service::resolve_asset` |
+| `passbolt.tab.reload` | Rendered | `handle_reload` | `navigation_service::navigate_to_current_mode` |
+| `passbolt.rbacs.find-me` | Rendered | `handle_rbac_request` | registers the request for `rbac_service` |
+
+Native browser events also reach the services without IPC: `on_navigation`, `on_new_window` and `on_page_load` callbacks set in `webview_service::create_webviews` call `navigation_service`.

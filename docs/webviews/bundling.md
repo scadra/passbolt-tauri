@@ -89,3 +89,20 @@ apps/rendered-webview/dist/
 │   └── solarized_light/
 └── fonts/
 ```
+
+## Embed the files in the binary
+
+`src-tauri/src/services/protocol_service.rs` declares four `rust-embed` structs:
+
+| Struct | Folder | Served under |
+|---|---|---|
+| `RenderedDistAssets` | `apps/rendered-webview/dist` | `/apps/rendered-webview/dist/...`, and any other Rendered path as a fallback |
+| `RenderedSrcAssets` | `apps/rendered-webview/src` | `/apps/rendered-webview/src/...` (for `src/js/Stylesheet.js`) |
+| `RenderedImgAssets` | `apps/rendered-webview/img` | `/apps/rendered-webview/img/...` |
+| `BackgroundDistAssets` | `apps/background-webview/dist` | `/apps/background-webview/dist/...`, and any other Background path as a fallback |
+
+In a release build, `rust-embed` compiles the files into the executable. In a debug build (the crate does not enable `rust-embed`'s `debug-embed` feature), it reads them from disk when they are requested: a `webpack --watch` rebuild shows up at the next page load, without recompiling Rust.
+
+:::caution
+`RenderedSrcAssets` embeds the whole `apps/rendered-webview/src` folder, including the JSX sources and tests, although only `src/js/Stylesheet.js` is meant to be served. The Rendered CSP limits what the page can load, but the files are in the binary.
+:::

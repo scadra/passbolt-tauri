@@ -104,3 +104,17 @@ The only Rendered test file is `src/shared/IPCHandler.test.js`, with its data in
 :::caution
 Both `IPCHandler.test.js` files still describe the transport of the Windows app: they expect `window.chrome.webview.postMessage` to be called with a JSON string, `addEventListener("message", ...)` on `chrome.webview`, and incoming events shaped as `{data: ...}`. The current `IPCHandler` uses `emit` and `listen` from `@tauri-apps/api/event` and reads `event.payload`, and no setup file mocks `@tauri-apps/api`. Update these tests together with the handler; do not read them as a description of the current behaviour.
 :::
+
+## Lint
+
+```bash
+cd apps/background-webview && npm run lint
+cd apps/rendered-webview && npm run lint
+```
+
+`npm run lint` runs two checks:
+
+- `lint:lockfile`: `lockfile-lint` on `package-lock.json`. Packages must come from the `npm` or `github.com` hosts, over `https:` or `git+ssh:`. Background also allows the `secrets-passbolt@2.0.1-...` URL listed in its script.
+- `lint:eslint`: ESLint on `src` with `.eslintrc.json`: `@babel/eslint-parser`, `eslint:recommended`, `plugin:react/recommended`, and the `jest` and `no-unsanitized` plugins. `no-unsanitized/method` and `no-unsanitized/property` are errors, which catches `innerHTML`-style injection.
+
+`npm run lint:eslint-fix` applies the automatic fixes.

@@ -64,3 +64,21 @@ Every special topic handled natively by Rust, and where it lands.
 | `passbolt.rbacs.find-me` | Rendered | `handle_rbac_request` | registers the request for `rbac_service` |
 
 Native browser events also reach the services without IPC: `on_navigation`, `on_new_window` and `on_page_load` callbacks set in `webview_service::create_webviews` call `navigation_service`.
+
+## Pages
+
+| Page | What it covers |
+|---|---|
+| [Authentication and account](auth-and-account.md) | `auth_service` and `account_service`: account kit, login, logout, session expiry, import and rollback. |
+| [MFA](mfa.md) | `mfa_service` and the MFA flow across `auth_service`, `cookie_service` and `navigation_service`. |
+| [Keyring and credentials](keyring-and-credentials.md) | `keyring_service`, the `CredentialCache` and `settings_service`. |
+| [Validation helpers](validation.md) | `url_validation::is_trusted_origin` and the OpenPGP packet reader in `key_validation`. |
+| [HTTP fetch and cookies](http-fetch-and-cookies.md) | The `reqwest` proxy, its redirect policy, the cookie jar and `cookie_service`. |
+| [Navigation and webviews](navigation-and-webviews.md) | `webview_service`, `navigation_service`, `webview_security` and `ipc_listener_service`. |
+| [Clipboard, downloads and assets](clipboard-downloads-assets.md) | `clipboard_service`, `download_service` and `asset_service`. |
+| [RBAC](rbac.md) | `rbac_service` and the desktop Deny rules. |
+| [Protocol and local folder](protocol-and-local-folder.md) | `protocol_service` and `local_folder_service` in brief. |
+| [Application state](state.md) | `AppState` and its five sub-states, field by field. |
+| [Models](models.md) | Every struct in `models/` with its serde names and JSON examples. |
+| [Commands, errors and config](commands-and-errors.md) | The single Tauri command, `AppError`, `config.rs` constants. |
+| [Rust test suite](testing.md) | How the tests are organised and how to run one. |

@@ -37,3 +37,51 @@ Both configs add the `jest-junit` reporter, which writes `junit.xml` in the app 
 :::note
 `apps/background-webview/junit.xml` and `apps/rendered-webview/junit.xml` are committed. They are outputs of past runs, not a reference: each run overwrites them.
 :::
+
+## Background environment
+
+`apps/background-webview/jest.config.json`:
+
+| Setting | Value |
+|---|---|
+| `testEnvironment` | `node` |
+| `transform` | `babel-jest` with `@babel/env` and `@babel/plugin-transform-runtime` |
+| `transformIgnorePatterns` | `/node_modules/(.!passbolt-browser-extension)` |
+| `setupFilesAfterEnv` | `test/jest.setup.js`, `jest-localstorage-mock` |
+
+`test/jest.setup.js` builds a fake extension environment before each test file:
+
+1. Loads the extension's own test mocks: `mockJsDomPolyfill`, `mockCryptoKey` and `MockNavigatorLocks` (installed as `navigator.locks` if missing).
+2. Loads `test/polyfill/chromePolyfill.js`, which creates `window.chrome` with a `webview` stub (`postMessage` and `addEventListener` as `jest.fn()`) and a `runtime` with `getManifest()` returning `{manifest_version: 0}`.
+3. Loads the real desktop polyfills: alarms, commands, desktop, runtime, storage, session storage. Cookies, scripting, fetch and the security lock are not loaded.
+4. Sets `TextEncoder` and `TextDecoder` from `text-encoding-utf-8`, `fetch` from `node-fetch`, `navigator.onLine = true`, and aliases `global.chrome` and `global.browser` to `window.chrome`.
+
+The setup overwrites `window.chrome.runtime` after the runtime polyfill, so tests see `manifest_version: 0` and no `version`.
+
+`jest-localstorage-mock` provides `localStorage` and `sessionStorage`, which the storage polyfill and the main classes use. Fixtures come from `src/data/mockStorage.js` (an admin account with its key pair and passphrase) and `src/data/mockStorageUser.js`, plus the extension's `MockExtension.withConfiguredAccount()` and the styleguide's `defaultApiClientOptions()`.
+
+### What the Background tests cover
+
+| Test file | Subject |
+|---|---|
+| `src/main-import.test.js`, `main-auth.test.js`, `main-workspace.test.js` | Each main class registers the expected event modules with the right `worker`, `apiClientOptions` and account. The workspace test also checks the storage topics and `GlobalAlarmService`. |
+| `src/polyfill/alarmPolyfill.test.js` | `create`, `get`, `getAll`, `clear`, `clearAll` of `AlarmsPolyfill`. |
+| `src/shared/IPCHandler.test.js` | `on`, `once`, `emit`, `request`, `initListener`, `_onMessage`, `_addListener`. |
+| `src/controllers/*.test.js` | `AuthLogoutController`, `AuthVerifyServerKeyDesktopController` and `DesktopServerKeyVerifier.onVerifyError`, `DesktopAuthenticateController`, `DesktopPassphraseStorageController`, `DesktopSetAccountController`, the two key download controllers, `ExportResourcesFileDesktopController`, `ImportAccountController`, `VerifyAccountKitController`. |
+| `src/services/*.test.js` | `AuthImportStorageService`, `ExportResourcesFileService`, `LoginUserService` (with the extension services mocked by `jest.mock`), `VerifyAccountKitService`, `workspaceAccountService`. |
+| `src/entity/AuthImportEntity/authImportEntity.test.js` | The entity schema. |
+
+The `workspaceAccountService` tests use a small fake port that records its `once` listeners and can deliver a message, which is a convenient pattern for testing code that waits on a topic:
+
+```js title="apps/background-webview/src/services/workspaceAccountService.test.js"
+function createPort() {
+  const listeners = {};
+  return {
+    emit: jest.fn(),
+    once: jest.fn((name, callback) => {
+      listeners[name] = callback;
+    }),
+    deliver: (name, ...args) => listeners[name](...args),
+  };
+}
+```

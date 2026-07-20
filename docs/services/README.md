@@ -82,3 +82,10 @@ Native browser events also reach the services without IPC: `on_navigation`, `on_
 | [Models](models.md) | Every struct in `models/` with its serde names and JSON examples. |
 | [Commands, errors and config](commands-and-errors.md) | The single Tauri command, `AppError`, `config.rs` constants. |
 | [Rust test suite](testing.md) | How the tests are organised and how to run one. |
+
+## Related
+
+- [Architecture](../architecture/README.md): the dual-webview model these services serve.
+- [IPC](../ipc/README.md): how messages reach the handlers listed above.
+- [Security](../security/README.md): why each check exists.
+- [Webviews](../webviews/README.md): the JavaScript side that sends these topics.

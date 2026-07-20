@@ -41,3 +41,21 @@ Both configs use `mode: 'development'` and one entry per mode. The output file i
 No `optimization.splitChunks` is configured: the extension and the styleguide end up in every bundle of their app. Webpack still emits a separate chunk for a dynamic `import()`: a local Rendered build also holds `vendors-node_modules_cross-fetch_dist_browser-ponyfill_js.js`, loaded on demand from the same `dist/` folder.
 
 Source maps: Background uses `devtool: 'cheap-module-source-map'` (separate `.map` files), Rendered uses `inline-source-map` (inside the bundle). Both are embedded in the binary with the rest of `dist/`.
+
+## Background webpack config
+
+`apps/background-webview/webpack.config.js`:
+
+| Setting | Value | Why |
+|---|---|---|
+| `resolve.fallback.crypto` | `false` | Node's `crypto` is not bundled; OpenPGP.js uses Web Crypto. |
+| `resolve.fallback.buffer` | `buffer/` | `Buffer` for the account kit decoding and the extension. |
+| `resolve.fallback.stream` | `stream-browserify` | Node streams for dependencies of the extension. |
+| `CopyWebpackPlugin` | `node_modules/passbolt-styleguide/src/locales/LOCALE/*.json` to `dist/locales/passbolt-LOCALE/common.json` | The `passbolt-` prefix comes from the Windows app, where a bare locale folder name was read as a locale of the whole app. |
+| `ReplaceInFileWebpackPlugin` | In the three bundles, `/locales/{{lng}}/{{ns}}.json` becomes `https://background.dist/Background/dist/locales/passbolt-{{lng}}/{{ns}}.json`, and `/locales/add/{{lng}}/{{ns}}` becomes `https://background.dist/Background/dist/locales/add/passbolt-{{lng}}/{{ns}}` | The i18next load paths of the extension. |
+
+:::note
+The `https://background.dist/` host is the virtual host of the Windows (WebView2) app. In this app, an `https://` fetch goes to the fetch polyfill and then to Rust, which only allows the account's domain and the pwned passwords API. Nothing serves `background.dist`.
+:::
+
+There is no `module.rules` entry: the Background code is plain modern JavaScript, bundled as is. `.babelrc` (`@babel/preset-env`) is used by Jest only.

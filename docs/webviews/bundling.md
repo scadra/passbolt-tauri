@@ -142,3 +142,10 @@ The bundles, the themes and the fonts are placed to fit these rules: scripts onl
 The repository root still has the files of the Tauri project template: `vite.config.js`, `@vitejs/plugin-react`, `react@^18.3.1` in the root `package.json`, and `"beforeDevCommand": "npm run dev"` with `"devUrl": "http://localhost:1420"` in `tauri.conf.json`. Vite listens on port 1420 (`strictPort: true`), with HMR on 1421 when `TAURI_DEV_HOST` is set, and ignores `src-tauri/`.
 
 None of it reaches the webviews. `webview_service::create_webviews` builds both windows from `passbolt://` URLs (or their `https://passbolt.` form on Windows), never from `devUrl`, and `frontendDist` (`../apps/rendered-webview/dist`) is not where the pages come from either. The only code from the root `src/` folder that runs is `src/isolation/`, the isolation hook Tauri loads from `app.security.pattern.options.dir`.
+
+## Related
+
+- [Testing](testing.md): Babel and Jest configuration.
+- [What runs where](overview.md): how a page loads its bundle.
+- [Rendered webview](rendered-webview.md): `Stylesheet.js` and the themes.
+- [Security](../security/README.md): CSP, protocol checks and isolation.

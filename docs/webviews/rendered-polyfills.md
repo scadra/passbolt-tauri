@@ -93,3 +93,10 @@ Details:
 - `MockDataTransfer` implements `setData`, `getData`, `clearData`, `files`, `items`, `types`, `dropEffect` (`move`) and `effectAllowed` (`all`). Its `setDragImage(element, x, y)` clones the element on the next animation frame, gives it the id `drag-image`, positions it absolutely at the pointer with `z-index: 9999` and `pointer-events: none`, and appends it to `body`.
 - On each move, the ghost (`#drag-image`) follows the pointer with a CSS `transform`. It is hidden for a moment to find the element under the pointer with `document.elementFromPoint`, which gets `dragover` on every move (the styleguide opens folders on a long drag over). Leaving an element dispatches `dragleave`.
 - `mouseup` dispatches `drop` on the element under the pointer, removes the ghost, dispatches `dragend` on the dragged element and resets the state.
+
+## Related
+
+- [Rendered webview](rendered-webview.md): the apps that use these shims.
+- [Background polyfills](background-polyfills.md): the security lock shared by both webviews.
+- [Bundling and embedding](bundling.md): where the locale files and themes come from.
+- [Security](../security/README.md): the opener allow list and the navigation guard.

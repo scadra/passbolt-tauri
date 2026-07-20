@@ -118,3 +118,10 @@ cd apps/rendered-webview && npm run lint
 - `lint:eslint`: ESLint on `src` with `.eslintrc.json`: `@babel/eslint-parser`, `eslint:recommended`, `plugin:react/recommended`, and the `jest` and `no-unsanitized` plugins. `no-unsanitized/method` and `no-unsanitized/property` are errors, which catches `innerHTML`-style injection.
 
 `npm run lint:eslint-fix` applies the automatic fixes.
+
+## Related
+
+- [Bundling and embedding](bundling.md): the Babel and webpack side of the same code.
+- [Background webview](background-webview.md): the classes the main tests exercise.
+- [JavaScript IPC client](ipc-client.md): the current `IPCHandler` behaviour.
+- [Contributing](../contributing/README.md): the Rust tests and the contribution workflow.

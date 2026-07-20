@@ -19,3 +19,137 @@ Before any service runs, `determine_initial_mode` in `src-tauri/src/main.rs` rea
 | nothing | none | `AppMode::Import` |
 
 The secret is cached at boot on purpose: it avoids a second Keychain prompt when `send_account_kit` runs.
+
+## auth_service
+
+All functions take `app: &AppHandle` (except `mark_signed_in` and `after_logout`) and `state: &AppState`.
+
+### send_account_kit
+
+Deliver the account (metadata and armored private key) to the Background webview.
+
+```rust
+pub fn send_account_kit(app: &AppHandle, state: &AppState)
+```
+
+- Triggered by `passbolt.background.listener-ready`, sent by Background once its listener is mounted.
+- Reads `state.credentials` first and falls back to `KeyringService::default()`; a value read from the keyring is written back to the cache.
+- Builds an `IpcMessage` on topic `passbolt.account.set-current` with a fresh UUID v4 `requestId`, registers that ID with `state.ipc.add_request_id`, then calls `handlers::forward_to_background`.
+- Does nothing (debug log) when either the metadata or the secret is missing, which is the case in import mode.
+
+The payload uses the serde names of the models:
+
+```json
+{
+  "topic": "passbolt.account.set-current",
+  "requestId": "<UUID>",
+  "withMultipleParam": false,
+  "message": {
+    "accountMetaData": {
+      "domain": "https://passbolt.example.com",
+      "user_id": "<UUID>",
+      "username": "ada@passbolt.example.com",
+      "first_name": "Ada",
+      "last_name": "Lovelace",
+      "security_token": { "code": "ABC", "color": "#ff0000", "textcolor": "#ffffff" },
+      "server_public_armored_key": "-----BEGIN PGP PUBLIC KEY BLOCK-----...",
+      "user_public_armored_key": "-----BEGIN PGP PUBLIC KEY BLOCK-----...",
+      "theme": "default",
+      "locale": "en-UK"
+    },
+    "accountSecret": {
+      "user_id": "<UUID>",
+      "user_private_armored_key": "-----BEGIN PGP PRIVATE KEY BLOCK-----..."
+    }
+  }
+}
+```
+
+Because the request ID is registered, the reply Background sends on that ID is claimed by `handle_response_forward` and reaches Rendered.
+
+### after_login
+
+Process a successful sign-in.
+
+```rust
+pub fn after_login(app: &AppHandle, state: &AppState, passphrase: Option<&str>)
+```
+
+- Triggered by `passbolt.auth.after-login` from Background. `handle_after_login` reads the passphrase as the JSON string in `message`.
+- Calls `mark_signed_in`, stores the passphrase with `state.auth.set_passphrase` (wrapped in `Zeroizing`), then calls `redirect_to_workspace`.
+
+### require_mfa
+
+Process a sign-in that needs a second factor. See [MFA](mfa.md) for the full flow.
+
+```rust
+pub fn require_mfa(app: &AppHandle, state: &AppState, request: &MfaRequest)
+```
+
+- Triggered by `passbolt.auth.redirect-to-mfa`. A payload that fails to parse becomes `MfaRequest { passphrase: None, provider: "totp" }`.
+- Calls `mark_signed_in`, caches the passphrase, injects the cookie jar into the Rendered webview with `cookie_service::inject_cookies_into_webview`, sets `navigation.set_mfa_active(true)`, then navigates Rendered to `mfa_service::build_mfa_url(domain, provider)`.
+
+### logout
+
+End a session the user closed.
+
+```rust
+pub fn logout(app: &AppHandle, state: &AppState)
+```
+
+- Triggered by `passbolt.auth.logout` from Background, and by `navigation_service::rendered_navigation_starting` when Rendered is redirected to a path ending in `/auth/login`.
+- Clears `state.cookies`, then `redirect_to_auth` (both webviews to `AppMode::Auth`).
+- Keeps the `CredentialCache`: the auth screen needs the account metadata and key.
+
+### after_logout
+
+Prepare for a session the server expired.
+
+```rust
+pub fn after_logout(state: &AppState)
+```
+
+- Triggered by `passbolt.auth.after-logout`. Only sets the mode to `AppMode::Auth`; `handle_after_logout` then forwards the event to Rendered with `buffer_or_forward_to_rendered`.
+- When the user clicks **Sign in** in the dialog, Rendered sends `passbolt.tab.reload` and the reload lands on the auth bundles.
+
+### redirect_to_workspace
+
+```rust
+pub fn redirect_to_workspace(app: &AppHandle, state: &AppState)
+```
+
+Calls `state.reset_for_navigation()`, sets `AppMode::Workspace`, and navigates **only Background** to `index-workspace.html`. Rendered follows later, in `deliver_cached_passphrase`, once workspace Background signals ready.
+
+### redirect_to_auth
+
+```rust
+pub fn redirect_to_auth(app: &AppHandle, state: &AppState)
+```
+
+Delegates to `navigation_service::navigate_both_webviews(app, state, AppMode::Auth)`.
+
+### navigate_rendered
+
+```rust
+pub fn navigate_rendered(app: &AppHandle, state: &AppState)
+```
+
+Builds the Rendered URL for the current mode and navigates in a `tauri::async_runtime::spawn` task, so the IPC thread is not blocked while the main thread runs pending JavaScript evaluations.
+
+### deliver_cached_passphrase
+
+```rust
+pub fn deliver_cached_passphrase(app: &AppHandle, state: &AppState)
+```
+
+- Called by `handle_background_ready` on every `passbolt.background.is-ready`.
+- If `state.auth.take_passphrase()` returns a value (one-shot), sends it to Background on `passbolt.background.store-passphrase` with a fresh, unregistered `requestId`, then calls `navigate_rendered`.
+- Without a cached passphrase it does nothing, which is the case in import and auth modes.
+
+### mark_signed_in
+
+```rust
+pub fn mark_signed_in(state: &AppState)
+```
+
+Sets `navigation.import_pending` to false. From then on, a sign-in failure no longer removes the account.

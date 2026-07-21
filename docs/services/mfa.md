@@ -102,3 +102,10 @@ Two places detect `has_mfa_completed`, both only while `mfa_active` is true:
 :::note
 The supported providers are whatever the server accepts in `/mfa/verify/PROVIDER`: the tests cover `totp`, `yubikey` and `duo`. Duo configuration itself is denied on desktop by `rbac_service` (`Duo.configuration`).
 :::
+
+## Tests
+
+| Test file | Tests |
+|---|---|
+| `src-tauri/tests/services/mfa_service.rs` | `is_mfa_url_matches_totp`, `_yubikey`, `_duo`, `is_mfa_url_matches_terminal_redirect`, `is_mfa_url_rejects_other_domains`, `is_mfa_url_rejects_non_mfa_paths`, `has_mfa_completed_detects_root_with_trailing_slash`, `..._without_trailing_slash`, `has_mfa_completed_rejects_mfa_page`, `build_mfa_url_formats_correctly`. |
+| `src-tauri/tests/services/navigation_service.rs` | `mfa_active_allows_mfa_verification_url`, `mfa_active_blocks_non_mfa_url_on_trusted_domain`, `mfa_active_blocks_mfa_url_on_wrong_domain`, `mfa_active_detects_completion`, `mfa_active_resets_on_mode_transition`, `mfa_inactive_by_default`. |

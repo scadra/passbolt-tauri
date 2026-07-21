@@ -35,3 +35,76 @@ sequenceDiagram
 - answers `IpcMessage::error(requestId, "Missing request data")` when `message` is absent, and `"Invalid request data"` when it does not parse as `HttpFetchRequest` (after `unwrap_ipc_array`);
 - clones the trusted domain, the `CookieState` and the shared `reqwest::Client` from `AppState`, then runs `handle_fetch` in `tauri::async_runtime::spawn`;
 - always answers with `IpcMessage::success`, even for 403 or 502: the HTTP status is inside the `FetchResponse`.
+
+## http_fetch_service
+
+`src-tauri/src/services/http_fetch_service.rs`.
+
+### handle_fetch
+
+```rust
+pub async fn handle_fetch(
+    request: &HttpFetchRequest,
+    trusted_domain: Option<&str>,
+    cookies: &CookieState,
+    client: &reqwest::Client,
+) -> FetchResponse
+```
+
+Steps, in order:
+
+| Step | Outcome on failure |
+|---|---|
+| `classify_origin(url, trusted_domain)` | `403`, body `Unauthorized domain: URL` |
+| Parse `request.method` as `reqwest::Method` | `400`, body `Invalid method: METHOD` |
+| Method is `OPTIONS` | Returns `FetchResponse::preflight()` without any network call |
+| Add `forwardable_headers(origin, headers)` | none |
+| Add `Cookie: session_cookie_header(origin, cookies)` when `Some` | none |
+| Attach `body` when present and not empty | none |
+| `send().await` | `502`, body `Request failed: ...` |
+| `harvest_cookies(origin, Set-Cookie values, cookies)` | none |
+| Copy every response header whose value is valid text | none |
+| `response.text().await` | `502`, body `Body read error: ...` |
+
+The response body is always read as text. Debug builds print each request and its status with `eprintln!`; release builds log `[HTTP] METHOD URL` at info level from the handler.
+
+### RequestOrigin and classify_origin
+
+```rust
+pub enum RequestOrigin { Trusted, PwnedPasswords }
+
+pub fn classify_origin(url: &str, trusted_domain: Option<&str>) -> Option<RequestOrigin>
+```
+
+| URL | Result |
+|---|---|
+| Same origin as the trusted domain | `Some(Trusted)` |
+| Same origin as `https://api.pwnedpasswords.com` (`PWNEDPASSWORDS_URL`) | `Some(PwnedPasswords)`, even with no account |
+| Anything else, or any URL when `trusted_domain` is `None` and it is not the pwned passwords API | `None` |
+
+Both checks use `url_validation::is_trusted_origin` (scheme, host and port).
+
+### What each destination gets
+
+| Function | `Trusted` | `PwnedPasswords` |
+|---|---|---|
+| `session_cookie_header(origin, cookies) -> Option<String>` | `cookies.to_cookie_header()` | `None` |
+| `forwardable_headers(origin, headers) -> Vec<(&String, &String)>` | all headers | all except `cookie`, `authorization`, `proxy-authorization`, `x-csrf-token` (case-insensitive, `CREDENTIAL_HEADERS`) |
+| `harvest_cookies(origin, set_cookie_values, cookies)` | stores each `name=value` before the first `;` | ignores them |
+
+### The HTTP client and its redirect policy
+
+```rust
+pub fn build_http_client() -> reqwest::Client
+pub fn is_same_origin(first: &url::Url, second: &url::Url) -> bool
+```
+
+`AppState::default()` calls `build_http_client()` once and keeps the client in `state.http_client`, so TLS sessions and connections are reused. The function panics if the client cannot be built: starting with a client that follows any redirect would be worse.
+
+The client uses a custom `reqwest::redirect::Policy`:
+
+- it stops with an error after `MAX_REDIRECTS` (10) redirects;
+- it follows a redirect only when `is_same_origin(previous, next)` holds (scheme, host, `port_or_known_default`);
+- a redirect to another origin is not followed: the 3xx response is returned to Background as it is.
+
+The origin of a request is checked once, on the URL Background gave. The policy stops an allowed host from bouncing the request, and its cookies, elsewhere.

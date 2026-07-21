@@ -108,3 +108,17 @@ The client uses a custom `reqwest::redirect::Policy`:
 - a redirect to another origin is not followed: the 3xx response is returned to Background as it is.
 
 The origin of a request is checked once, on the URL Background gave. The policy stops an allowed host from bouncing the request, and its cookies, elsewhere.
+
+## CookieState
+
+`src-tauri/src/state/cookie_state.rs` is the in-memory cookie jar, `state.cookies`. It wraps `Arc<Mutex<HashMap<String, String>>>`, so a clone shares the same jar (the HTTP task and the MFA task each take one).
+
+| Method | Description |
+|---|---|
+| `set_cookie(name, value)` | Insert or replace. |
+| `get_cookie(name) -> Option<String>` | Read one value. |
+| `get_all_cookies() -> Vec<(String, String)>` | All pairs, for injection into a webview. |
+| `to_cookie_header() -> Option<String>` | `name=value; name=value`, or `None` when empty. |
+| `clear()` | Called by `auth_service::logout`. |
+
+The jar holds names and values only: no domain, path or expiry. It is never written to disk and dies with the process.

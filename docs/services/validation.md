@@ -130,3 +130,10 @@ Decodes the base64 body between `-----BEGIN PGP PUBLIC KEY BLOCK-----` (or `PRIV
 ```bash
 cargo test --manifest-path=src-tauri/Cargo.toml key_validation
 ```
+
+## Related
+
+- [Keyring and credentials](keyring-and-credentials.md): `rotate_private_key`, the caller of `key_validation`.
+- [HTTP fetch and cookies](http-fetch-and-cookies.md): `classify_origin`, the main caller of `is_trusted_origin`.
+- [MFA](mfa.md): the MFA URL checks.
+- [Security](../security/README.md): the threats these helpers address.

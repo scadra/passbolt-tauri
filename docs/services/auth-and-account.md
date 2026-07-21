@@ -153,3 +153,22 @@ pub fn mark_signed_in(state: &AppState)
 ```
 
 Sets `navigation.import_pending` to false. From then on, a sign-in failure no longer removes the account.
+
+## The passphrase relay
+
+The workspace Background is a new page, so it cannot reuse the passphrase the auth Background verified. Rust carries it across the navigation, in memory only.
+
+```mermaid
+sequenceDiagram
+    participant BA as Background auth
+    participant R as Rust
+    participant BW as Background workspace
+    participant RV as Rendered
+    BA->>R: passbolt.auth.after-login + passphrase
+    R->>R: auth.set_passphrase, mode = Workspace
+    R->>BW: navigate to index-workspace.html
+    BW->>R: passbolt.background.is-ready
+    R->>R: auth.take_passphrase
+    R->>BW: passbolt.background.store-passphrase
+    R->>RV: navigate to index-workspace.html
+```

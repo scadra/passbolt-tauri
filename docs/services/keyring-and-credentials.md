@@ -66,3 +66,19 @@ Every `update_*` method fails with `AppError::CredentialError("No account to upd
 | `account_service::save_account` | `create_account` |
 | `account_service::rollback_import` | `remove_account` |
 | `settings_service` | `update_theme`, `update_locale`, `update_security_token`, `get_account_metadata`, `update_private_key` |
+
+## CredentialCache
+
+`src-tauri/src/state/credential_cache.rs` keeps the account in memory, as `state.credentials`, so the keyring (and the macOS Keychain prompt) is read once per run.
+
+A single `Mutex<Inner>` holds `metadata: Option<AccountMetadata>` and `secret: Option<AccountSecret>`, so `clear()` is atomic.
+
+| Method | Description |
+|---|---|
+| `set_metadata(metadata)` / `get_metadata()` | Store or clone the metadata. |
+| `set_secret(secret)` / `get_secret()` | Store or clone the secret. Each clone is a new allocation of the key, wiped on drop by `ZeroizeOnDrop`. |
+| `with_secret(callback)` | Lend `Option<&AccountSecret>` to a callback without cloning. |
+| `replace_private_key(armored_key) -> bool` | Zeroize the old key in place, then store the new one. Returns false and changes nothing when no secret is cached. |
+| `clear()` | Drop both values; the secret is wiped on drop. |
+
+The tests cover `clear` and `with_secret`, but no service calls them today. A logout keeps the cache, because the auth screen needs the identity.

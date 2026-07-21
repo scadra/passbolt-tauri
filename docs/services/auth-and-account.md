@@ -236,3 +236,12 @@ stateDiagram-v2
 ```
 
 `MFA` is not an `AppMode`: the mode stays `Auth` while `navigation.mfa_active` is true.
+
+## Tests
+
+| Test file | What it checks |
+|---|---|
+| `src-tauri/tests/services/background_topic.rs` | Passphrase extraction and one-shot relay, mode switches after login and logout, `authentication_error_keeps_an_established_account`, `authentication_error_rolls_back_a_pending_import`, `successful_sign_in_ends_the_pending_import`. |
+| `src-tauri/tests/state/app_state.rs` | `passphrase_is_consumed_on_take`, `import_pending_lifecycle`, `trusted_domain_lifecycle`. |
+
+These tests drive `AppState` directly; none of them creates an `AppHandle`.

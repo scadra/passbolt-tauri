@@ -138,3 +138,10 @@ flowchart TD
 :::caution
 The keyring tests need a working keyring: Keychain on macOS, a Secret Service daemon on Linux. On a headless CI runner without one they fail.
 :::
+
+## Related
+
+- [Validation helpers](validation.md): the key packet checks behind `rotate_private_key`.
+- [Models](models.md): `AccountMetadata`, `SecurityToken`, `AccountSecret`.
+- [Authentication and account](auth-and-account.md): import, rollback, account kit.
+- [Security](../security/README.md): why the key is checked before it is stored.

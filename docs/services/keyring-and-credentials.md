@@ -82,3 +82,47 @@ A single `Mutex<Inner>` holds `metadata: Option<AccountMetadata>` and `secret: O
 | `clear()` | Drop both values; the secret is wiped on drop. |
 
 The tests cover `clear` and `with_secret`, but no service calls them today. A logout keeps the cache, because the auth screen needs the identity.
+
+## settings_service
+
+`src-tauri/src/services/settings_service.rs` writes user preferences coming from Background.
+
+### apply_vault_write
+
+```rust
+pub fn apply_vault_write(topic: &str, ipc: &IpcMessage)
+```
+
+| Topic | Payload in `message` | Keyring call |
+|---|---|---|
+| `passbolt.background.set-theme` | a string, for example `"midgar"` | `update_theme` |
+| `passbolt.background.set-locale` | a string, for example `"fr-FR"` | `update_locale` |
+| `passbolt.background.set-security-token` | `{"code": "ABC", "color": "#ff0000", "textcolor": "#ffffff"}` | `update_security_token` |
+
+A payload of the wrong type is ignored. A keyring failure is logged as a warning. After the write, `handle_vault_write` forwards the same message to Rendered with `buffer_or_forward_to_rendered`, so the UI can apply it.
+
+### rotate_private_key
+
+Replace the stored private key after the user changed the passphrase.
+
+```rust
+pub fn rotate_private_key(armored_key: &str) -> bool
+```
+
+- Triggered by `passbolt.background.rotate-private-key`, whose `message` is the armored key as a string.
+- Reads the metadata from the keyring; without an account it returns false.
+- Calls `key_validation::check_rotated_private_key(armored_key, &metadata.user_public_armored_key)`. The new block must hold the same primary key as the account public key, and that key must be passphrase-protected.
+- Calls `update_private_key`, then returns true.
+
+When it returns true, `handle_rotate_key` also calls `state.credentials.replace_private_key`, so a new sign-in in the same run uses the key with its new passphrase.
+
+```mermaid
+flowchart TD
+    A["rotate-private-key from Background"] --> B{"account metadata in keyring?"}
+    B -- no --> X["return false"]
+    B -- yes --> C{"check_rotated_private_key"}
+    C -- "DifferentKey / NotEncrypted / parse error" --> X
+    C -- ok --> D["keyring.update_private_key"]
+    D -- error --> X
+    D -- ok --> E["credentials.replace_private_key"]
+```

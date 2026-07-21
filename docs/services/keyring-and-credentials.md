@@ -126,3 +126,15 @@ flowchart TD
     D -- error --> X
     D -- ok --> E["credentials.replace_private_key"]
 ```
+
+## Tests
+
+| Test file | Tests |
+|---|---|
+| `src-tauri/tests/services/keyring_service.rs` | 11 tests on a real OS keyring with per-test service names: `has_account_returns_false_when_empty`, `create_account_then_has_account_returns_true`, `get_metadata_returns_saved_data`, `get_secret_returns_saved_data`, `remove_account_clears_all`, `update_theme_persists`, `update_locale_persists`, `update_security_token_persists`, `update_private_key_persists`, `create_account_overwrites_existing`, `update_theme_without_account_returns_error`. |
+| `src-tauri/tests/state/credential_cache.rs` | 7 tests: get before set, set and get, atomic `clear`, overwrite, `with_secret`, `replace_private_key` with and without a cached secret. |
+| `src-tauri/src/services/key_validation.rs` | The rotation checks, see [Validation helpers](validation.md). |
+
+:::caution
+The keyring tests need a working keyring: Keychain on macOS, a Secret Service daemon on Linux. On a headless CI runner without one they fail.
+:::

@@ -45,3 +45,60 @@ pub fn build_mfa_url(trusted_domain: &str, provider: &str) -> String
 ```
 
 Returns `{trusted_domain}/mfa/verify/{provider}?redirect=/`, for example `https://passbolt.example.com/mfa/verify/totp?redirect=/`.
+
+## The MFA flow
+
+```mermaid
+sequenceDiagram
+    participant BG as Background
+    participant R as Rust
+    participant RV as Rendered
+    participant S as Passbolt server
+    BG->>R: passbolt.auth.redirect-to-mfa with passphrase and provider
+    R->>R: mark_signed_in, auth.set_passphrase
+    R->>RV: inject_cookies_into_webview
+    R->>R: navigation.set_mfa_active true
+    R->>RV: navigate to /mfa/verify/PROVIDER?redirect=/
+    RV->>S: user completes the second factor
+    S-->>RV: 302 to the domain root
+    RV->>R: on_navigation with the root URL
+    R->>R: has_mfa_completed is true, block the redirect
+    R->>R: handle_mfa_completed_from_page_load
+    R->>R: set_mfa_active false, redirect_to_workspace
+    R->>RV: extract_cookies_from_webview, async
+    BG->>R: passbolt.background.is-ready in workspace mode
+    R->>BG: passbolt.background.store-passphrase
+    R->>RV: navigate to index-workspace.html
+```
+
+### 1. Start: require_mfa
+
+`auth_service::require_mfa` receives an `MfaRequest` (`passphrase`, `provider` defaulting to `totp`). It marks the account as signed in, because the server already accepted the key and the passphrase, then:
+
+- caches the passphrase in `AuthState` for the later workspace transition;
+- copies every cookie of `CookieState` into the Rendered webview for the trusted domain (`secure`, `http_only`, `SameSite::Strict`, path `/`), so the server recognises the session;
+- sets `NavigationState::mfa_active` to true, which opens the navigation guard to MFA URLs;
+- navigates Rendered to `build_mfa_url(domain, provider)`.
+
+### 2. During: the navigation guard
+
+`navigation_service::rendered_navigation_starting` lets Rendered leave its own `passbolt://` origin only when `mfa_active` is true and `is_mfa_url` holds. Any other external URL is refused.
+
+### 3. End: detect the terminal redirect
+
+Two places detect `has_mfa_completed`, both only while `mfa_active` is true:
+
+| Where | When | What it does |
+|---|---|---|
+| `rendered_navigation_starting` | The 302 to the root is about to load | Calls `handle_mfa_completed_from_page_load` and returns false, so the user stays on the MFA page until the workspace is ready. |
+| `on_page_load` `Finished` in `webview_service::create_webviews` | A root page finished loading | Calls `handle_mfa_completed_from_page_load`. |
+
+`handle_mfa_completed_from_page_load` sets `mfa_active` to false, calls `auth_service::redirect_to_workspace`, and, in an async task, calls `cookie_service::extract_cookies_from_webview` to copy the MFA cookies back into `CookieState`. The task runs off the main thread because `cookies_for_url` deadlocks on the Windows main thread.
+
+### 4. Reset
+
+`NavigationState::reset_ready_flags`, called by every `reset_for_navigation`, also sets `mfa_active` to false: any mode transition closes the MFA allowlist.
+
+:::note
+The supported providers are whatever the server accepts in `/mfa/verify/PROVIDER`: the tests cover `totp`, `yubikey` and `duo`. Duo configuration itself is denied on desktop by `rbac_service` (`Duo.configuration`).
+:::

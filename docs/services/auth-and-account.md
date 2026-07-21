@@ -245,3 +245,10 @@ stateDiagram-v2
 | `src-tauri/tests/state/app_state.rs` | `passphrase_is_consumed_on_take`, `import_pending_lifecycle`, `trusted_domain_lifecycle`. |
 
 These tests drive `AppState` directly; none of them creates an `AppHandle`.
+
+## Related
+
+- [MFA](mfa.md): the second-factor branch of `require_mfa`.
+- [Keyring and credentials](keyring-and-credentials.md): where `save_account` writes.
+- [Application state](state.md): `AuthState`, `NavigationState`, `IpcState`.
+- [IPC](../ipc/README.md): the ready handshake and buffering around these calls.

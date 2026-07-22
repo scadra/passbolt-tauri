@@ -184,3 +184,10 @@ Listening on the webview, not the app, means an event is processed only when emi
 | `src-tauri/tests/services/ipc_listener_service.rs` | 7 tests on `parse_ipc_payload`: valid, minimal and full payloads, empty string, missing `topic`, invalid JSON, JSON array. |
 
 `create_webviews`, `harden` and the guards themselves need a running Tauri app and have no automated test.
+
+## Related
+
+- [MFA](mfa.md): the external navigation the Rendered guard allows.
+- [Protocol and local folder](protocol-and-local-folder.md): what the `passbolt://` URLs serve.
+- [Architecture](../architecture/README.md): why the webviews have separate origins.
+- [IPC](../ipc/README.md): what happens after the listeners.

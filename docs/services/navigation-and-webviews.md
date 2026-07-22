@@ -174,3 +174,13 @@ DevTools are controlled by the builder, and keyboard shortcuts by the JavaScript
 | `parse_ipc_payload(payload: &str) -> Option<Result<IpcMessage, serde_json::Error>>` | `None` for an empty or `null` payload, otherwise the `serde_json` parse result. |
 
 Listening on the webview, not the app, means an event is processed only when emitted by the JavaScript of that webview. A parse error is logged at error level.
+
+## Tests
+
+| Test file | Tests |
+|---|---|
+| `src-tauri/tests/services/webview_service.rs` | 8 tests on `build_webview_url`: each webview and mode, the `passbolt` scheme, UUID and domain in the URL. |
+| `src-tauri/tests/services/navigation_service.rs` | 9 tests on the MFA allowlist through `AppState` and `mfa_service`, plus `auth_login_path_detected_as_session_expiry` and `mfa_url_not_detected_as_session_expiry`. |
+| `src-tauri/tests/services/ipc_listener_service.rs` | 7 tests on `parse_ipc_payload`: valid, minimal and full payloads, empty string, missing `topic`, invalid JSON, JSON array. |
+
+`create_webviews`, `harden` and the guards themselves need a running Tauri app and have no automated test.

@@ -43,3 +43,34 @@ sequenceDiagram
 1. `RenderedTopicService::handle` registers the `requestId` as an awaited response, like every request.
 2. `rendered_handlers::handle_rbac_request` also calls `state.ipc.add_pending_request(request_id, "passbolt.rbacs.find-me")`, then forwards to Background.
 3. When Background answers, `background_handlers::handle_response_forward` calls `state.ipc.claim_response(topic)`. If the returned `ClaimedResponse::original_topic` is `passbolt.rbacs.find-me`, it calls `inject_desktop_denies(&mut ipc.message)` before forwarding to Rendered.
+
+## inject_desktop_denies
+
+```rust
+pub fn inject_desktop_denies(message: &mut Option<Value>)
+```
+
+When `message` is a JSON array, for each action in `DESKTOP_DENY_ACTIONS`, the private `add_or_update`:
+
+- finds the entry whose `ui_action.name` equals the action, and sets its `control_function` to `"Deny"`;
+- otherwise appends a new `RbacEntry::new(action, "Deny")`.
+
+Anything else (`None`, an object) is left untouched.
+
+A created entry has random UUIDs for every ID, because no such row exists on the server:
+
+```json
+{
+  "id": "<UUID>",
+  "foreign_id": "<UUID>",
+  "role_id": "<UUID>",
+  "control_function": "Deny",
+  "foreign_model": "UiAction",
+  "action": { "id": "<UUID>", "name": "Mobile.transfer" },
+  "ui_action": { "id": "<UUID>", "name": "Mobile.transfer" }
+}
+```
+
+:::note
+This only hides UI. It is not an authorization boundary: the server still enforces its own RBAC.
+:::

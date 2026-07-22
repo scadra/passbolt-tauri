@@ -74,3 +74,12 @@ A created entry has random UUIDs for every ID, because no such row exists on the
 :::note
 This only hides UI. It is not an authorization boundary: the server still enforces its own RBAC.
 :::
+
+## Tests
+
+| Test file | Tests |
+|---|---|
+| `src-tauri/tests/services/rendered_topic.rs` | `rbac_request_registers_pending_request_for_interception`, `rbac_intercept_lifecycle`. |
+| `src-tauri/tests/services/background_topic.rs` | `response_forward_with_rbac_interception`. |
+
+These tests check the `IpcState` bookkeeping; `inject_desktop_denies` itself has no direct test.

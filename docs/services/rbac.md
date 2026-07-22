@@ -23,3 +23,23 @@ The Rendered webview runs the same React UI as the browser extension. The UI sho
 | `Mobile.transfer` | Account transfer to the mobile app. |
 | `Desktop.transfer` | Account transfer to a desktop app. |
 | `Profil.accountRecovery` | Account recovery in the user profile. |
+
+## How the response is intercepted
+
+```mermaid
+sequenceDiagram
+    participant RV as Rendered
+    participant R as Rust
+    participant BG as Background
+    RV->>R: passbolt.rbacs.find-me with requestId
+    R->>R: ipc.add_request_id and ipc.add_pending_request
+    R->>BG: forward
+    BG->>R: response, topic = requestId
+    R->>R: ipc.claim_response gives original_topic find-me
+    R->>R: rbac_service::inject_desktop_denies
+    R->>RV: forward the modified response
+```
+
+1. `RenderedTopicService::handle` registers the `requestId` as an awaited response, like every request.
+2. `rendered_handlers::handle_rbac_request` also calls `state.ipc.add_pending_request(request_id, "passbolt.rbacs.find-me")`, then forwards to Background.
+3. When Background answers, `background_handlers::handle_response_forward` calls `state.ipc.claim_response(topic)`. If the returned `ClaimedResponse::original_topic` is `passbolt.rbacs.find-me`, it calls `inject_desktop_denies(&mut ipc.message)` before forwarding to Rendered.

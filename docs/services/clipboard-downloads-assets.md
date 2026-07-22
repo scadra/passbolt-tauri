@@ -133,3 +133,10 @@ Behaviour:
 ```
 
 A missing file gives `status: 404`, body `Not found`, `content-type: text/plain`, `encoding: "utf8"`.
+
+## Tests
+
+| Location | Tests |
+|---|---|
+| `src-tauri/src/services/download_service.rs` | 7 inline tests on `sanitize_filename`: normal name, Unix traversal, relative traversal, `..` only, empty string, absolute path, extension kept. |
+| `clipboard_service`, `asset_service` | No dedicated test. |

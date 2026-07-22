@@ -62,3 +62,85 @@ pub fn build_origin(uuid: &str) -> String
 ```
 
 Returns `config::browser_origin(uuid)`: `passbolt://UUID.passbolt.localhost/` on macOS and Linux, `https://passbolt.UUID.passbolt.localhost/` on Windows. The navigation guards compare URLs against it.
+
+## navigation_service
+
+`src-tauri/src/services/navigation_service.rs` mirrors the C# `MainController` navigation handlers of the former Windows app.
+
+### navigate_both_webviews
+
+```rust
+pub fn navigate_both_webviews(app: &AppHandle, state: &AppState, mode: AppMode)
+```
+
+Calls `state.reset_for_navigation()` (ready flags, page-loaded flags, `mfa_active`, pending messages), sets the mode, and navigates Background then Rendered to their `index-MODE.html` with `handlers::navigate_webview`. Used by `auth_service::redirect_to_auth` and `navigate_to_current_mode`.
+
+### navigate_to_current_mode
+
+```rust
+pub fn navigate_to_current_mode(app: &AppHandle, state: &AppState)
+```
+
+Triggered by `passbolt.tab.reload` from Rendered (the retry button of the unexpected-error screen, or **Sign in** after a session expiry). It navigates to `index-MODE.html` rather than reloading, because React Router paths such as `/app/passwords` are not real assets.
+
+### rendered_navigation_starting
+
+```rust
+pub fn rendered_navigation_starting(app: &AppHandle, url: &tauri::Url) -> bool
+```
+
+```mermaid
+flowchart TD
+    A["Rendered wants to navigate to URL"] --> B{"URL starts with Rendered origin?"}
+    B -- yes --> OK["allow"]
+    B -- no --> C{"mfa_active and is_mfa_url?"}
+    C -- no --> D{"path ends with /auth/login?"}
+    D -- yes --> L["auth_service::logout"] --> NO["block"]
+    D -- no --> NO
+    C -- yes --> E{"mfa_active and has_mfa_completed?"}
+    E -- yes --> M["handle_mfa_completed_from_page_load"] --> NO
+    E -- no --> OK
+```
+
+The `/auth/login` branch handles session expiry: the server redirects there, the guard blocks it and logs out.
+
+### background_navigation_starting
+
+```rust
+pub fn background_navigation_starting(app: &AppHandle, url: &tauri::Url) -> bool
+```
+
+Allows only URLs starting with the Background origin. Everything else is blocked and logged as a warning: the private key lives in this webview.
+
+### handle_new_window_requested
+
+```rust
+pub fn handle_new_window_requested(app: &AppHandle, url: &str)
+```
+
+Opens the URL in the system browser with `tauri_plugin_opener` when it is allowlisted; blocks it otherwise. The webview's own new window is always denied.
+
+| List | Match | Entries |
+|---|---|---|
+| `ALLOWED_EXTERNAL_PREFIXES` | prefix | `https://help.passbolt.com/`, `https://www.passbolt.com/` |
+| `ALLOWED_EXTERNAL_EXACT` | exact | `https://en.wikipedia.org/wiki/Phishing` |
+
+The same three URLs are the `opener:allow-open-url` scope of `src-tauri/capabilities/rendered-webview.json`. The JavaScript `externalLinkPolyfill` handles `window.open()` first; this handler mostly catches `target="_blank"` links.
+
+### handle_mfa_completed_from_page_load
+
+```rust
+pub fn handle_mfa_completed_from_page_load(app: &AppHandle, _state: &AppState)
+```
+
+Sets `mfa_active` to false, calls `auth_service::redirect_to_workspace`, and extracts the webview cookies into `CookieState` in an async task. See [MFA](mfa.md).
+
+### handlers::navigate_webview
+
+`src-tauri/src/services/topics/handlers.rs` holds the helper every service navigates with:
+
+```rust
+pub fn navigate_webview(app: &AppHandle, label: &str, url: &str)
+```
+
+It converts the URL with `config::to_navigation_url` (a no-op except on Windows), parses it, and calls `window.navigate`. A missing webview or a navigation error is logged as a warning.

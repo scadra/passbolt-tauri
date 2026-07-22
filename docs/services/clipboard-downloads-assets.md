@@ -140,3 +140,10 @@ A missing file gives `status: 404`, body `Not found`, `content-type: text/plain`
 |---|---|
 | `src-tauri/src/services/download_service.rs` | 7 inline tests on `sanitize_filename`: normal name, Unix traversal, relative traversal, `..` only, empty string, absolute path, extension kept. |
 | `clipboard_service`, `asset_service` | No dedicated test. |
+
+## Related
+
+- [Models](models.md): `ClipboardRequest`, `DownloadRequest`, `FetchResponse`.
+- [Protocol and local folder](protocol-and-local-folder.md): the embedded asset folders.
+- [Webviews](../webviews/README.md): the polyfills that send these topics.
+- [Security](../security/README.md): why secrets avoid the Rendered webview.

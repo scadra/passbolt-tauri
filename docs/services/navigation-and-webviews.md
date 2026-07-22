@@ -144,3 +144,21 @@ pub fn navigate_webview(app: &AppHandle, label: &str, url: &str)
 ```
 
 It converts the URL with `config::to_navigation_url` (a no-op except on Windows), parses it, and calls `window.navigate`. A missing webview or a navigation error is logged as a warning.
+
+## webview_security
+
+`src-tauri/src/services/webview_security.rs`.
+
+```rust
+pub fn harden(window: &WebviewWindow) -> Result<(), String>
+```
+
+Runs platform code through `window.with_webview` between `build()` and `show()`. An error is logged by the caller; the webview is still shown.
+
+| Platform | What `harden` does |
+|---|---|
+| macOS (WKWebView) | `setAllowsBackForwardNavigationGestures(false)`, `setAllowsMagnification(false)`, `setAllowsLinkPreview(false)`, and `disable_wkcontent_view_context_menu`: replaces `menuForEvent:` (returns nil) and `willOpenMenu:withEvent:` (no-op) on the private `WKContentView` class with `class_replaceMethod`, once per process (`std::sync::Once`). |
+| Windows (WebView2) | Nothing yet: a TODO lists `SetIsSwipeNavigationEnabled`, `SetIsPasswordAutosaveEnabled`, `SetAreHostObjectsAllowed`, `SetAreDefaultScriptDialogsEnabled`, `SetAreDefaultContextMenusEnabled`, `SetAreBrowserAcceleratorKeysEnabled`, all to false. |
+| Linux (WebKitGTK) | Nothing yet (debug log). |
+
+DevTools are controlled by the builder, and keyboard shortcuts by the JavaScript `keyboardSecurityPolyfill.js`.

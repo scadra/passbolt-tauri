@@ -169,3 +169,11 @@ Called after MFA by `navigation_service::handle_mfa_completed_from_page_load`, i
 ```bash
 cargo test --manifest-path=src-tauri/Cargo.toml http_fetch_service
 ```
+
+## Related
+
+- [Models](models.md): `HttpFetchRequest` and `FetchResponse`.
+- [Validation helpers](validation.md): `is_trusted_origin`.
+- [MFA](mfa.md): when cookies are copied into and out of the webview.
+- [Webviews](../webviews/README.md): the fetch and cookie polyfills on the JavaScript side.
+- [Security](../security/README.md): SSRF and session isolation.

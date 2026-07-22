@@ -162,3 +162,15 @@ Runs platform code through `window.with_webview` between `build()` and `show()`.
 | Linux (WebKitGTK) | Nothing yet (debug log). |
 
 DevTools are controlled by the builder, and keyboard shortcuts by the JavaScript `keyboardSecurityPolyfill.js`.
+
+## ipc_listener_service
+
+`src-tauri/src/services/ipc_listener_service.rs`.
+
+| Function | Description |
+|---|---|
+| `register_rendered_listener(webview: &WebviewWindow)` | `webview.listen("rendered-ipc-message", ...)`, parses the payload and calls `RenderedTopicService::default().handle`. |
+| `register_background_listener(webview: &WebviewWindow)` | `webview.listen("background-ipc-message", ...)` into `BackgroundTopicService.handle`. |
+| `parse_ipc_payload(payload: &str) -> Option<Result<IpcMessage, serde_json::Error>>` | `None` for an empty or `null` payload, otherwise the `serde_json` parse result. |
+
+Listening on the webview, not the app, means an event is processed only when emitted by the JavaScript of that webview. A parse error is logged at error level.

@@ -154,3 +154,18 @@ pub fn extract_cookies_from_webview(webview: &WebviewWindow, cookie_state: &Cook
 ```
 
 Called after MFA by `navigation_service::handle_mfa_completed_from_page_load`, in an async task. Reads `webview.cookies_for_url(domain)` and stores each name and value. Returns the count, 0 on any error.
+
+## Tests
+
+19 inline tests in `src-tauri/src/services/http_fetch_service.rs`:
+
+| Group | Tests |
+|---|---|
+| Classification | `test_classify_trusted_domain`, `test_classify_pwnedpasswords`, `test_classify_pwnedpasswords_without_account`, `test_classify_unknown_host_is_refused`, `test_classify_lookalike_host_is_refused`, `test_classify_without_trusted_domain_is_refused` |
+| Cookies and headers | `test_session_cookies_go_to_the_trusted_domain`, `test_session_cookies_never_go_to_pwnedpasswords`, `test_all_headers_are_forwarded_to_the_trusted_domain`, `test_credential_headers_are_not_forwarded_to_pwnedpasswords`, `test_cookies_of_the_trusted_domain_are_stored`, `test_cookies_of_pwnedpasswords_are_ignored` |
+| Origins | `test_same_origin_ignores_the_path`, `test_same_origin_treats_the_default_port_as_explicit`, `test_another_host_is_another_origin`, `test_another_scheme_is_another_origin`, `test_another_port_is_another_origin` |
+| Redirects | `test_a_redirection_to_another_origin_is_not_followed`, `test_a_redirection_on_the_same_origin_is_followed`: each starts local `TcpListener` servers on `127.0.0.1:0` serving canned responses. |
+
+```bash
+cargo test --manifest-path=src-tauri/Cargo.toml http_fetch_service
+```

@@ -83,3 +83,9 @@ This only hides UI. It is not an authorization boundary: the server still enforc
 | `src-tauri/tests/services/background_topic.rs` | `response_forward_with_rbac_interception`. |
 
 These tests check the `IpcState` bookkeeping; `inject_desktop_denies` itself has no direct test.
+
+## Related
+
+- [Models](models.md): `RbacEntry` and `RbacAction`.
+- [Application state](state.md): `IpcState::claim_response` and pending requests.
+- [IPC](../ipc/README.md): request and response correlation.

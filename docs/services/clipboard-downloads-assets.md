@@ -46,3 +46,50 @@ A secret copied this way goes from Background to Rust to the OS clipboard: it ne
 :::note
 `passbolt.clipboard.copy-temporarily` and `passbolt.clipboard.cancel-content-flush` are declared in `ClipboardTopics` but have no Rust handler: they are forwarded to Background like any other topic.
 :::
+
+## download_service
+
+`src-tauri/src/services/download_service.rs` saves a file to the user's Downloads folder without a dialog, like the former Windows `DownloadService`.
+
+```rust
+pub fn download(content: &str, filename: &str)
+```
+
+| Parameter | Description |
+|---|---|
+| `content` | A data URL, `data:MIME;base64,BASE64`. Everything after the first comma is decoded; without a comma the whole string is decoded. |
+| `filename` | The suggested name, for example `passbolt-export-2026-04-22.csv`. |
+
+Steps:
+
+1. Decode the base64 with `base64::engine::general_purpose::STANDARD`.
+2. Find the folder with `dirs::download_dir()`.
+3. Sanitise the name with `sanitize_filename`.
+4. Pick a free path with `unique_path`.
+5. Write with `std::fs::write`.
+
+Every failure (decode, no Downloads folder, write) is a warning log; the function returns nothing and no answer is sent to the webview.
+
+### sanitize_filename
+
+Keeps only the last path component (`Path::file_name`, which handles `/` and `\`), removes any remaining `..`, and falls back to `download` when the result is empty or `.`.
+
+| Input | Output |
+|---|---|
+| `passbolt-export.csv` | `passbolt-export.csv` |
+| `../../../etc/passwd` | `passwd` |
+| `/etc/passwd` | `passwd` |
+| `..` | `download` |
+| empty | `download` |
+
+### unique_path
+
+Appends ` (1)` to ` (99)` before the extension when the file exists: `export.csv`, `export (1).csv`, `export (2).csv`. After 99 collisions it returns the original path, which is then overwritten.
+
+### Topic
+
+`passbolt.background.download-file` (`config::BACKGROUND_DOWNLOAD_FILE`), a reserved topic Rendered may not send. The payload is a `DownloadRequest`; `filename` defaults to `download`.
+
+```json
+{ "filename": "passbolt-export.kdbx", "content": "data:application/octet-stream;base64,A9mimmf7S7UAAAMAAh..." }
+```

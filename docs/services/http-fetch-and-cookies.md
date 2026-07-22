@@ -122,3 +122,35 @@ The origin of a request is checked once, on the URL Background gave. The policy 
 | `clear()` | Called by `auth_service::logout`. |
 
 The jar holds names and values only: no domain, path or expiry. It is never written to disk and dies with the process.
+
+## cookie_service
+
+`src-tauri/src/services/cookie_service.rs` moves cookies between `CookieState` and the webviews.
+
+### get_cookie
+
+```rust
+pub fn get_cookie(cookies: &CookieState, name: &str) -> Option<String>
+```
+
+Triggered by `passbolt.background.get-cookie`. The Background cookie polyfill sends the cookie name (a string, possibly in a one-element array). `handle_get_cookie` answers on `requestId` with `IpcMessage::success` carrying the value, or JSON `null` when absent. Without `requestId` there is no answer.
+
+```json
+{ "topic": "<REQUEST_ID>", "status": "SUCCESS", "requestId": "<REQUEST_ID>", "message": "csrf-token-value", "withMultipleParam": false }
+```
+
+### inject_cookies_into_webview
+
+```rust
+pub fn inject_cookies_into_webview(webview: &WebviewWindow, cookies: &CookieState, domain: &str)
+```
+
+Called by `auth_service::require_mfa` before Rendered navigates to the MFA page. Strips `https://` or `http://` from the domain, then sets each cookie with path `/`, `secure`, `http_only` and `SameSite::Strict`. A failure is logged per cookie.
+
+### extract_cookies_from_webview
+
+```rust
+pub fn extract_cookies_from_webview(webview: &WebviewWindow, cookie_state: &CookieState, domain: &str) -> usize
+```
+
+Called after MFA by `navigation_service::handle_mfa_completed_from_page_load`, in an async task. Reads `webview.cookies_for_url(domain)` and stores each name and value. Returns the count, 0 on any error.

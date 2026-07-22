@@ -93,3 +93,43 @@ Appends ` (1)` to ` (99)` before the extension when the file exists: `export.csv
 ```json
 { "filename": "passbolt-export.kdbx", "content": "data:application/octet-stream;base64,A9mimmf7S7UAAAMAAh..." }
 ```
+
+## asset_service
+
+`src-tauri/src/services/asset_service.rs` serves embedded Rendered files over IPC, because WKWebView blocks `fetch()` on the `passbolt://` scheme. The Rendered fetch polyfill uses it, for example for locale JSON files.
+
+```rust
+pub fn resolve_asset(asset_path: &str) -> FetchResponse
+```
+
+| Parameter | Description |
+|---|---|
+| `asset_path` | A path relative to `apps/rendered-webview/dist`, for example `locales/en-UK/common.json`. |
+
+Behaviour:
+
+- `is_safe_path` rejects an empty path, a path containing `..` and an absolute path (leading `/`): the answer is `FetchResponse::not_found()`.
+- `resolve_rendered_asset` looks the path up in `RenderedDistAssets`, then retries `locales/X` as `locales/passbolt-X`.
+- The MIME type comes from `protocol_service::mime_type_for_path`.
+- Text types (`text/*`, `application/json`, `application/javascript`) are returned as UTF-8 with `encoding: "utf8"`; invalid UTF-8 falls back to base64. Every other type is base64 with `encoding: "base64"`.
+
+### Topic
+
+`passbolt.rendered.asset-fetch` (`config::RENDERED_ASSET_FETCH`) from Rendered. `handle_asset_fetch` requires a `requestId` and answers with `IpcMessage::success`, whatever the status:
+
+```json
+{
+  "topic": "<REQUEST_ID>",
+  "status": "SUCCESS",
+  "requestId": "<REQUEST_ID>",
+  "withMultipleParam": false,
+  "message": {
+    "status": 200,
+    "headers": { "content-type": "application/json" },
+    "body": "{\"hello\":\"Hello\"}",
+    "encoding": "utf8"
+  }
+}
+```
+
+A missing file gives `status: 404`, body `Not found`, `content-type: text/plain`, `encoding: "utf8"`.

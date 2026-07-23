@@ -38,3 +38,7 @@ pub fn reset_for_navigation(&self)
 ```
 
 Calls `navigation.reset_ready_flags()` and `ipc.clear_pending_messages()`. Every mode transition goes through it: `redirect_to_workspace`, `navigate_both_webviews`, `rollback_import`.
+
+## AppMode
+
+`state/app_mode.rs`: `Import`, `Auth`, `Workspace`. The default mode is `Import`; `main.rs` sets the boot mode from the keyring.

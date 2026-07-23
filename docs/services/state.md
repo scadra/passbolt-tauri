@@ -103,3 +103,15 @@ Documented with their services:
 
 - `CookieState` in [HTTP fetch and cookies](http-fetch-and-cookies.md).
 - `CredentialCache` in [Keyring and credentials](keyring-and-credentials.md).
+
+## Who writes what
+
+| Service | `ipc` | `navigation` | `auth` | `cookies` | `credentials` |
+|---|---|---|---|---|---|
+| `auth_service` | `add_request_id` | mode, `mfa_active`, `import_pending`, reset | set, take | read (inject) | read, fill from keyring |
+| `account_service` | `add_pending_request` | domain, mode, `import_pending`, reset | none | none | set |
+| `navigation_service` | clear (reset) | mode, `mfa_active`, reset | none | write (extract) | none |
+| `http_fetch_service` | none | read domain | none | read, write | none |
+| `cookie_service` | none | none | none | read, write | none |
+| `background_handlers::handle_rotate_key` | none | none | none | none | `replace_private_key` |
+| `protocol_service` | none | read UUIDs and domain | none | none | none |

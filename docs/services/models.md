@@ -158,3 +158,28 @@ Payload of `passbolt.http.fetch`. Deserialize only.
   "body": "{\"data\":{}}"
 }
 ```
+
+## FetchResponse
+
+The response of `passbolt.http.fetch` and `passbolt.rendered.asset-fetch`, in `models/fetch_response.rs`. Serialize only.
+
+| Field | Type | JSON name | Notes |
+|---|---|---|---|
+| `status` | `u16` | `status` | HTTP status. |
+| `headers` | `HashMap<String, String>` | `headers` | Lower-case names from `reqwest`. |
+| `body` | `String` | `body` | Text, or base64 for binary assets. |
+| `encoding` | `Option<String>` | `encoding` | `utf8` or `base64`; omitted when `None`. |
+
+| Constructor | Status | Headers | Body | Encoding |
+|---|---|---|---|---|
+| `new(status, headers, body)` | given | given | given | none |
+| `ok_with_encoding(body, content_type, encoding)` | 200 | `content-type` | given | given |
+| `not_found()` | 404 | `content-type: text/plain` | `Not found` | `utf8` |
+| `error(status, message)` | given | empty | message | none |
+| `preflight()` | 200 | `access-control-allow-origin: *`, `access-control-allow-credentials: true`, `access-control-allow-methods: DELETE, POST, GET, OPTIONS, PUT`, `access-control-allow-headers: Content-Type, Authorization, X-Requested-With, x-csrf-token` | empty | none |
+
+`into_value(self) -> serde_json::Value` serialises it for `IpcMessage::success`; on failure it returns `{"status": 500, "headers": {}, "body": "Response serialization error"}`.
+
+```json
+{ "status": 403, "headers": {}, "body": "Unauthorized domain: https://attacker.example/" }
+```

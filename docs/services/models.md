@@ -183,3 +183,14 @@ The response of `passbolt.http.fetch` and `passbolt.rendered.asset-fetch`, in `m
 ```json
 { "status": 403, "headers": {}, "body": "Unauthorized domain: https://attacker.example/" }
 ```
+
+## ClipboardRequest
+
+Payload of `passbolt.clipboard.copy` and `passbolt.background.clipboard-set-text`. An untagged enum: Deserialize only.
+
+| Variant | JSON |
+|---|---|
+| `Plain(String)` | `"text to copy"` |
+| `Structured { text: String }` | `{"text": "text to copy"}` |
+
+`text(&self) -> &str` returns the text of either variant.

@@ -207,3 +207,24 @@ Payload of `passbolt.background.download-file`. Deserialize only.
 ```json
 { "filename": "passbolt-export.csv", "content": "data:text/csv;base64,bmFtZSx1c2VybmFtZQ==" }
 ```
+
+## RbacEntry and RbacAction
+
+An RBAC row in the shape of `passbolt.rbacs.find-me`, created by `rbac_service`. Serialize only.
+
+| `RbacEntry` field | Type |
+|---|---|
+| `id` | `String` |
+| `foreign_id` | `String` |
+| `role_id` | `String` |
+| `control_function` | `String` (`Deny` or `Allow`) |
+| `foreign_model` | `String`, always `UiAction` from `new` |
+| `action` | `RbacAction` |
+| `ui_action` | `RbacAction` |
+
+| `RbacAction` field | Type |
+|---|---|
+| `id` | `String` |
+| `name` | `String` |
+
+`RbacEntry::new(ui_action_name, control_function)` fills every ID with a new UUID v4. See [RBAC](rbac.md) for an example.

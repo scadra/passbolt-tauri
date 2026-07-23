@@ -235,3 +235,9 @@ An RBAC row in the shape of `passbolt.rbacs.find-me`, created by `rbac_service`.
 |---|---|
 | `src-tauri/tests/models/ipc_message.rs` | 6 tests: `new_message_has_only_topic`, `success_response_carries_request_id_as_topic`, `error_response_has_error_status`, `deserializes_camel_case_fields_from_js`, `deserializes_minimal_payload_without_optional_fields`, `serialization_omits_none_fields`. |
 | `src-tauri/tests/models/messaging.rs` | 8 tests on `AllowedTopics`: module and native topics allowed, unknown rejected, Rendered may send its own topics but not pass for Rust or Background, reserved topics stay known. |
+
+## Related
+
+- [Application state](state.md): where these models are kept.
+- [IPC](../ipc/README.md): the envelope on the wire.
+- [Keyring and credentials](keyring-and-credentials.md): how the account models are stored.

@@ -122,3 +122,9 @@ Documented with their services:
 |---|---|
 | `src-tauri/tests/state/app_state.rs` | 14 tests: one-shot request IDs, pending request lifecycle, ordered drain, passphrase take, modes, trusted domain, `reset_for_navigation`, `import_pending`, `claim_response` with and without topic, unknown request, one-shot Background requests, the two request directions kept apart. |
 | `src-tauri/tests/state/credential_cache.rs` | 7 tests, see [Keyring and credentials](keyring-and-credentials.md). |
+
+## Related
+
+- [IPC](../ipc/README.md): how `IpcState` correlates requests and responses.
+- [Authentication and account](auth-and-account.md): the mode transitions.
+- [Models](models.md): `IpcMessage`, buffered in `pending_messages`.

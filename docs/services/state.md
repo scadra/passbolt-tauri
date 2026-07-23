@@ -115,3 +115,10 @@ Documented with their services:
 | `cookie_service` | none | none | none | read, write | none |
 | `background_handlers::handle_rotate_key` | none | none | none | none | `replace_private_key` |
 | `protocol_service` | none | read UUIDs and domain | none | none | none |
+
+## Tests
+
+| Test file | Tests |
+|---|---|
+| `src-tauri/tests/state/app_state.rs` | 14 tests: one-shot request IDs, pending request lifecycle, ordered drain, passphrase take, modes, trusted domain, `reset_for_navigation`, `import_pending`, `claim_response` with and without topic, unknown request, one-shot Background requests, the two request directions kept apart. |
+| `src-tauri/tests/state/credential_cache.rs` | 7 tests, see [Keyring and credentials](keyring-and-credentials.md). |

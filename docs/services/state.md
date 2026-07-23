@@ -87,3 +87,12 @@ Calls `navigation.reset_ready_flags()` and `ipc.clear_pending_messages()`. Every
 Each field has a getter and a setter (`is_*`/`set_*`, `get_*`/`set_*`). `reset_ready_flags()` sets both ready flags, both page-loaded flags and `mfa_active` to false.
 
 The `*_ready` flags mean the JavaScript app has mounted its listeners. The `*_page_loaded` flags mean the native webview finished loading the page, which makes `emit_to` safe on macOS.
+
+## AuthState
+
+| Method | Description |
+|---|---|
+| `set_passphrase(passphrase: String)` | Stores it as `Zeroizing<String>`. |
+| `take_passphrase() -> Option<Zeroizing<String>>` | One-shot: the value is moved out and wiped when the caller drops it. |
+
+The passphrase is written by `after_login` and `require_mfa` and read by `deliver_cached_passphrase`. It is never persisted.

@@ -194,3 +194,16 @@ Payload of `passbolt.clipboard.copy` and `passbolt.background.clipboard-set-text
 | `Structured { text: String }` | `{"text": "text to copy"}` |
 
 `text(&self) -> &str` returns the text of either variant.
+
+## DownloadRequest
+
+Payload of `passbolt.background.download-file`. Deserialize only.
+
+| Field | Type | Default |
+|---|---|---|
+| `filename` | `String` | `download` |
+| `content` | `String` | required, a data URL |
+
+```json
+{ "filename": "passbolt-export.csv", "content": "data:text/csv;base64,bmFtZSx1c2VybmFtZQ==" }
+```

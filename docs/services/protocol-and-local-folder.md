@@ -114,3 +114,10 @@ The Passbolt server is never in `connect-src`: all API traffic goes through `pas
 :::caution
 `src-tauri/tests/services/protocol_service.rs`, `src-tauri/tests/services/webview_service.rs` and `src-tauri/tests/security.rs` still write hosts as `.passbolt.local`, while `config::DOMAIN_SUFFIX` is now `.passbolt.localhost`. Several of their URL assertions and expected status codes no longer match the code (a host ending in `.passbolt.local` now gets `403 Invalid domain`); see [Rust test suite](testing.md).
 :::
+
+## Related
+
+- [Navigation and webviews](navigation-and-webviews.md): the URLs built for each mode.
+- [Clipboard, downloads and assets](clipboard-downloads-assets.md): `asset_service`, which reads the same embedded folder.
+- [Architecture](../architecture/README.md): content serving and modes.
+- [Security](../security/README.md): the reasoning behind each CSP directive.

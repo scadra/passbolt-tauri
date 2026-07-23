@@ -65,3 +65,40 @@ Embedded files get `Cache-Control: public, max-age=31536000, immutable`; a missi
 |---|---|
 | `handle_protocol_request(url, _mode, trusted_domain, isolation_schema, background_uuid, rendered_uuid)` | The same checks without `AppState`, for the tests. |
 | `mime_type_for_path(path) -> &'static str` | Extension to MIME: `js`, `css`, `html`, `json`, `woff2`, `woff`, `ttf`, `png`, `jpg`/`jpeg`, `svg`, `ico`, `map`; else `application/octet-stream`. Also used by `asset_service`. |
+
+## local_folder_service
+
+`src-tauri/src/services/local_folder_service.rs` builds the index page and its CSP.
+
+```rust
+pub enum WebviewTarget { Rendered, Background }
+
+pub struct IndexContext<'a> {
+    pub target: &'a WebviewTarget,
+    pub mode: &'a AppMode,
+    pub uuid: &'a str,
+    pub trusted_domain: Option<&'a str>,
+    pub isolation_schema: Option<&'a str>,
+}
+
+pub fn generate_index_html(ctx: &IndexContext) -> String;
+pub fn generate_csp(ctx: &IndexContext) -> String;
+```
+
+The generated page has the CSP in a `meta` tag (and `protocol_service` also sends it as a header), a `meta name="instance-uuid"`, a style that hides the `#__tauri_isolation__` iframe, and the bundle `dist/rendered-MODE.js` or `dist/background-MODE.js`. Rendered also gets `src/js/Stylesheet.js` with `data-file` set to `ext_authentication.min.css` (import, auth) or `ext_app.min.css` (workspace).
+
+### CSP directives
+
+`BASE` is the browser-visible asset base, `passbolt://UUID.passbolt.localhost/apps/WEBVIEW_DIR/` (on Windows `https://passbolt.UUID.passbolt.localhost/...`). `IPC` is `config::ipc_connect_src()`: the `plugin:event|listen`, `emit` and `unlisten` URLs on `ipc://localhost` (`https://ipc.localhost` on Windows).
+
+| Directive | Rendered | Background |
+|---|---|---|
+| `default-src`, `base-uri`, `object-src`, `form-action` | `'none'` | `'none'` |
+| `frame-src` | isolation iframe, when a schema exists | same |
+| `script-src` | `BASE` | `BASE` |
+| `style-src` | `'self' 'unsafe-inline' BASEdist/themes/` | `'unsafe-inline'` |
+| `font-src` | `BASEfonts/` | not set |
+| `img-src` | import: `BASEimg/`; auth: plus the trusted domain; workspace: plus the domain, `data:` and `blob:` | not set |
+| `connect-src` | import: `IPC`; auth and workspace: `IPC` plus the webview origin | `IPC` plus the webview origin |
+
+The Passbolt server is never in `connect-src`: all API traffic goes through `passbolt.http.fetch`.

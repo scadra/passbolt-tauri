@@ -138,3 +138,23 @@ Payload of `passbolt.auth.redirect-to-mfa`. Deserialize only.
 ```json
 { "passphrase": "<PASSPHRASE>", "provider": "yubikey" }
 ```
+
+## HttpFetchRequest
+
+Payload of `passbolt.http.fetch`. Deserialize only.
+
+| Field | Type | Default |
+|---|---|---|
+| `url` | `String` | required |
+| `method` | `String` | `GET` |
+| `headers` | `HashMap<String, String>` | empty |
+| `body` | `Option<String>` | `None` |
+
+```json
+{
+  "url": "https://passbolt.example.com/auth/login.json?api-version=v2",
+  "method": "POST",
+  "headers": { "Content-Type": "application/json", "X-CSRF-Token": "<TOKEN>" },
+  "body": "{\"data\":{}}"
+}
+```

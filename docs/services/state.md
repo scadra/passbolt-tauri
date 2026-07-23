@@ -42,3 +42,28 @@ Calls `navigation.reset_ready_flags()` and `ipc.clear_pending_messages()`. Every
 ## AppMode
 
 `state/app_mode.rs`: `Import`, `Auth`, `Workspace`. The default mode is `Import`; `main.rs` sets the boot mode from the keyring.
+
+## IpcState
+
+| Field | Type | Purpose |
+|---|---|---|
+| `request_ids` | `Mutex<HashMap<String, Instant>>` | Requests from Rendered (and `send_account_kit`) awaiting a Background response. |
+| `background_request_ids` | `Mutex<HashMap<String, Instant>>` | Requests from Background (passphrase prompt, move strategy) awaiting the user's answer in Rendered. |
+| `pending_requests` | `Mutex<HashMap<String, String>>` | Request ID to original topic, for responses that need post-processing. |
+| `pending_messages` | `Mutex<Vec<IpcMessage>>` | Messages for Rendered buffered while it is not ready. |
+
+`REQUEST_ID_TTL_SECONDS` is 1800 (30 minutes): long imports, shares and group updates can take minutes.
+
+| Method | Description |
+|---|---|
+| `add_request_id(id)` | Removes expired IDs, then registers `id` with the current time. |
+| `proceed_request_id(id) -> bool` | One-shot removal; true if it was present. |
+| `claim_response(id) -> Option<ClaimedResponse>` | `proceed_request_id`, then removes and returns the pending topic in `ClaimedResponse { original_topic }`. `None` for an unknown, expired or already answered ID. |
+| `add_background_request_id(id)` | Removes expired entries, then registers. |
+| `proceed_background_request_id(id) -> bool` | One-shot removal. |
+| `add_pending_request(request_id, topic)` | Used for `passbolt.rbacs.find-me` and `passbolt.background.save-account`. |
+| `has_pending_request`, `get_pending_request`, `remove_pending_request` | Lookups, used by tests. |
+| `take_pending_request_by_topic(topic) -> Option<String>` | Removes the first entry whose value is `topic` and returns its request ID. Used to resolve the save-account promise. |
+| `push_pending_message(msg)`, `drain_pending_messages()`, `clear_pending_messages()` | The Rendered buffer. |
+
+`ClaimedResponse` is re-exported from `state/mod.rs`. The routing that uses these methods is described in [IPC](../ipc/README.md).

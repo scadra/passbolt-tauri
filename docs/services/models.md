@@ -112,3 +112,16 @@ The anti-phishing token shown on the login screen.
   "locale": "en-UK"
 }
 ```
+
+## AccountSecret
+
+The passphrase-encrypted private key, stored as `account-secret`. Derives `Zeroize` and `ZeroizeOnDrop`: dropping it, or setting an `Option<AccountSecret>` to `None`, wipes the key.
+
+| Field | Type | JSON name |
+|---|---|---|
+| `user_id` | `String` | `user_id` |
+| `user_private_armored_key` | `String` | `user_private_armored_key` |
+
+```json
+{ "user_id": "<UUID>", "user_private_armored_key": "-----BEGIN PGP PRIVATE KEY BLOCK-----..." }
+```

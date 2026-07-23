@@ -96,3 +96,10 @@ The `*_ready` flags mean the JavaScript app has mounted its listeners. The `*_pa
 | `take_passphrase() -> Option<Zeroizing<String>>` | One-shot: the value is moved out and wiped when the caller drops it. |
 
 The passphrase is written by `after_login` and `require_mfa` and read by `deliver_cached_passphrase`. It is never persisted.
+
+## CookieState and CredentialCache
+
+Documented with their services:
+
+- `CookieState` in [HTTP fetch and cookies](http-fetch-and-cookies.md).
+- `CredentialCache` in [Keyring and credentials](keyring-and-credentials.md).

@@ -70,3 +70,45 @@ The topic whitelist, in `models/messaging.rs`.
 | `is_allowed_from_rendered(topic)` | `is_allowed` and not reserved. |
 
 `RenderedTopicService` owns one instance. The full lists and their rationale are in [IPC](../ipc/README.md).
+
+## AccountMetadata
+
+Public account information, stored as the `account-metadata` keyring entry and sent to Background as `accountMetaData`.
+
+| Field | Type | JSON name |
+|---|---|---|
+| `domain` | `String` | `domain` |
+| `user_id` | `String` | `user_id` |
+| `username` | `String` | `username` |
+| `first_name` | `String` | `first_name` |
+| `last_name` | `String` | `last_name` |
+| `security_token` | `SecurityToken` | `security_token` |
+| `server_public_armored_key` | `String` | `server_public_armored_key` |
+| `user_public_armored_key` | `String` | `user_public_armored_key` |
+| `theme` | `Option<String>` | `theme` |
+| `locale` | `Option<String>` | `locale` |
+
+### SecurityToken
+
+The anti-phishing token shown on the login screen.
+
+| Field | Type | JSON name |
+|---|---|---|
+| `code` | `String` | `code` |
+| `color` | `String` | `color` |
+| `text_color` | `String` | `textcolor` (also reads `textColor`) |
+
+```json
+{
+  "domain": "https://passbolt.example.com",
+  "user_id": "<UUID>",
+  "username": "ada@passbolt.example.com",
+  "first_name": "Ada",
+  "last_name": "Lovelace",
+  "security_token": { "code": "ABC", "color": "#ff0000", "textcolor": "#ffffff" },
+  "server_public_armored_key": "-----BEGIN PGP PUBLIC KEY BLOCK-----...",
+  "user_public_armored_key": "-----BEGIN PGP PUBLIC KEY BLOCK-----...",
+  "theme": "default",
+  "locale": "en-UK"
+}
+```

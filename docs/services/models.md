@@ -53,3 +53,20 @@ pub fn unwrap_ipc_array(value: &serde_json::Value) -> &serde_json::Value
 ```
 
 The JavaScript `IPCHandler.request()` wraps arguments in an array. This returns the first element of an array (or the array itself when empty), and any other value unchanged. Used by `save_account` and the clipboard, download, cookie, HTTP fetch and asset handlers.
+
+## AllowedTopics
+
+The topic whitelist, in `models/messaging.rs`.
+
+| Field | Content |
+|---|---|
+| `topics: HashSet<String>` | The `values()` of the 33 `define_topics!` modules, plus 21 native topics from `config.rs`. |
+| `reserved_topics: HashSet<String>` | 22 known topics Rendered may not send, such as `passbolt.background.save-account`, `passbolt.background.store-passphrase`, `passbolt.http.fetch`, `passbolt.auth.after-login`, `passbolt.auth.redirect-to-mfa` and the three `passbolt.background.localstorage-*` topics. |
+
+| Method | Returns |
+|---|---|
+| `AllowedTopics::new()` / `default()` | Builds both sets. |
+| `is_allowed(topic)` | `topic` is in `topics`. |
+| `is_allowed_from_rendered(topic)` | `is_allowed` and not reserved. |
+
+`RenderedTopicService` owns one instance. The full lists and their rationale are in [IPC](../ipc/README.md).

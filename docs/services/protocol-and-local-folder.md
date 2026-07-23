@@ -102,3 +102,15 @@ The generated page has the CSP in a `meta` tag (and `protocol_service` also send
 | `connect-src` | import: `IPC`; auth and workspace: `IPC` plus the webview origin | `IPC` plus the webview origin |
 
 The Passbolt server is never in `connect-src`: all API traffic goes through `passbolt.http.fetch`.
+
+## Tests
+
+| Test file | Tests |
+|---|---|
+| `src-tauri/tests/services/protocol_service.rs` | 14 tests: index routing for both webviews, dist routing, MIME types, path traversal, unknown UUID, invalid domain, missing file. |
+| `src-tauri/tests/services/local_folder_service.rs` | 29 tests: bundle per webview and mode, doctype, charset, `instance-uuid`, isolation `frame-src`, IPC in every `connect-src`, no API domain in `connect-src`, `img-src` per mode, `default-src 'none'`, `form-action 'none'`, `script-src`, `style-src`, `font-src`. |
+| `src-tauri/tests/security.rs` | 3 tests on domain suffix and path traversal strings. |
+
+:::caution
+`src-tauri/tests/services/protocol_service.rs`, `src-tauri/tests/services/webview_service.rs` and `src-tauri/tests/security.rs` still write hosts as `.passbolt.local`, while `config::DOMAIN_SUFFIX` is now `.passbolt.localhost`. Several of their URL assertions and expected status codes no longer match the code (a host ending in `.passbolt.local` now gets `403 Invalid domain`); see [Rust test suite](testing.md).
+:::

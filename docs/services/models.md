@@ -125,3 +125,16 @@ The passphrase-encrypted private key, stored as `account-secret`. Derives `Zeroi
 ```json
 { "user_id": "<UUID>", "user_private_armored_key": "-----BEGIN PGP PRIVATE KEY BLOCK-----..." }
 ```
+
+## MfaRequest
+
+Payload of `passbolt.auth.redirect-to-mfa`. Deserialize only.
+
+| Field | Type | Default |
+|---|---|---|
+| `passphrase` | `Option<Zeroizing<String>>` | `None` |
+| `provider` | `String` | `totp` |
+
+```json
+{ "passphrase": "<PASSPHRASE>", "provider": "yubikey" }
+```

@@ -67,3 +67,23 @@ Calls `navigation.reset_ready_flags()` and `ipc.clear_pending_messages()`. Every
 | `push_pending_message(msg)`, `drain_pending_messages()`, `clear_pending_messages()` | The Rendered buffer. |
 
 `ClaimedResponse` is re-exported from `state/mod.rs`. The routing that uses these methods is described in [IPC](../ipc/README.md).
+
+## NavigationState
+
+| Field | Default | Set by |
+|---|---|---|
+| `background_ready` | false | `handle_background_ready` |
+| `rendered_ready` | false | `handle_rendered_ready` |
+| `background_page_loaded` | false | `on_page_load` of Background |
+| `rendered_page_loaded` | false | `on_page_load` of Rendered |
+| `current_mode` | `Import` | `main.rs`, `auth_service`, `account_service`, `navigation_service` |
+| `trusted_domain` | `None` | `main.rs` and `save_account` (from `metadata.domain`); cleared by `rollback_import` |
+| `isolation_schema` | `None` | `main.rs`, from `context.pattern()` |
+| `background_uuid` | a UUID v4 | at construction, never changed |
+| `rendered_uuid` | a UUID v4 | at construction, never changed |
+| `mfa_active` | false | `require_mfa` (true), `handle_mfa_completed_from_page_load` and `reset_ready_flags` (false) |
+| `import_pending` | false | `save_account` (true), `mark_signed_in` and `rollback_import` (false) |
+
+Each field has a getter and a setter (`is_*`/`set_*`, `get_*`/`set_*`). `reset_ready_flags()` sets both ready flags, both page-loaded flags and `mfa_active` to false.
+
+The `*_ready` flags mean the JavaScript app has mounted its listeners. The `*_page_loaded` flags mean the native webview finished loading the page, which makes `emit_to` safe on macOS.

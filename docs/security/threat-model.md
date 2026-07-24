@@ -52,3 +52,17 @@ flowchart LR
   BTS --- MEM
   BTS --- KR
 ```
+
+## What each webview can and cannot do
+
+| Capability | Rendered webview | Background webview |
+|---|---|---|
+| Visible | Yes, the `Passbolt` window | No, `visible(false)` and `skip_taskbar(true)` |
+| Holds the private key | No | Yes, received with `passbolt.account.set-current` |
+| Holds the passphrase | Only while the user types it, then sends it to Background | Yes, in the browser extension's session storage after `passbolt.background.store-passphrase` |
+| Network access | None: `connect-src` lists the IPC endpoints and its own origin only | None directly. HTTPS requests go through `passbolt.http.fetch` to Rust |
+| Topics it may send to Rust | Any whitelisted topic except the reserved ones | Any topic: Rust handles native ones and forwards responses whose UUID is claimed |
+| Tauri commands | `plugin:event\|emit`, `listen`, `unlisten` and `plugin:opener\|open_url`, filtered by the isolation hook | Same hook, but its capability grants no opener permission |
+| Navigation | Its own origin, plus the MFA pages of the trusted domain while MFA is active | Its own origin only |
+| New windows | Denied; whitelisted URLs open in the system browser | Denied |
+| Clipboard, downloads, keyring | Through Background only | Through native topics handled in Rust |

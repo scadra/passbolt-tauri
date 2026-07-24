@@ -82,3 +82,10 @@ flowchart LR
 | Secrets linger in memory | `Zeroizing` and `ZeroizeOnDrop` | One-shot `take_passphrase` |
 | Secrets end up in logs | `describeMessage` in both `IPCHandler.js` | Cookie names and body sizes only in Rust debug logs |
 
+
+## Related
+
+- [Webview isolation](webview-isolation.md)
+- [IPC whitelisting and response interception](ipc-whitelisting.md)
+- [Secrets lifecycle](secrets-lifecycle.md)
+- [Architecture](../architecture/README.md)

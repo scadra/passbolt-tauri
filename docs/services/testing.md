@@ -18,3 +18,15 @@ This page explains how the Rust tests are organised, what they cover and how to 
 ```bash
 cargo test --manifest-path=src-tauri/Cargo.toml
 ```
+
+## 2. Run one test or one group
+
+Cargo filters by substring of the test path.
+
+```bash
+cargo test --manifest-path=src-tauri/Cargo.toml request_id_is_consumed_on_first_use
+cargo test --manifest-path=src-tauri/Cargo.toml http_fetch_service
+cargo test --manifest-path=src-tauri/Cargo.toml --test state
+```
+
+`--test NAME` runs one integration test binary: `models`, `security`, `services` or `state`. `--lib` runs only the inline unit tests.

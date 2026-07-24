@@ -97,3 +97,12 @@ That is 157 integration tests and 59 unit tests, 216 `#[test]` functions in tota
 - **Pure functions first.** URL, MFA, CSP, packet parsing and filename logic are pure and tested directly.
 - **Real dependencies where cheap.** The keyring tests use `KeyringService::new("com.passbolt.test.NAME")` and clean up with `remove_account`; the redirect tests start `TcpListener` servers on `127.0.0.1:0`.
 - **Test names read as sentences**, with a doc comment explaining the security property, for example `rendered_may_not_pass_for_background` or `authentication_error_keeps_an_established_account`.
+
+## Not covered
+
+- `webview_service::create_webviews`, `webview_security::harden`, the navigation guards themselves, and `ipc_listener_service` registration: they need a live webview.
+- `clipboard_service`, `asset_service`, `cookie_service`, `settings_service::apply_vault_write`, and `rbac_service::inject_desktop_denies` have no direct test.
+
+:::caution
+`tests/services/protocol_service.rs`, `tests/services/webview_service.rs` and `tests/security.rs` still build hosts with `.passbolt.local`, while `config::DOMAIN_SUFFIX` is `.passbolt.localhost`. `build_webview_url` now returns `.passbolt.localhost` URLs and `handle_protocol_request` answers `403 Invalid domain` for a `.passbolt.local` host, so expect failures in those files until the fixtures are updated.
+:::

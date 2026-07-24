@@ -66,3 +66,19 @@ flowchart LR
 | Navigation | Its own origin, plus the MFA pages of the trusted domain while MFA is active | Its own origin only |
 | New windows | Denied; whitelisted URLs open in the system browser | Denied |
 | Clipboard, downloads, keyring | Through Background only | Through native topics handled in Rust |
+
+## Threats and the layer that answers them
+
+| Threat | Main control | Defence in depth |
+|---|---|---|
+| A compromised UI script tries to call the Passbolt API | Rendered CSP `connect-src` | No cookies in the Rendered webview outside MFA, Background-only proxy |
+| A compromised UI script impersonates Background or Rust | Reserved topics in `AllowedTopics::is_allowed_from_rendered` | UUID validation of `requestId`, one-shot request IDs |
+| Background answers a request that nobody made | `IpcState::claim_response` drops unknown response IDs | 30-minute TTL on request IDs |
+| A script fetches a look-alike host (`trusted.com.attacker.com`) | `url_validation::is_trusted_origin` compares scheme, host and port | Same-origin-only redirect policy |
+| Session cookies leak to a third party | `session_cookie_header` and `forwardable_headers` strip them | `harvest_cookies` ignores third-party `Set-Cookie` |
+| A page navigates the webview to a phishing site | `on_navigation` guards | `on_new_window` returns `Deny` |
+| A path traversal reads files through `passbolt://` | `..` checks before and after URL parsing | Assets come from `rust-embed`, not from the disk |
+| A rotated key replaces the account key with another one | `key_validation::check_rotated_private_key` | Refuses an unencrypted private key |
+| Secrets linger in memory | `Zeroizing` and `ZeroizeOnDrop` | One-shot `take_passphrase` |
+| Secrets end up in logs | `describeMessage` in both `IPCHandler.js` | Cookie names and body sizes only in Rust debug logs |
+

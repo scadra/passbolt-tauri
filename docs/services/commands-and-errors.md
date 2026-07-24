@@ -127,3 +127,10 @@ define_topics!(ClipboardTopics {
 ```
 
 It generates a unit struct with one `pub const NAME: &'static str` per line and a `values() -> Vec<&'static str>` that `AllowedTopics` collects.
+
+## Related
+
+- [Models](models.md): `AllowedTopics`, which uses these topics.
+- [Navigation and webviews](navigation-and-webviews.md): where the URL helpers are used.
+- [IPC](../ipc/README.md): the event names in use.
+- [Security](../security/README.md): capabilities and isolation.

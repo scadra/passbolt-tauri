@@ -32,3 +32,9 @@ Passbolt Desktop treats the JavaScript it hosts as untrusted. The visible Render
 - Rust allows HTTP requests to the trusted domain and `https://api.pwnedpasswords.com` only, compares scheme, host and port, and follows same-origin redirects only.
 - Rendered cannot send 22 reserved topics, and Background responses are delivered only to a request that is still pending.
 - The private key is stored encrypted in the OS keyring; Rust never decrypts it. The passphrase is never stored and is held by Rust in a `Zeroizing` value between sign-in and the workspace.
+
+## Next steps
+
+- Start with the [Security model and threat model](threat-model.md).
+- Read the [Architecture](../architecture/README.md) and [IPC](../ipc/README.md) sections for the full message flow.
+- Back to the [Introduction](../README.md).

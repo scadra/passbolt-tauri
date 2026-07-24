@@ -24,3 +24,11 @@ Passbolt Desktop treats the JavaScript it hosts as untrusted. The visible Render
 | [Navigation and external links](navigation-and-external-links.md) | Navigation guards, the MFA exception, new windows, downloads and the clipboard. |
 | [Key verification](key-verification.md) | Server key verification at sign-in and the checks on a rotated private key. |
 | [Logging and secrets hygiene](logging.md) | What is logged, in which builds, and how message contents are kept out. |
+
+## Key facts
+
+- Two webviews, two random UUID origins per run under `.passbolt.localhost`.
+- The Rendered CSP never lists the Passbolt server in `connect-src`; the Background CSP lists no HTTPS host at all.
+- Rust allows HTTP requests to the trusted domain and `https://api.pwnedpasswords.com` only, compares scheme, host and port, and follows same-origin redirects only.
+- Rendered cannot send 22 reserved topics, and Background responses are delivered only to a request that is still pending.
+- The private key is stored encrypted in the OS keyring; Rust never decrypts it. The passphrase is never stored and is held by Rust in a `Zeroizing` value between sign-in and the workspace.

@@ -113,3 +113,17 @@ Most services do not return `AppError`. They log and return early, or return a `
 | `to_navigation_url(url)` | unchanged | `passbolt://` replaced by `https://passbolt.` |
 
 The Rust protocol handler always sees the `passbolt://` form: Tauri normalises the Windows URLs back.
+
+## The define_topics! macro
+
+`src-tauri/src/lib.rs` exports the macro that every `topics/*.rs` module uses:
+
+```rust
+define_topics!(ClipboardTopics {
+    CLIPBOARD_COPY_TEMPORARILY_EVENT => "passbolt.clipboard.copy-temporarily",
+    CLIPBOARD_COPY_EVENT => "passbolt.clipboard.copy",
+    CLIPBOARD_CANCEL_FLUSH_EVENT => "passbolt.clipboard.cancel-content-flush",
+});
+```
+
+It generates a unit struct with one `pub const NAME: &'static str` per line and a `values() -> Vec<&'static str>` that `AllowedTopics` collects.

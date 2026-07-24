@@ -34,3 +34,18 @@ Every other exchange uses Tauri events, not commands. The isolation hook in `src
 ### Plugins
 
 `tauri_plugin_opener` is the only plugin, used by `navigation_service::handle_new_window_requested`. `src-tauri/src/plugins/mod.rs` is an empty placeholder.
+
+## AppError
+
+`src-tauri/src/error.rs`, built with `thiserror`.
+
+| Variant | Message | Used by |
+|---|---|---|
+| `UnauthorizedTopic(String)` | `Unauthorized topic: ...` | Not constructed today. |
+| `InvalidRequestId(String)` | `Invalid request ID: ...` | Not constructed today. |
+| `CredentialError(String)` | `Credential error: ...` | `keyring_service`: every backend error and `No account to update`. |
+| `WebviewNotFound(String)` | `Webview not found: ...` | Not constructed today. |
+| `SerializationError(serde_json::Error)` | `Serialization error: ...` | `keyring_service`, through `?` on `serde_json::to_string`. |
+| `TauriError(tauri::Error)` | `Tauri error: ...` | `From` conversion only. |
+
+Most services do not return `AppError`. They log and return early, or return a `String` error (`account_service::save_account`, `clipboard_service::write_to_clipboard`, `webview_security::harden`), or encode the failure in the answer (`FetchResponse` with status 400, 403 or 502). `key_validation` has its own `KeyCheckError`, see [Validation helpers](validation.md).

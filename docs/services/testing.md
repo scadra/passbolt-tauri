@@ -30,3 +30,9 @@ cargo test --manifest-path=src-tauri/Cargo.toml --test state
 ```
 
 `--test NAME` runs one integration test binary: `models`, `security`, `services` or `state`. `--lib` runs only the inline unit tests.
+
+## 3. Lint
+
+```bash
+cargo clippy --manifest-path=src-tauri/Cargo.toml
+```

@@ -106,3 +106,10 @@ That is 157 integration tests and 59 unit tests, 216 `#[test]` functions in tota
 :::caution
 `tests/services/protocol_service.rs`, `tests/services/webview_service.rs` and `tests/security.rs` still build hosts with `.passbolt.local`, while `config::DOMAIN_SUFFIX` is `.passbolt.localhost`. `build_webview_url` now returns `.passbolt.localhost` URLs and `handle_protocol_request` answers `403 Invalid domain` for a `.passbolt.local` host, so expect failures in those files until the fixtures are updated.
 :::
+
+## Related
+
+- [Commands, errors and config](commands-and-errors.md): `DOMAIN_SUFFIX` and the other constants under test.
+- [Application state](state.md): the state the handler tests drive.
+- [Contributing](../contributing/README.md): the JavaScript test suites and the contribution workflow.
+- [Getting started](../getting-started/README.md): building the webviews before the first build.

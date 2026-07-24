@@ -36,3 +36,57 @@ cargo test --manifest-path=src-tauri/Cargo.toml --test state
 ```bash
 cargo clippy --manifest-path=src-tauri/Cargo.toml
 ```
+
+## How the tests are organised
+
+The crate is a library (`passbolt`, `src-tauri/src/lib.rs`) plus a binary (`main.rs`). Integration tests import the library: `use passbolt::state::AppState;`.
+
+### Integration tests
+
+Each top-level file in `src-tauri/tests/` is one test binary that declares its sub-modules:
+
+```rust title="src-tauri/tests/services.rs"
+mod services {
+    mod background_topic;
+    mod rendered_topic;
+    mod uuid_validation;
+    mod local_folder_service;
+    mod protocol_service;
+    mod webview_service;
+    mod ipc_listener_service;
+    mod keyring_service;
+    mod mfa_service;
+    mod navigation_service;
+}
+```
+
+| Binary | File | Tests | Covers |
+|---|---|---|---|
+| `models` | `tests/models/ipc_message.rs` | 6 | `IpcMessage` constructors and serde names |
+| | `tests/models/messaging.rs` | 8 | `AllowedTopics` and reserved topics |
+| `security` | `tests/security.rs` | 3 | Domain suffix and path traversal strings |
+| `services` | `tests/services/background_topic.rs` | 14 | Ready handshake, passphrase relay, login, logout, response forwarding, RBAC interception, import rollback |
+| | `tests/services/rendered_topic.rs` | 11 | Topic whitelist, request ID validation and registration, ready drain, RBAC lifecycle |
+| | `tests/services/uuid_validation.rs` | 6 | `is_valid_uuid`: v4, nil UUID, random string, empty, truncated, upper case |
+| | `tests/services/local_folder_service.rs` | 29 | Index HTML and CSP per webview and mode |
+| | `tests/services/protocol_service.rs` | 14 | `handle_protocol_request` routing and errors, `mime_type_for_path` |
+| | `tests/services/webview_service.rs` | 8 | `build_webview_url` |
+| | `tests/services/ipc_listener_service.rs` | 7 | `parse_ipc_payload` |
+| | `tests/services/keyring_service.rs` | 11 | `KeyringService` against the real OS keyring |
+| | `tests/services/mfa_service.rs` | 10 | `is_mfa_url`, `has_mfa_completed`, `build_mfa_url` |
+| | `tests/services/navigation_service.rs` | 9 | MFA allowlist state, session expiry path |
+| `state` | `tests/state/app_state.rs` | 14 | `IpcState`, `AuthState`, `NavigationState` lifecycles |
+| | `tests/state/credential_cache.rs` | 7 | `CredentialCache` |
+
+### Inline unit tests
+
+Private helpers are tested next to their code in `#[cfg(test)] mod tests`:
+
+| File | Tests | Covers |
+|---|---|---|
+| `src/services/key_validation.rs` | 22 | OpenPGP packet reading and the rotation check |
+| `src/services/http_fetch_service.rs` | 19 | Origin classification, cookies, headers, same-origin redirects with local TCP servers |
+| `src/services/url_validation.rs` | 11 | `is_trusted_origin` |
+| `src/services/download_service.rs` | 7 | `sanitize_filename` |
+
+That is 157 integration tests and 59 unit tests, 216 `#[test]` functions in total.

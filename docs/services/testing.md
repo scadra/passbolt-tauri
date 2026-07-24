@@ -90,3 +90,10 @@ Private helpers are tested next to their code in `#[cfg(test)] mod tests`:
 | `src/services/download_service.rs` | 7 | `sanitize_filename` |
 
 That is 157 integration tests and 59 unit tests, 216 `#[test]` functions in total.
+
+## Testing approach
+
+- **No `AppHandle`.** Handlers that need a running app (navigation, `emit_to`, cookies in a webview) are tested through the state they change: the tests build `AppState::new()` and call the same `IpcState`, `NavigationState` and `AuthState` methods the handlers call.
+- **Pure functions first.** URL, MFA, CSP, packet parsing and filename logic are pure and tested directly.
+- **Real dependencies where cheap.** The keyring tests use `KeyringService::new("com.passbolt.test.NAME")` and clean up with `remove_account`; the redirect tests start `TcpListener` servers on `127.0.0.1:0`.
+- **Test names read as sentences**, with a doc comment explaining the security property, for example `rendered_may_not_pass_for_background` or `authentication_error_keeps_an_established_account`.

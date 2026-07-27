@@ -99,3 +99,7 @@ Text types are returned as UTF-8, binary ones as base64. Only the Rendered `dist
 ## Windows
 
 WebView2 maps custom schemes to HTTPS. With `use_https_scheme(true)`, the webviews navigate to `https://passbolt.<UUID>.passbolt.localhost/...` (`config::to_navigation_url`), and the handler still receives the request. The same checks apply.
+
+## Tests
+
+`src-tauri/tests/security.rs` and `src-tauri/tests/services/protocol_service.rs` cover the domain validation and path traversal checks, through the standalone `handle_protocol_request` function, which repeats the checks of `handle_request` without `AppState`.

@@ -55,3 +55,22 @@ What this means for the UI:
 - No HTTP request to any server: `connect-src` lists the three Tauri event endpoints and, from the auth mode on, the webview's own origin.
 - Images from the server are allowed from the auth mode on (avatars, logos), and `data:` and `blob:` images in the workspace only.
 - `form-action 'none'` stops a form from posting anywhere, `base-uri 'none'` stops a `<base>` tag from redirecting relative URLs, `object-src 'none'` stops plugins.
+
+## Background webview
+
+`generate_background_csp` builds the same policy in every mode: the mode only changes the bundle.
+
+| Directive | Import, Auth and Workspace |
+|---|---|
+| `default-src` | `'none'` |
+| `base-uri` | `'none'` |
+| `object-src` | `'none'` |
+| `form-action` | `'none'` |
+| `frame-src` | `ISOLATION` |
+| `script-src` | `BG_BASE` |
+| `style-src` | `'unsafe-inline'` |
+| `connect-src` | `IPC BG_ORIGIN` |
+
+There is no `img-src` and no `font-src`: they fall back to `default-src 'none'`. `style-src 'unsafe-inline'` is there because the browser extension injects inline styles; the webview has no visible surface.
+
+The Background webview cannot reach any HTTPS host either. Its `fetchPolyfill.js` replaces `window.fetch`: every `https://` URL (except `ipc.localhost`) is sent to Rust as `passbolt.http.fetch`, and Rust decides whether to make the request. See [Network access](network-access.md).

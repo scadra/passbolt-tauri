@@ -75,3 +75,14 @@ Each webview label has its own capability file.
 | `background-webview` | `background-webview` | `core:default`, `core:event:allow-listen`, `core:event:allow-emit`. No opener permission. |
 
 The `allow` objects attached to the two event permissions list a `windows` field. The event plugin's `emit` and `listen` commands in Tauri 2.10.3 take no command scope, so these objects do not restrict anything; the restriction comes from the capability's `windows` list. The `main` label in the Rendered capability matches no window the app creates.
+
+## Unique origins
+
+`NavigationState::default()` generates two `uuid::Uuid::new_v4()` values per run, `rendered_uuid` and `background_uuid`. Each webview loads from its own host:
+
+| Platform | Rendered origin | Background origin |
+|---|---|---|
+| macOS, Linux | `passbolt://<RENDERED_UUID>.passbolt.localhost/` | `passbolt://<BACKGROUND_UUID>.passbolt.localhost/` |
+| Windows | `https://passbolt.<RENDERED_UUID>.passbolt.localhost/` | `https://passbolt.<BACKGROUND_UUID>.passbolt.localhost/` |
+
+The suffix is `.passbolt.localhost` (`config::DOMAIN_SUFFIX`), not `.passbolt.local`: on Windows only `*.localhost` hosts are secure contexts in Chromium, which `crypto.subtle` and the isolation bridge need. The UUIDs never change during a run, so the same-origin policy of the platform webview keeps the two pages, their storage and their DOM apart. See [passbolt:// protocol hardening](protocol-hardening.md).

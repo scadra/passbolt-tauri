@@ -86,3 +86,15 @@ The `allow` objects attached to the two event permissions list a `windows` field
 | Windows | `https://passbolt.<RENDERED_UUID>.passbolt.localhost/` | `https://passbolt.<BACKGROUND_UUID>.passbolt.localhost/` |
 
 The suffix is `.passbolt.localhost` (`config::DOMAIN_SUFFIX`), not `.passbolt.local`: on Windows only `*.localhost` hosts are secure contexts in Chromium, which `crypto.subtle` and the isolation bridge need. The UUIDs never change during a run, so the same-origin policy of the platform webview keeps the two pages, their storage and their DOM apart. See [passbolt:// protocol hardening](protocol-hardening.md).
+
+## Per-webview IPC listeners
+
+`ipc_listener_service::register_rendered_listener` and `register_background_listener` use `webview.listen()` rather than `app.listen()`:
+
+| Listener | Event | Handler |
+|---|---|---|
+| Registered on the Rendered window | `rendered-ipc-message` | `RenderedTopicService::handle` |
+| Registered on the Background window | `background-ipc-message` | `BackgroundTopicService::handle` |
+
+The intent, stated in the module comment, is that only the Rendered webview can feed `RenderedTopicService` and only the Background webview can feed `BackgroundTopicService`.
+

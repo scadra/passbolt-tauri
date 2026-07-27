@@ -67,3 +67,19 @@ The UUIDs are random v4 values generated once per run, so a page cannot guess th
 | Anything else | Looked up in the webview's own `dist` embed |
 
 A Background request can never read the Rendered embeds and the other way round, because the embed is chosen from the UUID of the host, not from the path. For locales, a missing `locales/X` falls back to `locales/passbolt-X` in the same embed.
+
+## MIME types
+
+`mime_type_for_path` maps the extension to a fixed `Content-Type`. Unknown extensions get `application/octet-stream`, so the webview never sniffs an unknown file into a script.
+
+| Extension | Type |
+|---|---|
+| `js` | `application/javascript` |
+| `css` | `text/css` |
+| `html` | `text/html; charset=utf-8` |
+| `json`, `map` | `application/json` |
+| `woff2`, `woff`, `ttf` | `font/woff2`, `font/woff`, `font/ttf` |
+| `png`, `jpg`, `jpeg`, `svg`, `ico` | `image/png`, `image/jpeg`, `image/svg+xml`, `image/x-icon` |
+| Anything else | `application/octet-stream` |
+
+Embedded assets are sent with `Cache-Control: public, max-age=31536000, immutable`. Errors are `text/plain` bodies.

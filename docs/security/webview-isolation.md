@@ -98,3 +98,20 @@ The suffix is `.passbolt.localhost` (`config::DOMAIN_SUFFIX`), not `.passbolt.lo
 
 The intent, stated in the module comment, is that only the Rendered webview can feed `RenderedTopicService` and only the Background webview can feed `BackgroundTopicService`.
 
+
+## Native hardening
+
+`webview_service::create_webviews` builds each webview with `visible(false)`, calls `webview_security::harden()`, registers the IPC listener, then shows it. The Background webview is never shown.
+
+| Setting | How | macOS | Windows | Linux |
+|---|---|---|---|---|
+| DevTools | `.devtools(cfg!(debug_assertions))` on the builder | Release: off | Release: off | Release: off |
+| New windows | `.on_new_window(...)` returns `NewWindowResponse::Deny` | Yes | Yes | Yes |
+| Swipe back/forward | `setAllowsBackForwardNavigationGestures(false)` | Yes | Not yet | Not yet |
+| Pinch-to-zoom | `setAllowsMagnification(false)` | Yes | Not yet | Not yet |
+| Force-touch link preview | `setAllowsLinkPreview(false)` | Yes | Not yet | Not yet |
+| Native context menu | `class_replaceMethod` on `WKContentView` for `menuForEvent:` and `willOpenMenu:withEvent:`, once, behind a `std::sync::Once` | Yes | Not yet | Not yet |
+
+`apply_windows_settings` and `apply_linux_settings` only log a debug line. The module lists the WebView2 settings still to apply: `SetIsSwipeNavigationEnabled`, `SetIsPasswordAutosaveEnabled`, `SetAreHostObjectsAllowed`, `SetAreDefaultScriptDialogsEnabled`, `SetAreDefaultContextMenusEnabled` and `SetAreBrowserAcceleratorKeysEnabled`, all to `false`.
+
+If `harden()` fails, `create_webviews` logs the error and shows the webview anyway.

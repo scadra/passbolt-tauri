@@ -64,3 +64,14 @@ Because of this hook, the `debug_ping` command registered in `main.rs` through `
 :::note
 The hook does not know which webview sent the call: Tauri does not pass the sender to the isolation hook. Both webviews may emit and listen on all four channel names. Sender separation is left to the Rust listeners, see below.
 :::
+
+## Capabilities
+
+Each webview label has its own capability file.
+
+| Capability | Windows | Permissions |
+|---|---|---|
+| `rendered-webview` | `main`, `rendered-webview` | `core:default`, `opener:default`, `core:event:allow-listen`, `core:event:allow-emit`, `opener:allow-open-url` scoped to `https://help.passbolt.com/*`, `https://www.passbolt.com/*` and `https://en.wikipedia.org/wiki/Phishing` |
+| `background-webview` | `background-webview` | `core:default`, `core:event:allow-listen`, `core:event:allow-emit`. No opener permission. |
+
+The `allow` objects attached to the two event permissions list a `windows` field. The event plugin's `emit` and `listen` commands in Tauri 2.10.3 take no command scope, so these objects do not restrict anything; the restriction comes from the capability's `windows` list. The `main` label in the Rendered capability matches no window the app creates.

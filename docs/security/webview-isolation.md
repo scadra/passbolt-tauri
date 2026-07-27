@@ -18,3 +18,49 @@ See how the two webviews are kept apart: the Tauri isolation pattern, the capabi
 | Native hardening | `src-tauri/src/services/webview_security.rs` | Disable browser features on the platform webview. |
 | JS hardening | `apps/*/src/polyfill/browserSecurityPolyfill.js` | Block browser shortcuts and the native context menu. |
 | Builder settings | `src-tauri/src/services/webview_service.rs` | DevTools in debug builds only, hidden until hardened, new windows denied. |
+
+## The isolation pattern
+
+`tauri.conf.json` turns on the isolation pattern and disables Tauri's own CSP injection, because Rust writes the CSP itself (see [Content Security Policy](content-security-policy.md)):
+
+```json title="src-tauri/tauri.conf.json"
+"security": {
+  "pattern": {
+    "use": "isolation",
+    "options": { "dir": "../src/isolation" }
+  },
+  "csp": null
+}
+```
+
+Both `tauri` and `tauri-build` are compiled with the `isolation` feature. At startup, `main.rs` reads the generated isolation scheme from `context.pattern()` (`Pattern::Isolation { schema, .. }`) and stores it with `NavigationState::set_isolation_schema`. `ProtocolService` uses it to add a `frame-src` directive so the isolation iframe may load.
+
+### The isolation hook
+
+`src/isolation/index.js` defines `window.__TAURI_ISOLATION_HOOK__`. It runs inside the isolation iframe for every IPC call and returns either the payload (allowed) or `null` (dropped). Any exception also drops the call.
+
+| Check | Rule |
+|---|---|
+| Command whitelist | Only `plugin:event\|emit`, `plugin:event\|listen`, `plugin:event\|unlisten` and `plugin:opener\|open_url`. Uses `Set.has`, not `Array.includes`, to resist prototype pollution. |
+| Event names for `listen` / `unlisten` | `payload.payload.event` must be one of `rendered-ipc-message`, `background-ipc-message`, `rendered-ipc-forward`, `background-ipc-forward`. |
+| Event names for `emit` | Same four names. |
+| Envelope shape for `emit` | `payload.payload.payload` must exist, parse as JSON if it is a string, be a plain object (not `null`, not an array) and carry a non-empty, non-whitespace `topic` string. |
+
+```js title="src/isolation/index.js (excerpt)"
+const allowedCommands = new Set([
+    'plugin:event|emit',
+    'plugin:event|listen',
+    'plugin:event|unlisten',
+    'plugin:opener|open_url',
+]);
+if (!allowedCommands.has(payload.cmd)) {
+    console.error('Isolation: Blocked command:', payload.cmd);
+    return null;
+}
+```
+
+Because of this hook, the `debug_ping` command registered in `main.rs` through `invoke_handler` cannot be reached from either webview.
+
+:::note
+The hook does not know which webview sent the call: Tauri does not pass the sender to the isolation hook. Both webviews may emit and listen on all four channel names. Sender separation is left to the Rust listeners, see below.
+:::

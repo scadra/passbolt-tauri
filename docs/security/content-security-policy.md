@@ -88,3 +88,11 @@ font-src passbolt://<RENDERED_UUID>.passbolt.localhost/apps/rendered-webview/fon
 img-src passbolt://<RENDERED_UUID>.passbolt.localhost/apps/rendered-webview/img/ https://passbolt.example.com/ data: blob:;
 connect-src ipc://localhost/plugin:event|listen ipc://localhost/plugin:event|emit ipc://localhost/plugin:event|unlisten passbolt://<RENDERED_UUID>.passbolt.localhost/
 ```
+
+## The generated document
+
+`generate_index_html` writes a minimal page: the CSP meta tag, a `<meta name="instance-uuid">` with the webview's UUID, a style rule that shrinks `#__tauri_isolation__` (the isolation iframe) to zero size, the stylesheet manager for Rendered, and a single `<script src>` pointing at the mode bundle, for example `RV_BASEdist/rendered-workspace.js`. There is no inline script.
+
+:::note
+The CSP `connect-src` lists only the three `plugin:event` endpoints. It does not list `plugin:opener|open_url`, which the isolation hook allows and `externalLinkPolyfill.js` calls. Whether the opener call reaches Rust then depends on Tauri's IPC transport, not on this policy.
+:::

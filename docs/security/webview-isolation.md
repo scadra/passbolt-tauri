@@ -132,3 +132,10 @@ If `harden()` fails, `create_webviews` logs the error and shows the webview anyw
 | Native context menu | Every `contextmenu` event, in the capture phase |
 
 The listener runs in the capture phase and calls `preventDefault()` and `stopImmediatePropagation()`. Copy, paste, cut, select all, undo, redo and Tab stay available. The styleguide's own React context menus still open because they render from their `onContextMenu` handler.
+
+## Related
+
+- [Content Security Policy](content-security-policy.md)
+- [IPC whitelisting and response interception](ipc-whitelisting.md)
+- [Navigation and external links](navigation-and-external-links.md)
+- [Webviews](../webviews/README.md)

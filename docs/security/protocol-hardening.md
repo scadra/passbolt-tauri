@@ -83,3 +83,15 @@ A Background request can never read the Rendered embeds and the other way round,
 | Anything else | `application/octet-stream` |
 
 Embedded assets are sent with `Cache-Control: public, max-age=31536000, immutable`. Errors are `text/plain` bodies.
+
+## Assets fetched over IPC
+
+WKWebView blocks `fetch()` on custom schemes, so the Rendered webview's `fetchPolyfill.js` asks Rust for `dist` assets with `passbolt.rendered.asset-fetch`. `asset_service::resolve_asset` applies its own path check before reading `RenderedDistAssets`:
+
+```rust title="src-tauri/src/services/asset_service.rs"
+fn is_safe_path(path: &str) -> bool {
+    !path.is_empty() && !path.contains("..") && !path.starts_with('/')
+}
+```
+
+Text types are returned as UTF-8, binary ones as base64. Only the Rendered `dist` embed is reachable this way.

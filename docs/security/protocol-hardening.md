@@ -103,3 +103,9 @@ WebView2 maps custom schemes to HTTPS. With `use_https_scheme(true)`, the webvie
 ## Tests
 
 `src-tauri/tests/security.rs` and `src-tauri/tests/services/protocol_service.rs` cover the domain validation and path traversal checks, through the standalone `handle_protocol_request` function, which repeats the checks of `handle_request` without `AppState`.
+
+## Related
+
+- [Content Security Policy](content-security-policy.md)
+- [Navigation and external links](navigation-and-external-links.md)
+- [Services](../services/README.md)

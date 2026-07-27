@@ -96,3 +96,10 @@ connect-src ipc://localhost/plugin:event|listen ipc://localhost/plugin:event|emi
 :::note
 The CSP `connect-src` lists only the three `plugin:event` endpoints. It does not list `plugin:opener|open_url`, which the isolation hook allows and `externalLinkPolyfill.js` calls. Whether the opener call reaches Rust then depends on Tauri's IPC transport, not on this policy.
 :::
+
+## Related
+
+- [passbolt:// protocol hardening](protocol-hardening.md)
+- [Webview isolation](webview-isolation.md)
+- [Network access](network-access.md)
+- [Webviews](../webviews/README.md)

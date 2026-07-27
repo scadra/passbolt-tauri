@@ -95,3 +95,7 @@ fn is_safe_path(path: &str) -> bool {
 ```
 
 Text types are returned as UTF-8, binary ones as base64. Only the Rendered `dist` embed is reachable this way.
+
+## Windows
+
+WebView2 maps custom schemes to HTTPS. With `use_https_scheme(true)`, the webviews navigate to `https://passbolt.<UUID>.passbolt.localhost/...` (`config::to_navigation_url`), and the handler still receives the request. The same checks apply.

@@ -115,3 +115,20 @@ The intent, stated in the module comment, is that only the Rendered webview can 
 `apply_windows_settings` and `apply_linux_settings` only log a debug line. The module lists the WebView2 settings still to apply: `SetIsSwipeNavigationEnabled`, `SetIsPasswordAutosaveEnabled`, `SetAreHostObjectsAllowed`, `SetAreDefaultScriptDialogsEnabled`, `SetAreDefaultContextMenusEnabled` and `SetAreBrowserAcceleratorKeysEnabled`, all to `false`.
 
 If `harden()` fails, `create_webviews` logs the error and shows the webview anyway.
+
+## JavaScript hardening
+
+`browserSecurityPolyfill.js` is identical in both apps and is imported by every entry point (`index-import.js`, `index-auth.js`, `index-workspace.js`).
+
+| Blocked | Keys |
+|---|---|
+| Reload | `meta+r`, `ctrl+r`, `meta+shift+r`, `ctrl+shift+r`, `F5` |
+| View source | `meta+u`, `ctrl+u` |
+| Find | `meta+f`, `ctrl+f`, `meta+g`, `ctrl+g`, `meta+shift+g`, `ctrl+shift+g`, `F3` |
+| Print | `meta+p`, `ctrl+p` |
+| Open file | `meta+o`, `ctrl+o` |
+| Downloads | `meta+j`, `ctrl+j` |
+| Context menu key | `F10` |
+| Native context menu | Every `contextmenu` event, in the capture phase |
+
+The listener runs in the capture phase and calls `preventDefault()` and `stopImmediatePropagation()`. Copy, paste, cut, select all, undo, redo and Tab stay available. The styleguide's own React context menus still open because they render from their `onContextMenu` handler.

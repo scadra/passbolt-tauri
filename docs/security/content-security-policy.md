@@ -74,3 +74,17 @@ What this means for the UI:
 There is no `img-src` and no `font-src`: they fall back to `default-src 'none'`. `style-src 'unsafe-inline'` is there because the browser extension injects inline styles; the webview has no visible surface.
 
 The Background webview cannot reach any HTTPS host either. Its `fetchPolyfill.js` replaces `window.fetch`: every `https://` URL (except `ipc.localhost`) is sent to Rust as `passbolt.http.fetch`, and Rust decides whether to make the request. See [Network access](network-access.md).
+
+## Example
+
+On macOS, the Rendered webview in workspace mode for `https://passbolt.example.com` gets this header (one line, split here for reading):
+
+```text
+default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none';
+frame-src isolation-<ISOLATION_ID>://localhost;
+script-src passbolt://<RENDERED_UUID>.passbolt.localhost/apps/rendered-webview/;
+style-src 'self' 'unsafe-inline' passbolt://<RENDERED_UUID>.passbolt.localhost/apps/rendered-webview/dist/themes/;
+font-src passbolt://<RENDERED_UUID>.passbolt.localhost/apps/rendered-webview/fonts/;
+img-src passbolt://<RENDERED_UUID>.passbolt.localhost/apps/rendered-webview/img/ https://passbolt.example.com/ data: blob:;
+connect-src ipc://localhost/plugin:event|listen ipc://localhost/plugin:event|emit ipc://localhost/plugin:event|unlisten passbolt://<RENDERED_UUID>.passbolt.localhost/
+```

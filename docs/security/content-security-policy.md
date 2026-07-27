@@ -31,3 +31,27 @@ The index response also carries `Cache-Control: no-cache, no-store, must-revalid
 | `DOMAIN/` | The trusted domain of the account with a trailing `/`, for example `https://passbolt.example.com/`. Empty when no account is known. | Same |
 
 The URL helpers are `config::browser_url`, `config::browser_origin`, `config::ipc_connect_src` and `config::isolation_frame_src`. `frame-src` is added only when the app runs with the isolation pattern, which is always the case in the shipped configuration.
+
+## Rendered webview
+
+`generate_rendered_csp` builds the policy of the visible UI. Its key property: `connect-src` never lists the Passbolt server.
+
+| Directive | Import | Auth | Workspace |
+|---|---|---|---|
+| `default-src` | `'none'` | `'none'` | `'none'` |
+| `base-uri` | `'none'` | `'none'` | `'none'` |
+| `object-src` | `'none'` | `'none'` | `'none'` |
+| `form-action` | `'none'` | `'none'` | `'none'` |
+| `frame-src` | `ISOLATION` | `ISOLATION` | `ISOLATION` |
+| `script-src` | `RV_BASE` | `RV_BASE` | `RV_BASE` |
+| `style-src` | `'self' 'unsafe-inline' RV_BASEdist/themes/` | same | same |
+| `font-src` | `RV_BASEfonts/` | same | same |
+| `img-src` | `RV_BASEimg/` | `RV_BASEimg/ DOMAIN/` | `RV_BASEimg/ DOMAIN/ data: blob:` |
+| `connect-src` | `IPC` | `IPC RV_ORIGIN` | `IPC RV_ORIGIN` |
+
+What this means for the UI:
+
+- No inline script and no `eval`: `script-src` has neither `'unsafe-inline'` nor `'unsafe-eval'`. Only bundles served from the webview's own `apps/rendered-webview/` path run, including `src/js/Stylesheet.js`, the stylesheet manager added to the HTML.
+- No HTTP request to any server: `connect-src` lists the three Tauri event endpoints and, from the auth mode on, the webview's own origin.
+- Images from the server are allowed from the auth mode on (avatars, logos), and `data:` and `blob:` images in the workspace only.
+- `form-action 'none'` stops a form from posting anywhere, `base-uri 'none'` stops a `<base>` tag from redirecting relative URLs, `object-src 'none'` stops plugins.

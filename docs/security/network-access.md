@@ -62,3 +62,13 @@ sequenceDiagram
 | `http://passbolt.example.com/api/` | Refused, other scheme |
 | `https://passbolt.example.com:8443/api/` | Refused, other port |
 | `not-a-valid-url` | Refused |
+
+## What each destination receives
+
+| Item | `Trusted` | `PwnedPasswords` |
+|---|---|---|
+| Request headers given by the caller | All | All except `cookie`, `authorization`, `proxy-authorization`, `x-csrf-token` (case-insensitive) |
+| `Cookie` header from `CookieState` | Yes, `CookieState::to_cookie_header()` | Never |
+| `Set-Cookie` of the response | Stored in `CookieState` | Ignored |
+
+These rules come from commits `65bbbb5` (session cookies to the Passbolt server only), `0e1fa7d` (credential headers dropped on third-party requests) and `f9acff8` (third-party cookies ignored). The last one stops a third party from planting a cookie that would then be sent to the Passbolt server as part of the session.

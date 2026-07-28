@@ -40,3 +40,36 @@ The project uses the `zeroize` crate (features `derive` and `serde`).
 | `CredentialCache::with_secret` | Lends a reference inside the lock scope, without a clone. |
 | `AuthState::take_passphrase` | Returns the `Zeroizing<String>` itself, not a copy (commit `8229a5a`, "hand out the cached passphrase zeroized"). |
 | `key_validation::dearmor` | Decodes into `Zeroizing<Vec<u8>>` and builds the base64 body in a `Zeroizing<String>`. |
+
+## The passphrase relay
+
+The sign-in page and the workspace run in two different Background pages: the auth bundle checks the passphrase, then the Background webview navigates to the workspace bundle, which loses the JavaScript memory of the first one. Rust carries the passphrase across that navigation, in two hops.
+
+```mermaid
+sequenceDiagram
+  participant RV as Rendered auth
+  participant BGA as Background auth
+  participant R as Rust
+  participant BGW as Background workspace
+  RV->>BGA: passbolt.auth.login, passphrase
+  BGA->>BGA: checkPassphrase, GPGAuth login
+  BGA->>R: passbolt.auth.after-login, passphrase
+  R->>R: AuthState.set_passphrase, Zeroizing
+  R->>BGW: navigate Background to index-workspace.html
+  BGW->>R: passbolt.background.is-ready
+  R->>R: take_passphrase, one-shot
+  R->>BGW: passbolt.background.store-passphrase
+  BGW->>BGW: PassphraseStorageService.set passphrase, -1
+  R->>RV: navigate Rendered to index-workspace.html
+```
+
+1. `DesktopAuthenticateController` checks the passphrase against the private key, signs in, and asks the server whether MFA is required.
+2. Without MFA it emits `passbolt.auth.after-login` with the passphrase. With MFA it emits `passbolt.auth.redirect-to-mfa` with `{provider, passphrase}`.
+3. `auth_service::after_login` or `require_mfa` caches the passphrase in `AuthState` and calls `mark_signed_in`.
+4. `redirect_to_workspace` navigates the Background webview. After MFA, this happens once the Rendered webview reaches the server's root URL.
+5. When the workspace Background sends `passbolt.background.is-ready`, `deliver_cached_passphrase` takes the passphrase and sends it with `passbolt.background.store-passphrase` and a fresh `requestId`.
+6. `DesktopPassphraseStorageController` stores it with `PassphraseStorageService.set(passphrase, -1)`: kept for the session, with no timeout.
+
+`passbolt.auth.after-login`, `passbolt.auth.redirect-to-mfa` and `passbolt.background.store-passphrase` are reserved: Rendered cannot send them through `rendered-ipc-message`.
+
+The passphrase lives in `chrome.storage.session` in Background. Only `chrome.storage.local` is mirrored to Rendered by `storagePolyfill.js`, so the remembered passphrase is not copied to the visible webview.

@@ -106,3 +106,10 @@ The credential cache is not cleared on logout: the account metadata and the encr
 :::caution
 Zeroization covers the Rust types above, not every copy. The passphrase and the account kit also travel as `serde_json::Value` inside `IpcMessage`, and `deliver_cached_passphrase` copies the passphrase into a `serde_json::Value::String` to send it. Those copies are ordinary heap strings. JavaScript memory is not wiped either.
 :::
+
+## Related
+
+- [OS credential storage](credential-storage.md)
+- [Key verification](key-verification.md)
+- [Logging and secrets hygiene](logging.md)
+- [Services](../services/README.md)

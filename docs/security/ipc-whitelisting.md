@@ -95,3 +95,31 @@ Lowercase hex, version 0 to 5, RFC 4122 variant. A message with an invalid ID is
 3. `claim_response` removes the ID from `request_ids`. If it was not there (never asked, expired or already answered), the response is dropped: `Response to an unknown request, dropping`.
 
 This stops Background from answering a request Rendered never made, or answering the same request twice (commit `b4e3206`).
+
+## Request ID lifecycle
+
+| Collection | Filled by | Emptied by | TTL |
+|---|---|---|---|
+| `request_ids` | A Rendered request with a valid `requestId`; `auth_service::send_account_kit` | `claim_response` (one-shot) | `REQUEST_ID_TTL_SECONDS = 1800`, swept on each `add_request_id` |
+| `background_request_ids` | `handle_request_to_rendered` for `passbolt.passphrase.request` and `passbolt.folders.move-strategy.request` | `proceed_background_request_id` when Rendered answers (one-shot) | 1800 s, swept on each insert |
+| `pending_requests` | `handle_rbac_request`; `account_service::save_account` for `passbolt.background.save-account` | `claim_response`, `take_pending_request_by_topic` | None |
+| `pending_messages` | Background-to-Rendered messages while Rendered is not ready | `drain_pending_messages` on `passbolt.rendered.is-ready`, `clear_pending_messages` on mode change | None |
+
+The thirty-minute TTL (commit `027a66a`) leaves room for long operations such as a large import or share.
+
+### Prompts that Background asks Rendered
+
+When Background needs the user, for example to enter the passphrase, it sends `passbolt.passphrase.request` with a `requestId`. Rust records the ID in `background_request_ids` and forwards the prompt. Rendered answers with a message whose topic is that ID; `RenderedTopicService` checks it first and forwards it to Background only if the ID is pending, then forgets it.
+
+```mermaid
+sequenceDiagram
+  participant BG as Background
+  participant R as Rust
+  participant RV as Rendered
+  BG->>R: passbolt.passphrase.request, requestId=ID
+  R->>R: add_background_request_id(ID)
+  R->>RV: forward prompt
+  RV->>R: topic=ID, passphrase
+  R->>R: proceed_background_request_id(ID), true once
+  R->>BG: forward answer
+```

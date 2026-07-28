@@ -33,3 +33,24 @@ The `keyring` dependency also enables `windows-native`, but the Windows code pat
 :::note
 `CLAUDE.md` mentions a debug-build fallback to files under `~/.local/share/com.passbolt.desktop/debug-credentials/`. The current `KeyringService` has no such fallback: debug and release builds both use the OS keyring.
 :::
+
+## Who writes to the keyring
+
+Every write comes from a native topic handled in Rust. All of them are reserved: Rendered cannot send them on `rendered-ipc-message`.
+
+| Trigger | Function | Writes |
+|---|---|---|
+| `passbolt.background.save-account` (import) | `account_service::save_account` → `create_account` | Both entries |
+| `passbolt.background.authentication-error` with an import pending | `account_service::rollback_import` → `remove_account` | Deletes both entries |
+| `passbolt.background.set-theme` | `settings_service::apply_vault_write` → `update_theme` | `account-metadata.theme` |
+| `passbolt.background.set-locale` | `update_locale` | `account-metadata.locale` |
+| `passbolt.background.set-security-token` | `update_security_token` | `account-metadata.security_token` |
+| `passbolt.background.rotate-private-key` | `settings_service::rotate_private_key` → `update_private_key` | `account-secret.user_private_armored_key`, after `key_validation::check_rotated_private_key` |
+
+No topic writes `domain`, the user's public key or `server_public_armored_key` after the import.
+
+### Import and rollback
+
+`save_account` accepts the nested `{accountMetaData, accountSecret}` shape, its snake-case variant, or a flat DTO. After the write it sets `import_pending` to true. The first successful sign-in (`after-login` or `redirect-to-mfa`) calls `auth_service::mark_signed_in`, which sets it back to false.
+
+`rollback_import` only removes the account when `can_rollback_import` returns true. Background reports every sign-in failure, a mistyped passphrase included; this rule (commit `db3fc04`) keeps such a failure from deleting an established account.

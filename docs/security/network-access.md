@@ -40,3 +40,25 @@ sequenceDiagram
     H-->>BG: status, headers, body
   end
 ```
+
+## Allowed destinations
+
+`http_fetch_service::classify_origin` returns a `RequestOrigin` or `None`:
+
+| Destination | `RequestOrigin` | Condition |
+|---|---|---|
+| The account's Passbolt server | `Trusted` | `is_trusted_origin(url, trusted_domain)`; requires an account, so never in import mode before the account is saved |
+| `https://api.pwnedpasswords.com` | `PwnedPasswords` | `is_trusted_origin(url, PWNEDPASSWORDS_URL)`; allowed with or without an account |
+| Anything else | `None` | Answered with a synthetic `403` and `Unauthorized domain: URL` |
+
+### Origin comparison
+
+`url_validation::is_trusted_origin` parses both URLs with the `url` crate and requires the same scheme, the same host and the same port (`port_or_known_default`). It returns `false` if either URL fails to parse. A prefix match would accept `https://passbolt.example.com.attacker.example`; this does not.
+
+| Candidate | Trusted `https://passbolt.example.com` |
+|---|---|
+| `https://passbolt.example.com/api/users.json` | Allowed |
+| `https://passbolt.example.com.attacker.com/api/` | Refused, other host |
+| `http://passbolt.example.com/api/` | Refused, other scheme |
+| `https://passbolt.example.com:8443/api/` | Refused, other port |
+| `not-a-valid-url` | Refused |

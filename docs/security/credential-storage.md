@@ -60,3 +60,9 @@ No topic writes `domain`, the user's public key or `server_public_armored_key` a
 - `determine_initial_mode` reads both entries at startup and fills `CredentialCache`. With an account, the app starts in auth mode; without one, in import mode.
 - `auth_service::send_account_kit` uses the cache and falls back to the keyring.
 - Parse failures are logged with `warn!` and treated as "no account".
+
+## Related
+
+- [Private key and passphrase lifecycle](secrets-lifecycle.md)
+- [Key verification](key-verification.md)
+- [Services](../services/README.md)

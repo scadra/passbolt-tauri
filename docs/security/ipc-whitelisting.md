@@ -85,3 +85,13 @@ r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$"
 ```
 
 Lowercase hex, version 0 to 5, RFC 4122 variant. A message with an invalid ID is dropped. A valid one is registered in `IpcState::request_ids` with its creation time.
+
+## Messages from Background
+
+`BackgroundTopicService::handle` first matches the native topics (ready handshake, sign-in, MFA, logout, account save, keyring writes, key rotation, clipboard, download, cookie, HTTP fetch, storage sync, progress dialogs, prompts). Everything else must be a response:
+
+1. A topic that is not a UUID is dropped: `Unknown non-UUID topic, dropping`.
+2. A UUID topic goes to `handle_response_forward`, which calls `IpcState::claim_response`.
+3. `claim_response` removes the ID from `request_ids`. If it was not there (never asked, expired or already answered), the response is dropped: `Response to an unknown request, dropping`.
+
+This stops Background from answering a request Rendered never made, or answering the same request twice (commit `b4e3206`).

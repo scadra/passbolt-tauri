@@ -17,3 +17,19 @@ Find out where the account is stored on each operating system, what each entry h
 | `account-secret` | `AccountSecret`, JSON | `user_id`, `user_private_armored_key` | The private key, still encrypted with the passphrase |
 
 The `domain` field is what Rust uses as the trusted domain: `NavigationState::set_trusted_domain(metadata.domain)` at startup and after import. Every HTTP origin check, navigation check and CSP `img-src` depends on it.
+
+## Backends per OS
+
+| OS | Backend | Code |
+|---|---|---|
+| macOS | Keychain, through the `keyring` crate with `apple-native` | `keyring::Entry::new(service, key)` |
+| Linux | Secret Service (GNOME Keyring, KWallet), through `keyring` with `sync-secret-service` and `crypto-rust` | Same |
+| Windows | `Windows.Security.Credentials.PasswordVault` (WinRT), through the `windows` crate with `Security_Credentials` | `PasswordVault::Retrieve`, `PasswordCredential::CreatePasswordCredential`, `PasswordVault::Add`, `Remove` |
+
+On Windows the code does not use the `keyring` crate: Win32 `CredWrite` caps a password at 2560 bytes, too small for an armored private key, while `PasswordVault` has no such limit and works under MSIX. On Windows the resource is the key name and the user name is `com.passbolt.desktop`. A write first deletes the existing credential, because `PasswordVault` does not overwrite.
+
+The `keyring` dependency also enables `windows-native`, but the Windows code path does not call it.
+
+:::note
+`CLAUDE.md` mentions a debug-build fallback to files under `~/.local/share/com.passbolt.desktop/debug-credentials/`. The current `KeyringService` has no such fallback: debug and release builds both use the OS keyring.
+:::

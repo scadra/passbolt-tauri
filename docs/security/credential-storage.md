@@ -54,3 +54,9 @@ No topic writes `domain`, the user's public key or `server_public_armored_key` a
 `save_account` accepts the nested `{accountMetaData, accountSecret}` shape, its snake-case variant, or a flat DTO. After the write it sets `import_pending` to true. The first successful sign-in (`after-login` or `redirect-to-mfa`) calls `auth_service::mark_signed_in`, which sets it back to false.
 
 `rollback_import` only removes the account when `can_rollback_import` returns true. Background reports every sign-in failure, a mistyped passphrase included; this rule (commit `db3fc04`) keeps such a failure from deleting an established account.
+
+## Reading and caching
+
+- `determine_initial_mode` reads both entries at startup and fills `CredentialCache`. With an account, the app starts in auth mode; without one, in import mode.
+- `auth_service::send_account_kit` uses the cache and falls back to the keyring.
+- Parse failures are logged with `warn!` and treated as "no account".

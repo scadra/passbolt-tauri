@@ -142,3 +142,9 @@ An existing entry gets its `control_function` set to `Deny`. A missing one is ad
 :::note
 RBAC here hides features in the UI. The server still enforces its own RBAC on every API call.
 :::
+
+## Related
+
+- [Webview isolation](webview-isolation.md)
+- [Secrets lifecycle](secrets-lifecycle.md)
+- [IPC](../ipc/README.md)

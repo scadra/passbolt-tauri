@@ -123,3 +123,22 @@ sequenceDiagram
   R->>R: proceed_background_request_id(ID), true once
   R->>BG: forward answer
 ```
+
+## RBAC response interception
+
+The desktop app does not offer every web feature. When Rendered asks `passbolt.rbacs.find-me`, `handle_rbac_request` records the request in `pending_requests`. When the response comes back, `claim_response` returns the original topic and `rbac_service::inject_desktop_denies` rewrites the array before it reaches Rendered.
+
+| UI action forced to `Deny` |
+|---|
+| `Administration.viewWorkspace` |
+| `Duo.configuration` |
+| `Avatar.upload` |
+| `Mobile.transfer` |
+| `Desktop.transfer` |
+| `Profil.accountRecovery` |
+
+An existing entry gets its `control_function` set to `Deny`. A missing one is added as an `RbacEntry` with random UUIDs and `foreign_model: "UiAction"`.
+
+:::note
+RBAC here hides features in the UI. The server still enforces its own RBAC on every API call.
+:::

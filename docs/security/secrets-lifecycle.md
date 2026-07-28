@@ -92,3 +92,17 @@ sequenceDiagram
 - Each time a Background page signals `passbolt.background.listener-ready`, `auth_service::send_account_kit` sends the kit with a request ID it registers itself, so Background's answer is accepted.
 - On import, `account_service::save_account` writes both entries and caches them.
 - On key rotation, Background sends `passbolt.background.rotate-private-key`. Rust checks the key (see [Key verification](key-verification.md)), writes it to the keyring and replaces the cached copy.
+
+## Logout and session expiry
+
+| Event | What Rust clears |
+|---|---|
+| `passbolt.auth.logout`, or a navigation to `.../auth/login` | `CookieState::clear()`, then both webviews go to auth mode. The Background pages that held the passphrase and the decrypted data are unloaded. |
+| `passbolt.auth.after-logout` (session expired) | Sets the mode to `Auth`. The user's **Sign in** click sends `passbolt.tab.reload`, which reloads both webviews. |
+| Failed sign-in after a fresh import | `account_service::rollback_import` removes both keyring entries. Only when `import_pending` is true, so an established account survives a mistyped passphrase. |
+
+The credential cache is not cleared on logout: the account metadata and the encrypted private key stay in Rust memory until the app exits.
+
+:::caution
+Zeroization covers the Rust types above, not every copy. The passphrase and the account kit also travel as `serde_json::Value` inside `IpcMessage`, and `deliver_cached_passphrase` copies the passphrase into a `serde_json::Value::String` to send it. Those copies are ordinary heap strings. JavaScript memory is not wiped either.
+:::

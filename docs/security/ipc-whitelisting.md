@@ -20,3 +20,68 @@ Every message is an `IpcMessage` (`src-tauri/src/models/ipc_message.rs`):
 | `with_multiple_param` | `withMultipleParam` | Payload is a JSON-encoded argument list. |
 
 `ipc_listener_service::parse_ipc_payload` ignores an empty or `null` payload and logs a parse error for anything that is not a valid envelope. The isolation hook has already refused any emit without a non-empty `topic` string.
+
+## Messages from Rendered
+
+`RenderedTopicService::handle` runs these checks in order:
+
+```mermaid
+flowchart TD
+  A["Message on rendered-ipc-message"] --> B{"topic is a UUID and a pending Background request?"}
+  B -- yes --> F1["Forward the answer to Background, once"]
+  B -- no --> C{"is_allowed_from_rendered?"}
+  C -- no --> D1["Drop, warn"]
+  C -- yes --> E{"requestId present?"}
+  E -- "yes, not a UUID" --> D2["Drop, warn"]
+  E -- "yes, valid" --> R["add_request_id"]
+  E -- no --> S
+  R --> S{"Native topic?"}
+  S -- "passbolt.rendered.is-ready" --> N1["Ready handshake"]
+  S -- "passbolt.rendered.asset-fetch" --> N2["Serve embedded asset"]
+  S -- "passbolt.tab.reload" --> N3["Reload both webviews"]
+  S -- "passbolt.rbacs.find-me" --> N4["Register for interception, forward"]
+  S -- other --> F2["Forward to Background"]
+```
+
+### The topic whitelist
+
+`AllowedTopics::default()` (`src-tauri/src/models/messaging.rs`) builds a `HashSet` from:
+
+- every topic declared with `define_topics!` in the 33 modules of `src-tauri/src/topics/` (accounts, resources, folders, secrets, users, groups, MFA, RBAC, settings and so on);
+- 21 native constants from `src-tauri/src/config.rs`, such as `passbolt.rendered.is-ready`, `passbolt.http.fetch` or `passbolt.background.store-passphrase`.
+
+A topic outside that set is dropped with a warning.
+
+### Reserved topics
+
+Some known topics hand Background an account, a passphrase, a key or a session event. Rendered has no reason to send them, so `is_allowed_from_rendered` refuses them although they are known:
+
+| Reserved topic | Why Rendered must not send it |
+|---|---|
+| `passbolt.background.is-ready`, `passbolt.background.listener-ready` | Would fake the Background ready handshake. |
+| `passbolt.background.store-passphrase` | Would push a passphrase into Background. |
+| `passbolt.background.authentication-error` | Would trigger the import rollback. |
+| `passbolt.background.set-theme`, `set-locale`, `set-security-token` | Would write to the keyring. |
+| `passbolt.background.rotate-private-key` | Would replace the stored private key. |
+| `passbolt.background.download-file` | Would write a file to the Downloads folder. |
+| `passbolt.background.get-cookie` | Would read a session cookie. |
+| `passbolt.account.set-current` | Would set the account kit. |
+| `passbolt.background.save-account` | Would write an account to the keyring. |
+| `passbolt.http.fetch` | Would make Rust send an HTTP request. |
+| `passbolt.error`, `passbolt.background.import` | Native topics of the Windows app. |
+| `passbolt.auth.after-logout` | Would fake a session expiry. |
+| `passbolt.background.clipboard-set-text` | Would write to the clipboard. |
+| `passbolt.auth.after-login`, `passbolt.auth.redirect-to-mfa` | Would fake a sign-in and cache a passphrase. |
+| `passbolt.background.localstorage-update`, `-delete`, `-clear` | Would fake a storage sync. |
+
+These rules come from the `security/d0-hardening` work (commits `ce6bc73` "tell apart the topics Rendered may send" and `e869ea5` "refuse reserved topics coming from Rendered").
+
+### Request ID validation
+
+A `requestId` coming from Rendered must match:
+
+```rust title="src-tauri/src/services/rendered_topic_service.rs"
+r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$"
+```
+
+Lowercase hex, version 0 to 5, RFC 4122 variant. A message with an invalid ID is dropped. A valid one is registered in `IpcState::request_ids` with its creation time.

@@ -73,3 +73,22 @@ sequenceDiagram
 `passbolt.auth.after-login`, `passbolt.auth.redirect-to-mfa` and `passbolt.background.store-passphrase` are reserved: Rendered cannot send them through `rendered-ipc-message`.
 
 The passphrase lives in `chrome.storage.session` in Background. Only `chrome.storage.local` is mirrored to Rendered by `storagePolyfill.js`, so the remembered passphrase is not copied to the visible webview.
+
+## The private key flow
+
+```mermaid
+sequenceDiagram
+  participant KR as OS keyring
+  participant R as Rust
+  participant BG as Background
+  R->>KR: get_account_metadata, get_account_secret
+  KR-->>R: account-metadata, account-secret
+  R->>R: CredentialCache.set_metadata, set_secret
+  BG->>R: passbolt.background.listener-ready
+  R->>BG: passbolt.account.set-current, accountMetaData + accountSecret
+```
+
+- At startup, `main.rs::determine_initial_mode` reads both entries once and caches them, to avoid a second keychain prompt on macOS.
+- Each time a Background page signals `passbolt.background.listener-ready`, `auth_service::send_account_kit` sends the kit with a request ID it registers itself, so Background's answer is accepted.
+- On import, `account_service::save_account` writes both entries and caches them.
+- On key rotation, Background sends `passbolt.background.rotate-private-key`. Rust checks the key (see [Key verification](key-verification.md)), writes it to the keyring and replaces the cached copy.

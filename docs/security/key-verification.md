@@ -27,3 +27,51 @@ All of these requests go through the Rust HTTP proxy, so they only reach the tru
 :::note
 Rust has no topic that writes `server_public_armored_key` back to the keyring. Whatever `ReplaceServerKeyController` saves stays in the Background webview's storage polyfills; Rust does not update the `account-metadata` entry, which keeps the server key recorded at import.
 :::
+
+## Check a rotated private key
+
+When the user changes the passphrase, Background re-encrypts the private key and sends it with `passbolt.background.rotate-private-key`. Writing the wrong block would lock the user out at the next sign-in, or leave the key unencrypted in the keyring. `settings_service::rotate_private_key` therefore calls `key_validation::check_rotated_private_key` first, against the `user_public_armored_key` of the stored metadata:
+
+```rust title="src-tauri/src/services/key_validation.rs"
+pub fn check_rotated_private_key(
+    private_armored: &str,
+    account_public_armored: &str,
+) -> Result<(), KeyCheckError> {
+    let private_key = primary_key(private_armored, ArmorKind::PrivateKey)?;
+    let account_key = primary_key(account_public_armored, ArmorKind::PublicKey)?;
+    if private_key.public_part != account_key.public_part {
+        return Err(KeyCheckError::DifferentKey);
+    }
+    if !private_key.is_encrypted {
+        return Err(KeyCheckError::NotEncrypted);
+    }
+    Ok(())
+}
+```
+
+Only when the check passes does Rust write the key with `KeyringService::update_private_key` and replace the cached copy with `CredentialCache::replace_private_key`. Otherwise it logs `Refusing the rotated private key` and changes nothing.
+
+### What the parser reads
+
+Rust has no OpenPGP library. `key_validation` reads only the primary key packet of an armored block: enough to compare two keys and see whether a secret key is protected. It verifies no signature and decrypts nothing.
+
+| Step | Function | Rule |
+|---|---|---|
+| Size | `dearmor` | At most `MAX_ARMORED_LENGTH = 256 * 1024` bytes |
+| Armor | `dearmor` | Needs `-----BEGIN PGP PRIVATE KEY BLOCK-----` or `PUBLIC KEY BLOCK` and the matching `END` line. Skips armor headers and the CRC-24 line (not verified). Decodes into `Zeroizing<Vec<u8>>`. |
+| First packet | `first_packet` | Old or new packet format. Refuses partial and indeterminate lengths and truncated packets. |
+| Packet tag | `primary_key` | Tag 5 (secret key) for a private block, tag 6 (public key) for a public block |
+| Public part | `public_part_length` | Version 4: walks the key material per algorithm (RSA 1 to 3, Elgamal 16, DSA 17, ECDH 18, ECDSA 19, EdDSA 22, X25519 25, X448 26, Ed25519 27, Ed448 28). Versions 5 and 6: uses the four-octet key material length. Other versions and algorithms are refused. |
+| Same key | `check_rotated_private_key` | The public parts (version, creation time, algorithm, key material: what the fingerprint is computed over) must be byte-identical |
+| Protected | `primary_key` | The S2K usage octet after the public part must not be `0` |
+
+| `KeyCheckError` | Meaning |
+|---|---|
+| `TooLarge` | Block larger than 256 KiB |
+| `NotArmored` | Missing or mismatched `BEGIN`/`END` lines |
+| `InvalidBase64` | Body is not base64 |
+| `MalformedPacket` | Truncated or unsupported packet framing |
+| `UnexpectedPacket` | First packet is not the expected key packet |
+| `UnsupportedVersion`, `UnsupportedAlgorithm` | Key version or algorithm not handled |
+| `NotEncrypted` | Secret key in the clear |
+| `DifferentKey` | Not the account's key |

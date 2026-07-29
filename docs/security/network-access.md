@@ -98,3 +98,16 @@ The client uses `reqwest` 0.12 with its default features (plus `json`), which se
 - An invalid method gets a synthetic `400`. A network error gets `502 Request failed`, a body read error `502 Body read error`.
 - The response body is read as text.
 - `handle_http_fetch` ignores a request without `requestId`, and answers `Missing request data` or `Invalid request data` for a bad payload.
+
+## Cookies
+
+`CookieState` (`src-tauri/src/state/cookie_state.rs`) is an in-memory `Arc<Mutex<HashMap<String, String>>>` of `name=value` pairs. It is never written to disk, and `auth_service::logout` clears it.
+
+| Operation | Function | Used for |
+|---|---|---|
+| Fill from responses | `harvest_cookies` | Every `Trusted` response |
+| Read one cookie | `cookie_service::get_cookie` | `passbolt.background.get-cookie`, sent by the Background `cookiePolyfill.js` (the browser extension's `chrome.cookies.get`). Reserved topic. |
+| Copy into the Rendered webview | `inject_cookies_into_webview` | Before the MFA page loads, so the server sees the session. Each cookie is set on the trusted host with `path=/`, `Secure`, `HttpOnly`, `SameSite=Strict`. |
+| Copy back from the Rendered webview | `extract_cookies_from_webview` | After MFA completes, with `cookies_for_url`, on an async task because it deadlocks on the Windows main thread |
+
+`CookieState` keeps only names and values: domain, path, expiry and flags of the `Set-Cookie` header are dropped. All cookies are sent to the trusted origin on every request.

@@ -87,3 +87,7 @@ if stays_on_origin { attempt.follow() } else { attempt.stop() }
 ```
 
 A cross-origin redirect is not followed: the `3xx` response goes back to Background as it is. The destination is checked once, on the URL the caller gave, so following a cross-origin redirect would let an allowed host send the request anywhere (commit `5e7f6ac`). If the client cannot be built, the app panics rather than run with a client that follows any redirect.
+
+## TLS
+
+The client uses `reqwest` 0.12 with its default features (plus `json`), which select the platform's native TLS stack through `native-tls`. The builder sets no certificate options: certificates are validated against the system trust store, there is no `danger_accept_invalid_certs` and no certificate pinning.

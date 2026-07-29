@@ -72,3 +72,18 @@ sequenceDiagram
 | `Set-Cookie` of the response | Stored in `CookieState` | Ignored |
 
 These rules come from commits `65bbbb5` (session cookies to the Passbolt server only), `0e1fa7d` (credential headers dropped on third-party requests) and `f9acff8` (third-party cookies ignored). The last one stops a third party from planting a cookie that would then be sent to the Passbolt server as part of the session.
+
+## Redirects
+
+`build_http_client` builds one `reqwest::Client`, stored in `AppState::http_client` and reused for every request. Its redirect policy follows a redirect only when it stays on the origin that answered, and stops after `MAX_REDIRECTS = 10`:
+
+```rust title="src-tauri/src/services/http_fetch_service.rs (excerpt)"
+let stays_on_origin = attempt
+    .previous()
+    .last()
+    .map(|previous| is_same_origin(previous, attempt.url()))
+    .unwrap_or(false);
+if stays_on_origin { attempt.follow() } else { attempt.stop() }
+```
+
+A cross-origin redirect is not followed: the `3xx` response goes back to Background as it is. The destination is checked once, on the URL the caller gave, so following a cross-origin redirect would let an allowed host send the request anywhere (commit `5e7f6ac`). If the client cannot be built, the app panics rather than run with a client that follows any redirect.

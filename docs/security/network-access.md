@@ -111,3 +111,10 @@ The client uses `reqwest` 0.12 with its default features (plus `json`), which se
 | Copy back from the Rendered webview | `extract_cookies_from_webview` | After MFA completes, with `cookies_for_url`, on an async task because it deadlocks on the Windows main thread |
 
 `CookieState` keeps only names and values: domain, path, expiry and flags of the `Set-Cookie` header are dropped. All cookies are sent to the trusted origin on every request.
+
+## Related
+
+- [Navigation and external links](navigation-and-external-links.md)
+- [Content Security Policy](content-security-policy.md)
+- [Logging and secrets hygiene](logging.md)
+- [Services](../services/README.md)

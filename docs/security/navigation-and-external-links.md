@@ -52,3 +52,26 @@ The Rendered webview then shows the server's own MFA page, under the server's ow
 | `mfa_service::has_mfa_completed` | A URL on the trusted origin whose path is `/` or empty |
 
 When the server redirects to its root, the guard refuses that navigation and calls `handle_mfa_completed_from_page_load`. The same function also runs from `on_page_load(Finished)` if the root page loads. It sets `mfa_active` to false, navigates Background to the workspace, and copies the cookies back into `CookieState` on an async task. The Rendered webview goes to the workspace when Background is ready (see [Secrets lifecycle](secrets-lifecycle.md)). `NavigationState::reset_ready_flags`, called on every mode change, also sets `mfa_active` to false.
+
+## New windows and external links
+
+Neither webview may open a window. Both builders return `NewWindowResponse::Deny` from `on_new_window`.
+
+For the Rendered webview, `handle_new_window_requested` first checks the URL against two lists and, if it matches, opens it in the system browser with the opener plugin:
+
+| List | Entries | Match |
+|---|---|---|
+| `ALLOWED_EXTERNAL_PREFIXES` | `https://help.passbolt.com/`, `https://www.passbolt.com/` | Prefix |
+| `ALLOWED_EXTERNAL_EXACT` | `https://en.wikipedia.org/wiki/Phishing` | Exact |
+
+Any other URL is logged as `Blocked new window request` and dropped. The Background builder does not call the opener at all.
+
+### The JavaScript side
+
+The Rendered webview's `externalLinkPolyfill.js`, imported in every Rendered entry point, catches external links before the native handler:
+
+- it replaces `window.open` for `http:` and `https:` URLs on another host, and returns a stub window object;
+- it intercepts clicks on `<a>` elements in the capture phase;
+- in both cases it calls `openUrl` from `@tauri-apps/plugin-opener`, which the isolation hook lets through as `plugin:opener|open_url`.
+
+That command is governed by the `rendered-webview` capability: `opener:allow-open-url` scoped to the same three URLs as above. The capability also lists `opener:default`, which in `tauri-plugin-opener` 2.5.3 includes `allow-default-urls` (`http://*`, `https://*`, `mailto:*`, `tel:*`) and `allow-reveal-item-in-dir`. Tauri merges the scopes of the permissions granted to a window, so the narrow scope is not the only one that applies.

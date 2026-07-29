@@ -69,3 +69,10 @@ Before that commit, the Background console held the passphrase and the private k
 - `main-workspace.js` logs the length of the text written by its `navigator.clipboard.writeText` override, not the text.
 - `externalLinkPolyfill.js` logs the URLs it opens only when `NODE_ENV` is not `production`.
 - The isolation hook logs refused commands and event names with `console.error`.
+
+## Checklist for new code
+
+- Log the topic, a length or a count; never `message`, a body, a cookie value, a key or a passphrase.
+- Put verbose traces behind `cfg!(debug_assertions)` or at `debug!` or `trace!` level.
+- Wrap a secret held by Rust in `Zeroizing` or derive `ZeroizeOnDrop`, and avoid `Debug` output of such types.
+- In JavaScript, use `describeMessage` for any payload you log.

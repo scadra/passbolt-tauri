@@ -76,3 +76,8 @@ Before that commit, the Background console held the passphrase and the private k
 - Put verbose traces behind `cfg!(debug_assertions)` or at `debug!` or `trace!` level.
 - Wrap a secret held by Rust in `Zeroizing` or derive `ZeroizeOnDrop`, and avoid `Debug` output of such types.
 - In JavaScript, use `describeMessage` for any payload you log.
+
+## Related
+
+- [Private key and passphrase lifecycle](secrets-lifecycle.md)
+- [Contributing](../contributing/README.md)

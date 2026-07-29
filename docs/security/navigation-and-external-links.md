@@ -75,3 +75,24 @@ The Rendered webview's `externalLinkPolyfill.js`, imported in every Rendered ent
 - in both cases it calls `openUrl` from `@tauri-apps/plugin-opener`, which the isolation hook lets through as `plugin:opener|open_url`.
 
 That command is governed by the `rendered-webview` capability: `opener:allow-open-url` scoped to the same three URLs as above. The capability also lists `opener:default`, which in `tauri-plugin-opener` 2.5.3 includes `allow-default-urls` (`http://*`, `https://*`, `mailto:*`, `tel:*`) and `allow-reveal-item-in-dir`. Tauri merges the scopes of the permissions granted to a window, so the narrow scope is not the only one that applies.
+
+## Other native side effects
+
+### Downloads
+
+`passbolt.background.download-file` (reserved) carries `{filename, content}`, where `content` is a data URL. `download_service::download` decodes the base64 part and writes the file straight to the user's Downloads folder (`dirs::download_dir()`), without a dialog.
+
+| Protection | How |
+|---|---|
+| Path traversal | `sanitize_filename` keeps only `Path::file_name()`, removes `..`, and falls back to `download` |
+| No overwrite | `unique_path` appends ` (1)` to ` (99)` on a name clash |
+
+There is no size limit on `content`, and after 99 clashes the last candidate is the original path, which is then overwritten.
+
+### Clipboard
+
+`passbolt.clipboard.copy` and `passbolt.background.clipboard-set-text`, when sent by Background, go to `clipboard_service::write_to_clipboard`, which uses `arboard`. The secret goes from Background to Rust to the OS clipboard and never through the Rendered webview. An empty text is refused; the log line gives the length only.
+
+There is no size limit and no automatic clearing of the clipboard after a delay.
+
+`passbolt.clipboard.copy` is not reserved: when the Rendered webview sends it, `RenderedTopicService` forwards it to Background like any other topic; only Background's copy reaches the native handler. `passbolt.background.clipboard-set-text` is reserved.

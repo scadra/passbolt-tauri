@@ -75,3 +75,9 @@ Rust has no OpenPGP library. `key_validation` reads only the primary key packet 
 | `UnsupportedVersion`, `UnsupportedAlgorithm` | Key version or algorithm not handled |
 | `NotEncrypted` | Secret key in the clear |
 | `DifferentKey` | Not the account's key |
+
+## Related
+
+- [OS credential storage](credential-storage.md)
+- [Private key and passphrase lifecycle](secrets-lifecycle.md)
+- [Services](../services/README.md)

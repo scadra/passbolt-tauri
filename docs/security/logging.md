@@ -62,3 +62,10 @@ Before that commit, the Background console held the passphrase and the private k
 :::caution
 `ipc_listener_service` logs the full raw payload when an event does not parse as an `IpcMessage`: `error!("[IPC] Failed to parse rendered message: {} — payload: {}", ...)`, and the same for Background. This is an `error!`, printed even without `RUST_LOG`. A malformed message that carries a secret would be written to stderr.
 :::
+
+## Other JavaScript logs
+
+- `fetchPolyfill.js` in Background logs the method and URL of each proxied request, and the status of the answer.
+- `main-workspace.js` logs the length of the text written by its `navigator.clipboard.writeText` override, not the text.
+- `externalLinkPolyfill.js` logs the URLs it opens only when `NODE_ENV` is not `production`.
+- The isolation hook logs refused commands and event names with `console.error`.

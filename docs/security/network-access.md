@@ -91,3 +91,10 @@ A cross-origin redirect is not followed: the `3xx` response goes back to Backgro
 ## TLS
 
 The client uses `reqwest` 0.12 with its default features (plus `json`), which select the platform's native TLS stack through `native-tls`. The builder sets no certificate options: certificates are validated against the system trust store, there is no `danger_accept_invalid_certs` and no certificate pinning.
+
+## Other details of the proxy
+
+- `OPTIONS` requests are answered locally with `FetchResponse::preflight()` and never sent.
+- An invalid method gets a synthetic `400`. A network error gets `502 Request failed`, a body read error `502 Body read error`.
+- The response body is read as text.
+- `handle_http_fetch` ignores a request without `requestId`, and answers `Missing request data` or `Invalid request data` for a bad payload.

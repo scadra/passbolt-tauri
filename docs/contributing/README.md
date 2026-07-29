@@ -23,3 +23,11 @@ instance, is a constant in Rust and a listener in a webview.
 | [Dependencies](dependencies.md) | Every crate of `src-tauri/Cargo.toml` and every npm package of the three `package.json`, with its version and its purpose here, plus the `lockfile-lint` setup. |
 | [Troubleshooting](troubleshooting.md) | Build, startup, keyring, IPC and test problems, and how to fix them. |
 | [Writing the docs](writing-the-docs.md) | The style of these pages, the Docusaurus site in `website/` and its GitHub Pages workflow. |
+
+## Before your first change
+
+1. Set up the toolchain and run the app: [Get started](../getting-started/README.md).
+2. Read the [architecture](../architecture/README.md) and the [IPC](../ipc/README.md) sections:
+   most bugs come from a message that one webview sends and the other never receives.
+3. Read [Security](../security/README.md) if your change touches the CSP, the topic whitelist,
+   navigation, the HTTP proxy or the keyring.

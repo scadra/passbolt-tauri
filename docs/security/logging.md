@@ -41,3 +41,24 @@ function describeMessage(message) {
 ```
 
 Before that commit, the Background console held the passphrase and the private key, and the Rendered console held decrypted secrets. The same commit removed the two `console.log` calls that printed the account kit in `apps/background-webview/src/main-auth.js`.
+
+## What Rust logs
+
+| Area | What is logged | What is kept out |
+|---|---|---|
+| Topic routing | Topic names, dropped topics, invalid request IDs (`warn!`) | Payloads |
+| HTTP proxy | `info!("[HTTP] {} {}", method, url)` for every proxied request. In debug builds: header count, status, body size in bytes, names of harvested cookies. | Cookie values and response bodies (commit `4c422cc`) |
+| Cookies | Count of extracted cookies, names of cookies that failed to inject | Values |
+| Clipboard | `Clipboard updated (N chars)` | The text |
+| Downloads | Target path and size | The content |
+| Keyring | `debug!("[Keyring] Account created for {}", username)`, parse errors | The secret |
+| Navigation | Allowed and blocked URLs, MFA URL | |
+| Protocol handler | In debug builds, the first 80 characters of each `passbolt://` URL and 404 asset paths | |
+| Credential cache | `trace!` hit and miss lines | Contents |
+| Passphrase relay | Fixed `[MFA_PERF]` lines | The passphrase |
+
+`IpcState` and `CredentialCache` never log message contents, and `diag_log!` in `handlers.rs` prints the topic, timings and thread IDs only.
+
+:::caution
+`ipc_listener_service` logs the full raw payload when an event does not parse as an `IpcMessage`: `error!("[IPC] Failed to parse rendered message: {} — payload: {}", ...)`, and the same for Background. This is an `error!`, printed even without `RUST_LOG`. A malformed message that carries a secret would be written to stderr.
+:::

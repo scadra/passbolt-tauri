@@ -17,3 +17,27 @@ Know what the app writes to its logs, in which builds, and how message contents 
 | JavaScript `console.*` | Webview console | DevTools, which only debug builds open (`.devtools(cfg!(debug_assertions))`) |
 
 The npm scripts set the level: `tauri:dev` runs with `RUST_LOG=warn,passbolt=info`, `tauri:dev:debug` with `RUST_LOG=debug`, `tauri:dev:trace` with `RUST_LOG=trace`.
+
+## IPC messages are described, not printed
+
+Both `IPCHandler.js` files (Rendered and Background) log every message they receive. Since commit `3659cfb` ("keep message contents out of the IPC logs"), they print the topic and a description of the payload built by `describeMessage`:
+
+```js title="apps/rendered-webview/src/shared/IPCHandler.js"
+function describeMessage(message) {
+  if (message === null || typeof message === "undefined") {
+    return String(message);
+  }
+  if (typeof message === "string") {
+    return `string(${message.length})`;
+  }
+  if (Array.isArray(message)) {
+    return `array(${message.length})`;
+  }
+  if (typeof message.body === "string") {
+    return `response(status ${message.status}, body ${message.body.length}B)`;
+  }
+  return `object(${Object.keys(message).length} keys)`;
+}
+```
+
+Before that commit, the Background console held the passphrase and the private key, and the Rendered console held decrypted secrets. The same commit removed the two `console.log` calls that printed the account kit in `apps/background-webview/src/main-auth.js`.

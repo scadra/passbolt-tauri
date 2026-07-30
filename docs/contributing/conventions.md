@@ -101,3 +101,29 @@ Other habits of the JavaScript code:
 - Topic strings live in `apps/background-webview/src/enumerations/appEventEnumeration.js` and must
   match `src-tauri/src/config.rs` or a `topics/*.rs` module.
 - Put tests next to the code: `fooController.js` and `fooController.test.js`.
+
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org): `type(scope): summary`.
+
+| Part | Rule | Examples from the history |
+|---|---|---|
+| `type` | `fix`, `feat`, `refactor` (also `docs`, `test`, `chore` when they fit) | `fix`, `feat` |
+| `scope` | The area changed, lower case | `ipc`, `http`, `auth`, `state`, `keys`, `account`, `settings`, `workspace`, `rendered`, `security` |
+| summary | Lower case, no final period, says what the change does | `refuse reserved topics coming from Rendered` |
+
+Write a body when the reason is not obvious: what was wrong, what the change does, what it
+prevents. For example:
+
+```text
+fix(rendered): wait for the account data before mounting the workspace
+
+isReady() returned a promise, always truthy, so the app context mounted without
+_passbolt_data and crashed on its config: a blank screen. AppWorkspace now waits for
+the account data, and when it is missing says rendered.is-ready at once so that Rust
+delivers the storage updates it holds.
+```
+
+Keep one logical change per commit: the security series of the history adds a feature in one
+commit (`feat(ipc): track the requests Background sends to Rendered`) and uses it in the next
+(`fix(ipc): deliver Rendered answers to Background requests`).

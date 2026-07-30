@@ -91,3 +91,48 @@ now `.passbolt.localhost`. `valid_domain_is_accepted` asserts that `abc123.passb
 with `DOMAIN_SUFFIX`, which is no longer true: expect it to fail until the test is updated. The
 real domain checks are covered by `tests/services/protocol_service.rs`.
 :::
+
+## Run the JavaScript tests
+
+```bash
+cd apps/background-webview && npm test
+cd apps/rendered-webview && npm test
+```
+
+| Script | Runs |
+|---|---|
+| `npm test` | `jest` |
+| `npm run test:unit` | `jest --no-cache ./src/` |
+| `npm run test:coverage` | The same with `--coverage`: cobertura, lcov, html and text-summary reports. |
+
+One file, or tests by name:
+
+```bash
+npx jest src/controllers/importAccountController.test.js
+npx jest -t "<TEST NAME>"
+```
+
+Both suites also write `junit.xml` through the `jest-junit` reporter.
+
+### Background setup
+
+`apps/background-webview/jest.config.json` uses the `node` environment, transforms with
+`@babel/env` and `@babel/plugin-transform-runtime`. Its `transformIgnorePatterns` is
+`/node_modules/(.!passbolt-browser-extension)`: written as a negative lookahead without the `?`,
+it matches no real path, so Babel transforms every file of `node_modules`, the extension's
+ES modules included. `test/jest.setup.js` loads, in order:
+
+- the extension's own mocks: `mockJsDomPolyfill`, `mockCryptoKey`, `mockNavigatorLocks`;
+- `test/polyfill/chromePolyfill` and the app polyfills (`alarmPolyfill`, `commandPolyfill`,
+  `desktopPolyfill`, `runtimePolyfill`, `storagePolyfill`, `sessionStoragePolyfill`);
+- `TextEncoder` and `TextDecoder` from `text-encoding-utf-8`, `fetch` from `node-fetch`;
+- a fake `window.chrome.webview` and `jest-localstorage-mock`.
+
+Controllers that call the server use `jest-fetch-mock` (`enableFetchMocks()`).
+
+### Rendered setup
+
+`apps/rendered-webview/jest.config.json` uses `jsdom`, transforms with `@babel/env` and
+`@babel/react`, with the same pattern for `passbolt-styleguide`
+(`/node_modules/(.!passbolt-styleguide)`), so it transforms all of `node_modules` too. `test/jest.setup.js`
+sets `TextEncoder`, `TextDecoder`, `fetch` and an empty `window.chrome`.

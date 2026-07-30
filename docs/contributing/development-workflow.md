@@ -50,3 +50,37 @@ npm run tauri:dev:debug
   OpenPGP run.
 - **Breakpoints in Rust**: the recommended `vadimcn.vscode-lldb` extension debugs the binary in
   `src-tauri/target/debug/`.
+
+## 4. Add or change an IPC topic
+
+A topic travels from one webview to Rust to the other. A new one needs changes on each hop.
+
+```mermaid
+flowchart LR
+  A["Rendered: port.request topic"] --> B["isolation iframe: event name allowed"]
+  B --> C["RenderedTopicService: AllowedTopics whitelist"]
+  C --> D["Background: worker.port.on topic"]
+  D --> E["reply on the requestId topic"]
+```
+
+1. **Declare it in Rust.** Add the constant to the `define_topics!` block of the right module in
+   `src-tauri/src/topics/` (for example `theme_topics.rs`):
+
+   ```rust title="src-tauri/src/topics/theme_topics.rs"
+   define_topics!(ThemeTopics {
+       FIND_ALL => "passbolt.themes.find-all",
+       CHANGE => "passbolt.themes.change",
+   });
+   ```
+
+   For a new module, add `pub mod` to `src-tauri/src/topics/mod.rs` and its `values()` to the
+   `all_topic_sets` vector of `AllowedTopics::default()` in `src-tauri/src/models/messaging.rs`.
+   A topic Rust does not know is dropped with `Topic not allowed from Rendered, dropping`.
+2. **Native topic?** If Rust itself handles it, add a constant to `src-tauri/src/config.rs`, list
+   it in the `native` vector of `AllowedTopics`, add it to `reserved` if Rendered must never send
+   it, and route it in `RenderedTopicService::handle` or `BackgroundTopicService::handle`.
+3. **Listen in Background.** Register `worker.port.on('passbolt.area.verb', ...)` in an events
+   file of `apps/background-webview/src/events/`, or rely on the events of
+   `passbolt-browser-extension` already wired in `main-*.js`.
+4. **Test it.** Add a case to `src-tauri/tests/models/messaging.rs` or
+   `tests/services/rendered_topic.rs`, and a Jest test for the controller.

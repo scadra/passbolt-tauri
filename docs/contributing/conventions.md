@@ -61,3 +61,43 @@ There is no `rustfmt.toml` or `clippy.toml`: use the defaults of `cargo fmt` and
 - Gate diagnostics with `cfg!(debug_assertions)` so that release builds do not print them.
 - Explain a security choice where it is made, in the comment above the code: the reviewers read
   the "why".
+
+## JavaScript
+
+Both webviews share the same ESLint config (`apps/*/.eslintrc.json`, identical files):
+
+- Parser `@babel/eslint-parser` with `@babel/preset-react`, ECMAScript 2018 modules.
+- Extends `eslint:recommended` and `plugin:react/recommended`; plugins `jest` and
+  `no-unsanitized`.
+- Environments: `browser`, `es6`, `amd`, `webextensions`, `jest`, `node`.
+
+The rules that fail the lint (`error`):
+
+| Rule | Setting |
+|---|---|
+| `curly` | Braces on every control statement. |
+| `no-eval`, `no-implied-eval` | No `eval` or string timers. |
+| `no-implicit-coercion`, `no-implicit-globals`, `no-global-assign`, `no-lone-blocks` | On. |
+| `no-extend-native` | On, except `Error`. |
+| `no-empty` | On, empty `catch` allowed. |
+| `strict` | `never`. |
+| `prefer-const` | On. |
+| `func-names` | `never`: no named function expressions. |
+| `object-shorthand` | `consistent`. |
+| `multiline-comment-style` | `starred-block`. |
+| `one-var` | Initialized variables one per declaration. |
+| `no-unsanitized/method`, `no-unsanitized/property` | No unsanitized `innerHTML`, `insertAdjacentHTML`, `document.write`... |
+
+The style rules warn: 2-space indent, semicolons, `1tbs` braces, no space in `{}` (`object-curly-spacing: never`),
+no space before function parentheses, arrow parentheses only when needed, template literals over
+concatenation, `no-var`.
+
+Other habits of the JavaScript code:
+
+- Start each file with the Passbolt AGPL-3.0 licence header (`@copyright`, `@license`, `@link`,
+  `@since`).
+- Background controllers follow the extension's pattern: a class with `exec()` and `_exec()`,
+  `_exec` answering `SUCCESS` or `ERROR` on the `requestId`.
+- Topic strings live in `apps/background-webview/src/enumerations/appEventEnumeration.js` and must
+  match `src-tauri/src/config.rs` or a `topics/*.rs` module.
+- Put tests next to the code: `fooController.js` and `fooController.test.js`.

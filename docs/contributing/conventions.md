@@ -127,3 +127,8 @@ delivers the storage updates it holds.
 Keep one logical change per commit: the security series of the history adds a feature in one
 commit (`feat(ipc): track the requests Background sends to Rendered`) and uses it in the next
 (`fix(ipc): deliver Rendered answers to Background requests`).
+
+## Related
+
+- [Development workflow](development-workflow.md): the checks to run before a pull request.
+- [Testing](testing.md): where to put a new test.

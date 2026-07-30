@@ -39,3 +39,14 @@ cd apps/rendered-webview && npm run build-watch
 # terminal 2
 npm run tauri:dev:debug
 ```
+
+## 3. Debug
+
+- **Rust**: pick a `RUST_LOG` level (`npm run tauri:dev:debug`), see the run in development
+  page of [Get started](../getting-started/README.md). The `[RenderedTopic]` and
+  `[BackgroundTopic]` lines show every topic routed, dropped or refused.
+- **JavaScript**: debug builds open the DevTools of both webviews. The **Passbolt Background**
+  window is hidden, but its DevTools window opens anyway: that is where the extension code and
+  OpenPGP run.
+- **Breakpoints in Rust**: the recommended `vadimcn.vscode-lldb` extension debugs the binary in
+  `src-tauri/target/debug/`.

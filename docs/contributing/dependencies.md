@@ -64,3 +64,18 @@ main thread".
 | `[features] default` | `["custom-protocol"]` | Always on. |
 | `custom-protocol` | `["tauri/custom-protocol"]` | Serves the frontend from the binary in production builds. Marked "DO NOT REMOVE". |
 | `[profile.release]` | `panic = "abort"`, `codegen-units = 1`, `lto = true`, `opt-level = "s"`, `strip = true` | Small release binaries. |
+
+## npm: root `package.json`
+
+The root project (`passbolt-desktops` 0.1.0, `"type": "module"`) carries the Tauri CLI and the
+template's Vite setup.
+
+| Package | Kind | Declared | Locked | Purpose |
+|---|---|---|---|---|
+| `@tauri-apps/cli` | dev | `^2` | 2.5.0 | The `tauri` command of every `tauri:*` script. |
+| `@tauri-apps/api` | prod | `^2` | 2.5.0 | Not imported by root code; the webviews have their own copy. |
+| `@tauri-apps/plugin-opener` | prod | `^2` | 2.3.0 | Not imported by root code; the Rendered webview has its own copy. |
+| `react` | prod | `^18.3.1` | 18.3.1 | Template leftover: no root code uses it. The UI runs React 17 from `apps/rendered-webview`. |
+| `react-dom` | prod | `^18.3.1` | 18.3.1 | Template leftover, as above. |
+| `vite` | dev | `^6.0.3` | 6.3.5 | `npm run dev`, the `beforeDevCommand` of `tauri dev` (port 1420). No window loads it. |
+| `@vitejs/plugin-react` | dev | `^4.3.4` | 4.6.0 | The React plugin of `vite.config.js`. |

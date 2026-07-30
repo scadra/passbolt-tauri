@@ -136,3 +136,25 @@ Controllers that call the server use `jest-fetch-mock` (`enableFetchMocks()`).
 `@babel/react`, with the same pattern for `passbolt-styleguide`
 (`/node_modules/(.!passbolt-styleguide)`), so it transforms all of `node_modules` too. `test/jest.setup.js`
 sets `TextEncoder`, `TextDecoder`, `fetch` and an empty `window.chrome`.
+
+## What the JavaScript tests cover
+
+| File | Covers |
+|---|---|
+| `background-webview/src/main-import.test.js`, `main-auth.test.js`, `main-workspace.test.js` | Each mode's entry point listens to the browser extension events. |
+| `controllers/importAccountController.test.js` | Sending the account kit to Rust with `passbolt.background.save-account`. |
+| `controllers/verifyAccountKitController.test.js`, `services/verifyAccountKitService.test.js` | Account kit checks: base64, signed message, entity, signature. |
+| `controllers/desktopAuthenticateController.test.js`, `services/loginUserService.test.js` | Sign-in and the messages sent to Rust. |
+| `controllers/authVerifyServerKeyDesktopController.test.js` | Server key verification in the desktop flow. |
+| `controllers/authLogoutController.test.js` | Logout. |
+| `controllers/desktopPassphraseStorageController.test.js` | Storing the passphrase relayed by Rust. |
+| `controllers/desktopSetAccountController.test.js`, `services/workspaceAccountService.test.js` | Receiving the account kit on `passbolt.account.set-current`. |
+| `controllers/downloadUserPrivateKeyController.test.js`, `downloadUserPublicKeyController.test.js` | Key downloads through `passbolt.background.download-file`. |
+| `controllers/exportResourcesFilesController.test.js`, `services/exportResourcesFilesService.test.js` | Resource export. |
+| `entity/AuthImportEntity/authImportEntity.test.js`, `services/authImportStorageService.test.js` | The import state between steps. |
+| `polyfill/alarmPolyfill.test.js` | The `chrome.alarms` shim. |
+| `background-webview/src/shared/IPCHandler.test.js` | Emit, listen and request/response correlation over Tauri events. |
+| `rendered-webview/src/shared/IPCHandler.test.js` | The same for Rendered, the only test of that webview. |
+
+The React components of `apps/rendered-webview` have no tests of their own; their behavior comes
+from `passbolt-styleguide`, which is tested in its repository.

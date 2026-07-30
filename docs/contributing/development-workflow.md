@@ -104,3 +104,8 @@ Run them yourself.
 - Do not commit `dist/`, `node_modules/` or `website/build`: `.gitignore` excludes them.
 - Open the pull request against `master`. If you changed the docs, the Documentation workflow
   builds the site on the pull request, see [Writing the docs](writing-the-docs.md).
+
+## Next steps
+
+- [Conventions](conventions.md): naming and style rules.
+- [Testing](testing.md): what the suites cover.

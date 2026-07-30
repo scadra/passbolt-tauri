@@ -31,3 +31,8 @@ instance, is a constant in Rust and a listener in a webview.
    most bugs come from a message that one webview sends and the other never receives.
 3. Read [Security](../security/README.md) if your change touches the CSP, the topic whitelist,
    navigation, the HTTP proxy or the keyring.
+
+## Next steps
+
+- [Development workflow](development-workflow.md): the day-to-day loop.
+- [Testing](testing.md): run the suites before you push.

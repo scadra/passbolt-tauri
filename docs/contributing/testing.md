@@ -158,3 +158,8 @@ sets `TextEncoder`, `TextDecoder`, `fetch` and an empty `window.chrome`.
 
 The React components of `apps/rendered-webview` have no tests of their own; their behavior comes
 from `passbolt-styleguide`, which is tested in its repository.
+
+## Next steps
+
+- [Troubleshooting](troubleshooting.md): when a test fails for an environment reason.
+- [Development workflow](development-workflow.md): the full check list before a pull request.

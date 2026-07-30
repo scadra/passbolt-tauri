@@ -96,3 +96,11 @@ cargo test --manifest-path=src-tauri/Cargo.toml
 
 No CI workflow runs these checks yet: `.github/workflows/docs.yml` only builds the documentation.
 Run them yourself.
+
+## 6. Commit and open a pull request
+
+- One logical change per commit, with a [Conventional Commits](conventions.md) message.
+- Commit lockfile changes with the `package.json` change that caused them.
+- Do not commit `dist/`, `node_modules/` or `website/build`: `.gitignore` excludes them.
+- Open the pull request against `master`. If you changed the docs, the Documentation workflow
+  builds the site on the pull request, see [Writing the docs](writing-the-docs.md).

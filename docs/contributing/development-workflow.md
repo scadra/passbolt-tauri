@@ -17,3 +17,25 @@ git switch master
 git pull
 git switch -c fix/<SHORT-NAME>
 ```
+
+## 2. Build what you changed
+
+Each part has its own build. Rebuild only what you touched.
+
+| You changed | Build | Then |
+|---|---|---|
+| `src-tauri/**/*.rs`, `Cargo.toml`, `tauri.conf.json`, `capabilities/*.json` | Nothing: `tauri dev` recompiles on save. | The app restarts. |
+| `apps/background-webview/**` | `cd apps/background-webview && npm run build` | Restart the app. |
+| `apps/rendered-webview/**` | `cd apps/rendered-webview && npm run build` | Restart the app. |
+| `src/isolation/index.js` | Nothing: Tauri embeds the isolation folder at compile time. | Touch a Rust file or restart `tauri dev` so it recompiles. |
+| A `package.json` dependency | `npm install` in that folder, then build. | Commit the updated `package-lock.json`. |
+
+Keep `npm run build-watch` running in a webview folder while you work on it: webpack rebuilds on
+every save and you only restart the app.
+
+```bash
+# terminal 1
+cd apps/rendered-webview && npm run build-watch
+# terminal 2
+npm run tauri:dev:debug
+```

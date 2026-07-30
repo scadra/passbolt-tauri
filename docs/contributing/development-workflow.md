@@ -84,3 +84,15 @@ flowchart LR
    `passbolt-browser-extension` already wired in `main-*.js`.
 4. **Test it.** Add a case to `src-tauri/tests/models/messaging.rs` or
    `tests/services/rendered_topic.rs`, and a Jest test for the controller.
+
+## 5. Check before you push
+
+```bash
+cargo clippy --manifest-path=src-tauri/Cargo.toml
+cargo test --manifest-path=src-tauri/Cargo.toml
+(cd apps/background-webview && npm run lint && npm test)
+(cd apps/rendered-webview && npm run lint && npm test)
+```
+
+No CI workflow runs these checks yet: `.github/workflows/docs.yml` only builds the documentation.
+Run them yourself.

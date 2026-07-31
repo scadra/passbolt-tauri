@@ -23,3 +23,16 @@ them into a [Docusaurus](https://docusaurus.io) site, and a GitHub Actions workf
   one line each.
 - Use **bold** for what you click or press, and `code` for commands, files, functions, topics,
   fields and values.
+
+## Be exact about the code
+
+These pages document how the application works, so the code is the source of truth.
+
+- Name files from the repository root: `src-tauri/src/services/auth_service.rs`,
+  `apps/background-webview/src/shared/IPCHandler.js`.
+- Name the real functions, structs, constants and topics: `determine_initial_mode`,
+  `AllowedTopics`, `DOMAIN_SUFFIX`, `passbolt.background.save-account`.
+- Read the code before you describe it. `CLAUDE.md` and older notes in `tauri/` predate some
+  refactors (the services split, the `state/` folder, the `.passbolt.localhost` suffix): when
+  they disagree with the code, the code wins.
+- Do not guess. If something is unclear, say so in one sentence, or leave it out.

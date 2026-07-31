@@ -178,3 +178,16 @@ Declare them if you rely on them in new code.
 | `jest-junit` | `^15.0.0` | 15.0.0 | Writes `junit.xml`. |
 | `text-encoding-utf-8` | `^1.0.2` | 1.0.2 | `TextEncoder`/`TextDecoder` in `test/jest.setup.js`. |
 | `lockfile-lint` | `^4.14.1` | 4.14.1 | `lint:lockfile`. |
+
+## npm: `website/package.json`
+
+The documentation site, see [Writing the docs](writing-the-docs.md).
+
+| Package | Locked | Purpose |
+|---|---|---|
+| `@docusaurus/core`, `@docusaurus/preset-classic` | 3.9.2 | The site generator and its docs, theme and sitemap. |
+| `@docusaurus/theme-mermaid` | 3.9.2 | Renders the ` ```mermaid ` blocks. |
+| `@fontsource-variable/inter` | 5.2.8 | The Inter font. |
+| `@mdx-js/react`, `clsx`, `prism-react-renderer`, `react`, `react-dom` | 3.1.0, 2.1.1, 2.4.1, 18.3.1, 18.3.1 | Docusaurus peers; Prism themes for code blocks. |
+
+An `overrides` entry pins `webpackbar` to 7.0.0.

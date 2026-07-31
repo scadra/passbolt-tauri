@@ -36,3 +36,15 @@ These pages document how the application works, so the code is the source of tru
   refactors (the services split, the `state/` folder, the `.passbolt.localhost` suffix): when
   they disagree with the code, the code wins.
 - Do not guess. If something is unclear, say so in one sentence, or leave it out.
+
+## Steps
+
+Number the steps of a guide in their headings, one action each:
+
+```md
+## 1. Build the webviews
+
+## 2. Start the app
+```
+
+List what the reader needs first, under `## Prerequisites`, when there is something.

@@ -134,3 +134,47 @@ Declare them if you rely on them in new code.
 | `jest-webextension-mock` | `^3.8.9` | 3.9.1 | Not referenced by the config or the tests. |
 | `text-encoding-utf-8` | `^1.0.2` | 1.0.2 | `TextEncoder`/`TextDecoder` in `test/jest.setup.js`. |
 | `lockfile-lint` | `^4.14.1` | 4.14.1 | `lint:lockfile`, see below. |
+
+## npm: `apps/rendered-webview/package.json`
+
+`rendered-webview` 2.0.1, AGPL-3.0.
+
+### Dependencies
+
+| Package | Declared | Locked | Used in | Purpose |
+|---|---|---|---|---|
+| `passbolt-styleguide` | `^5.11.3` | 5.11.3 | `App*.js`, components, `webpack.config.js` | The whole Passbolt UI: React components, contexts, SVGs, CSS themes, fonts and locales. |
+| `react` | `17.0.2` (exact) | 17.0.2 | 10 files | The React version the styleguide expects; webpack aliases it so only one copy is bundled. |
+| `react-dom` | `17.0.2` (exact) | 17.0.2 | `index-*.js` | `ReactDOM.render`. |
+| `react-router-dom` | `^5.2.0` | 5.3.4 | `App*.js` | `BrowserRouter`, `Route`, `Switch`. |
+| `react-i18next` | `^11.8.5` | 11.18.6 | 2 files | Translations, through the styleguide's `TranslationProvider`. |
+| `prop-types` | `^15.8.1` | 15.8.1 | 6 files | Component props validation. |
+| `uuid` | `^9.0.0` | 9.0.1 | `src/shared/IPCHandler.js` | Request ids of `port.request`. |
+| `@tauri-apps/api` | `^2.6.0` | 2.6.0 | `src/shared/IPCHandler.js` | `listen` and `emit` for the IPC with Rust. |
+| `@tauri-apps/plugin-opener` | `^2.4.0` | 2.4.0 | `src/polyfill/externalLinkPolyfill.js` | `openUrl` for external links. |
+| `copy-webpack-plugin` | `^12.0.0` | 12.0.2 | `webpack.config.js` | Copies locales, `build/css/themes` and `src/fonts` of the styleguide to `dist/`. A build tool listed under `dependencies`. |
+
+### Dev dependencies
+
+| Package | Declared | Locked | Purpose |
+|---|---|---|---|
+| `webpack` | `^5.94.0` | 5.99.9 | Bundles `index-import.js`, `index-auth.js`, `index-workspace.js`. |
+| `webpack-cli` | `^5.1.4` | 5.1.4 | The `webpack` command. |
+| `babel-loader` | `^9.1.2` | 9.2.1 | Transpiles the sources and `passbolt-styleguide` with `@babel/react`. |
+| `@svgr/webpack` | `^8.1.0` | 8.1.0 | Imports SVG files as React components (`LogoSVG`), keeping `viewBox`, ids and titles. |
+| `replace-in-file-webpack-plugin` | `^1.0.6` | 1.0.6 | Rewrites `/webAccessibleResources/` and locale paths in the bundles. |
+| `html-webpack-plugin` | `^5.5.0` | 5.6.3 | Not used: Rust generates the HTML (`local_folder_service.rs`). |
+| `serialize-javascript` | `^6.0.2` | 6.0.2 | Not imported directly. |
+| `@babel/core` | `^7.26.10` | 7.28.0 | Babel. |
+| `@babel/preset-env` | `^7.26.9` | 7.28.0 | Jest transform. |
+| `@babel/preset-react` | `^7.26.3` | 7.27.1 | `.babelrc`, Jest transform, ESLint. |
+| `@babel/plugin-transform-runtime` | `^7.26.10` | 7.28.0 | Jest transform. |
+| `@babel/runtime` | `^7.27.0` | 7.29.2 | Helpers required by `transform-runtime`. |
+| `@babel/runtime-corejs3` | `^7.27.0` | 7.28.0 | Not referenced by the configs. |
+| `@babel/eslint-parser` | `^7.27.0` | 7.28.0 | ESLint parser. |
+| `eslint`, `eslint-plugin-import`, `eslint-plugin-jest`, `eslint-plugin-no-unsanitized`, `eslint-plugin-react` | as Background | 8.57.1, 2.32.0, 27.9.0, 4.1.2, 7.37.5 | Same lint setup as Background. |
+| `jest` | `^29.5.0` | 29.7.0 | Test runner. |
+| `jest-environment-jsdom` | `^29.6.2` | 29.7.0 | The `jsdom` environment of the suite. |
+| `jest-junit` | `^15.0.0` | 15.0.0 | Writes `junit.xml`. |
+| `text-encoding-utf-8` | `^1.0.2` | 1.0.2 | `TextEncoder`/`TextDecoder` in `test/jest.setup.js`. |
+| `lockfile-lint` | `^4.14.1` | 4.14.1 | `lint:lockfile`. |

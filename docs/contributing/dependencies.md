@@ -79,3 +79,58 @@ template's Vite setup.
 | `react-dom` | prod | `^18.3.1` | 18.3.1 | Template leftover, as above. |
 | `vite` | dev | `^6.0.3` | 6.3.5 | `npm run dev`, the `beforeDevCommand` of `tauri dev` (port 1420). No window loads it. |
 | `@vitejs/plugin-react` | dev | `^4.3.4` | 4.6.0 | The React plugin of `vite.config.js`. |
+
+## npm: `apps/background-webview/package.json`
+
+`background-webview` 2.1.0, AGPL-3.0.
+
+### Dependencies
+
+| Package | Declared | Locked | Used in | Purpose |
+|---|---|---|---|---|
+| `passbolt-browser-extension` | `5.11.1` (exact) | 5.11.1 | 62 files: `main-*.js`, controllers, services, events, tests | The Passbolt extension's background code: controllers, services, entities, OpenPGP helpers, and its test mocks. The heart of the worker. |
+| `passbolt-styleguide` | `^5.11.3` | 5.11.3 | 14 files, `webpack.config.js` | Shared code imported by the extension, and the locales copied to `dist/locales`. |
+| `openpgp` | `^6.1.1` | 6.1.1 | through `passbolt-browser-extension` | OpenPGP.js: decryption, signatures, key checks. No file of the app imports it directly. |
+| `@tauri-apps/api` | `^2.6.0` | 2.6.0 | `src/shared/IPCHandler.js`, `src/polyfill/storagePolyfill.js` | `listen` and `emit` of `@tauri-apps/api/event`: the IPC with Rust. |
+| `buffer` | `^6.0.3` | 6.0.3 | `services/verifyAccountKitService.js`, `webpack.config.js` | `Buffer` in the browser; the webpack fallback for `buffer`. |
+| `stream-browserify` | `^3.0.0` | 3.0.0 | `webpack.config.js` | The webpack fallback for `stream`. |
+| `validator` | `^13.7.0` | 13.15.35 | `services/verifyAccountKitService.js` | `Validator.isBase64` on the account kit. |
+| `@babel/core` | `^7.23.3` | 7.27.4 | Jest transform | Babel, used by `babel-jest`. |
+| `@babel/preset-react` | `^7.22.15` | 7.27.1 | `.eslintrc.json` | JSX parsing for ESLint. |
+| `formdata-node` | `^6.0.3` | 6.0.3 | none | No file of the app imports it. |
+| `setimmediate` | `^1.0.5` | 1.0.5 | none | No file of the app imports it. |
+| `build` | `^0.1.4` | 0.1.4 | none | No file imports it; probably added by mistake (`npm install build`). |
+| `run` | `^1.5.0` | 1.5.0 | none | No file imports it; probably added by mistake. |
+| `npm` | `^11.12.1` | 11.12.1 | none | No file imports it; probably added by mistake. |
+
+:::note
+The code also imports `uuid` (`IPCHandler.js`, tests) and the tests `node-fetch`, which are not
+declared: npm installs them as dependencies of other packages (`uuid` locks to 8.3.2 here).
+Declare them if you rely on them in new code.
+:::
+
+### Dev dependencies
+
+| Package | Declared | Locked | Purpose |
+|---|---|---|---|
+| `webpack` | `^5.94.0` | 5.99.9 | Bundles `index-import.js`, `index-auth.js`, `index-workspace.js`. |
+| `webpack-cli` | `^5.1.4` | 5.1.4 | The `webpack` command of `build` and `build-watch`. |
+| `copy-webpack-plugin` | `^11.0.0` | 11.0.0 | Copies the styleguide locales to `dist/locales/passbolt-LOCALE/common.json`. |
+| `replace-in-file-webpack-plugin` | `^1.0.6` | 1.0.6 | Rewrites the locale paths inside the built bundles. |
+| `clean-webpack-plugin` | `^4.0.0` | 4.0.0 | Not used by `webpack.config.js`. |
+| `@babel/preset-env` | `^7.21.5` | 7.27.2 | `.babelrc` and the Jest transform. |
+| `@babel/plugin-transform-runtime` | `^7.26.10` | 7.27.4 | Jest transform (async functions). |
+| `@babel/eslint-parser` | `^7.22.15` | 7.27.5 | ESLint parser. |
+| `eslint` | `^8.50.0` | 8.57.1 | `lint:eslint`. |
+| `eslint-plugin-import` | `^2.28.1` | 2.32.0 | Installed; not listed in `.eslintrc.json` plugins. |
+| `eslint-plugin-jest` | `^27.4.0` | 27.9.0 | Jest globals and rules. |
+| `eslint-plugin-no-unsanitized` | `^4.0.2` | 4.1.2 | Forbids unsanitized DOM sinks. |
+| `eslint-plugin-react` | `^7.33.2` | 7.37.5 | `plugin:react/recommended`. |
+| `jest` | `^29.5.0` | 29.7.0 | Test runner. |
+| `jest-environment-jsdom` | `^29.5.0` | 29.7.0 | Installed; the suite runs in the `node` environment. |
+| `jest-fetch-mock` | `^3.0.3` | 3.0.3 | `enableFetchMocks()` in controller tests. |
+| `jest-junit` | `^15.0.0` | 15.0.0 | Writes `junit.xml`. |
+| `jest-localstorage-mock` | `^2.4.26` | 2.4.26 | `localStorage` in the `node` environment (`setupFilesAfterEnv`). |
+| `jest-webextension-mock` | `^3.8.9` | 3.9.1 | Not referenced by the config or the tests. |
+| `text-encoding-utf-8` | `^1.0.2` | 1.0.2 | `TextEncoder`/`TextDecoder` in `test/jest.setup.js`. |
+| `lockfile-lint` | `^4.14.1` | 4.14.1 | `lint:lockfile`, see below. |

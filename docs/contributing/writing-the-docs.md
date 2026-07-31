@@ -48,3 +48,21 @@ Number the steps of a guide in their headings, one action each:
 ```
 
 List what the reader needs first, under `## Prerequisites`, when there is something.
+
+## Callouts
+
+Use Docusaurus admonitions, sparingly: one or two per page.
+
+```md
+:::note
+Background the reader may need, or another way to do the same thing.
+:::
+
+:::tip
+A shortcut.
+:::
+
+:::caution
+What can break, or leak a secret.
+:::
+```

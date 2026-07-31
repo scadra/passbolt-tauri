@@ -87,3 +87,20 @@ The site reads the `.md` pages as CommonMark (`markdown.format: "detect"` in
 - No JSX and no tabs components.
 - Keep `<` and `{` out of plain prose: write `<uuid>`, `{ status, body }` or `Arc<Mutex<T>>`
   inside backticks.
+
+## Layout and links
+
+- Each page starts with a front matter with `title` and `sidebar_position`.
+- Each folder of `docs/` is a sidebar section: a `_category_.json` gives its `label` and
+  `position`, and a `README.md` (`sidebar_position: 1`) is its index, with a table of its pages.
+- Link between pages with the relative `.md` path (`../ipc/README.md`, `testing.md`): it works on
+  GitHub and on the site.
+- Write source paths in backticks rather than as links: a link to a file outside `docs/` breaks
+  the site build.
+
+```json title="docs/contributing/_category_.json"
+{
+  "label": "Contributing",
+  "position": 8
+}
+```

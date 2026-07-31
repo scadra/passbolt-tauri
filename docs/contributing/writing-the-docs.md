@@ -66,3 +66,15 @@ A shortcut.
 What can break, or leak a secret.
 :::
 ```
+
+## Code and diagrams
+
+- Give each block its language: `bash`, `rust`, `js`, `json`, `toml`, `text`. Name the file when
+  the block is a file: ` ```toml title="src-tauri/Cargo.toml" `.
+- Make every example runnable as written, with placeholders in capitals (`<UUID>`,
+  `<REPOSITORY_URL>`), the same ones across the page.
+- Show what a command prints in a separate ` ```text ` block, under the command.
+- Draw diagrams as ` ```mermaid ` blocks: GitHub and the site both render them. Sequence
+  diagrams suit IPC flows, flowcharts suit architecture and state diagrams suit the modes.
+- Quote Mermaid labels that contain special characters, such as
+  `A["passbolt://uuid.passbolt.localhost"]`, and avoid unquoted parentheses or braces.

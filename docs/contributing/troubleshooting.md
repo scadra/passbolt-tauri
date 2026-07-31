@@ -161,3 +161,11 @@ the navigation guard logs `Session expired — triggering logout` and both webvi
 | The 11 tests of `tests/services/keyring_service.rs` fail on Linux | No Secret Service in the session (container, CI, SSH). | Run them on a desktop session, or start `gnome-keyring-daemon` with an unlocked collection. |
 | `valid_domain_is_accepted` fails in `tests/security.rs` | The test still uses `.passbolt.local`; `DOMAIN_SUFFIX` is `.passbolt.localhost`. | Update the test. |
 | `routes_*_dist_to_embedded_asset` fail | The webviews are not built. | `npm run build:all`. |
+
+## Windows specifics
+
+- WebView2 maps `passbolt://HOST/PATH` to `https://passbolt.HOST/PATH` (`config::browser_url`).
+  The suffix is `.passbolt.localhost` because only `*.localhost` hosts are secure contexts in
+  Chromium, and the isolation bridge needs `crypto.subtle`. Do not change `DOMAIN_SUFFIX`.
+- The account goes to the `PasswordVault`, under **Web Credentials** in Credential Manager.
+- WebView2 hardening (`apply_windows_settings`) only logs "not yet implemented" for now.

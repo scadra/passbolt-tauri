@@ -1,0 +1,130 @@
+---
+title: Buffering and the ready handshake
+sidebar_position: 7
+---
+
+# Buffering and the ready handshake
+
+This page explains how Rust avoids sending messages to a webview that cannot receive them: the four readiness flags, the message buffer for Rendered, and the handshake that tells each webview the other one is up.
+
+## Why it is needed
+
+Both webviews load asynchronously and reload on every mode change (import, auth, workspace). Background starts writing its storage, and therefore sending `passbolt.background.localstorage-update`, before the React app of Rendered has registered its listeners. A message emitted to a page that is loading is lost, and on macOS an emit into a WKWebView that is navigating can block the main thread.
+
+## The four flags
+
+They live in `NavigationState` (`src-tauri/src/state/navigation_state.rs`), each in its own `Mutex<bool>`.
+
+| Flag | Set to `true` | Set to `false` | Means |
+|---|---|---|---|
+| `rendered_page_loaded` | `on_page_load` `Finished` of Rendered (`webview_service.rs`) | `on_page_load` `Started`, `reset_ready_flags` | The Rendered page is loaded; emitting into it is safe. |
+| `background_page_loaded` | `on_page_load` `Finished` of Background | `on_page_load` `Started`, `reset_ready_flags` | Same for Background. |
+| `rendered_ready` | `handle_rendered_ready` | `reset_ready_flags` | The React app has mounted and listens. |
+| `background_ready` | `handle_background_ready` | `reset_ready_flags` | Background has its account and its listeners. |
+
+`AppState::reset_for_navigation` calls `navigation.reset_ready_flags()` (which also clears `mfa_active`) and `ipc.clear_pending_messages()`. It runs before every navigation of both webviews: `navigate_both_webviews`, `redirect_to_workspace`, `rollback_import`.
+
+## The buffer for Rendered
+
+`IpcState::pending_messages` is a `Vec<IpcMessage>`. Messages enter it in two cases:
+
+1. `buffer_or_forward_to_rendered` finds `background_ready` false. This covers the storage sync, the progress events, the vault writes relayed to the UI, `passbolt.auth.after-logout` and the prompts of Background.
+2. `forward_to_rendered` finds `rendered_page_loaded` false. This covers every message to Rendered, responses included.
+
+The buffer is emptied in one place, `handle_rendered_ready`, which replays each message through `forward_to_rendered` in order. It is cleared without delivery on every mode transition.
+
+:::caution
+There is no buffer towards Background. `forward_to_background` drops a message with `Background page not loaded, dropping` when the Background page is loading. The comment in `handlers.rs` notes this is rare but possible during mode transitions.
+:::
+
+## The handshake
+
+Each webview announces itself, and Rust tells both sides once both are ready. The topics:
+
+| Topic | From | Sent when |
+|---|---|---|
+| `passbolt.background.listener-ready` | Background `IPCHandler.initListener` | As soon as Background listens on `background-ipc-forward`, in every mode. |
+| `passbolt.background.is-ready` | Background | Auth mode: `DesktopSetAccountController.exec` after the account is set. Workspace mode: `MainWorkspace.listenToEvents` after every event group listens. Not sent in the import mode. |
+| `passbolt.rendered.is-ready` | Rendered | `AppImport` on mount (`port.request`); `AppAuthentication.listen` on mount (`port.emit`); `AppWorkspace.waitForPassboltData` when `_passbolt_data` is missing; `RenderedWebview` on the first `resources` storage update (`port.request`). |
+
+Both `handle_background_ready` and `handle_rendered_ready` end the same way: if the other side is ready too, Rust sends `passbolt.background.is-ready` to Rendered and `passbolt.rendered.is-ready` to Background. Whichever webview is ready last triggers it, so the handshake can be sent more than once in a mode when Rendered announces itself twice.
+
+```mermaid
+sequenceDiagram
+  participant BG as Background
+  participant R as Rust
+  participant RV as Rendered
+  BG->>R: passbolt.background.listener-ready
+  R->>BG: passbolt.account.set-current, account kit
+  BG->>R: passbolt.background.localstorage-update
+  R->>R: background_ready false, buffered
+  RV->>R: passbolt.rendered.is-ready
+  R->>R: rendered_ready = true, drain buffer
+  R->>RV: buffered storage updates
+  BG->>R: passbolt.background.is-ready
+  R->>R: background_ready = true
+  R->>RV: passbolt.background.is-ready
+  R->>BG: passbolt.rendered.is-ready
+```
+
+What each side does with the handshake:
+
+- `AppAuthentication` listens for `passbolt.background.is-ready` and then loads the site settings, the version and the locale.
+- Background (`DesktopEvents`) listens for `passbolt.rendered.is-ready` and runs `DesktopRenderedIsReadyController`, which refreshes the CSRF token.
+
+## `handle_background_ready` in full
+
+`src-tauri/src/services/topics/background_handlers.rs`, in order:
+
+1. `state.navigation.set_background_ready(true)`.
+2. `take_pending_request_by_topic("passbolt.background.save-account")`: when an account import is waiting, send `IpcMessage::success(request_id, None)` to Rendered.
+3. `auth_service::deliver_cached_passphrase`: when `AuthState` holds a passphrase (after login or MFA), take it, send `passbolt.background.store-passphrase` with a fresh request ID to Background, and navigate Rendered to the current mode.
+4. When `rendered_ready` is true, send the handshake.
+
+## `handle_rendered_ready` in full
+
+`src-tauri/src/services/topics/rendered_handlers.rs`, in order:
+
+1. `state.navigation.set_rendered_ready(true)`.
+2. `drain_pending_messages()`, each message sent with `forward_to_rendered`.
+3. When `background_ready` is true, send the handshake.
+
+## The login to workspace transition
+
+The handshake also drives the switch from the auth mode to the workspace. Rust navigates Background first, and Rendered only once the new Background is ready.
+
+```mermaid
+sequenceDiagram
+  participant BGA as Background, auth
+  participant R as Rust
+  participant BGW as Background, workspace
+  participant RV as Rendered
+  BGA->>R: passbolt.auth.after-login, passphrase
+  R->>R: cache passphrase in AuthState, reset_for_navigation, mode Workspace
+  R->>BGW: navigate Background to index-workspace.html
+  BGW->>R: passbolt.background.listener-ready
+  R->>BGW: passbolt.account.set-current
+  BGW->>R: passbolt.background.is-ready
+  R->>BGW: passbolt.background.store-passphrase
+  R->>RV: navigate Rendered to index-workspace.html
+  RV->>R: passbolt.rendered.is-ready
+  R->>RV: buffered messages, then the handshake
+```
+
+The workspace Background listens for `passbolt.account.set-current` from its constructor (`waitForAccountKit`), because Rust sends the kit once, as soon as the listener is ready. It uses the kit only when its configuration has no trusted domain (`ensureWorkspaceAccount`), and waits at most `ACCOUNT_KIT_TIMEOUT` (10 seconds). It then writes `_passbolt_data` again (`publishAccountData`) so that Rendered receives the account data through the storage sync, held in the buffer until Rendered is ready.
+
+## The storage sync
+
+The three `passbolt.background.localstorage-*` topics keep a copy of the storage of Background in Rendered:
+
+1. The storage polyfill of Background (`apps/background-webview/src/polyfill/storagePolyfill.js`) batches writes for 50 ms, keeps the latest value per key, and emits one `passbolt.background.localstorage-update` per key with `{key, value}`. `remove` emits `passbolt.background.localstorage-delete` with the key, `clear` emits `passbolt.background.localstorage-clear`.
+2. Before it emits a response, Background's `IPCHandler.emit` calls `chrome.storage.local._flush()`, so the storage updates reach Rendered before the response that depends on them.
+3. Rust renames them `passbolt.rendered.localstorage-*` and relays them.
+4. Rendered's `IPCHandler._handleEarlyStorageSync` writes them into `renderedStore` (a `Map`) before any listener runs, copies `_passbolt_data` to `sessionStorage`, and dispatches a `storage` event. `WebviewStorage` reads from `renderedStore`.
+
+## Related
+
+- [Background to Rendered](background-to-rendered.md)
+- [JS IPC API](js-ipc-api.md)
+- [Webviews](../webviews/README.md)
+- [Architecture](../architecture/README.md)

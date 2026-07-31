@@ -104,7 +104,7 @@ sequenceDiagram
 The credential cache is not cleared on logout: the account metadata and the encrypted private key stay in Rust memory until the app exits.
 
 :::caution
-Zeroization covers the Rust types above, not every copy. The passphrase and the account kit also travel as `serde_json::Value` inside `IpcMessage`, and `deliver_cached_passphrase` copies the passphrase into a `serde_json::Value::String` to send it. Those copies are ordinary heap strings. JavaScript memory is not wiped either.
+Zeroization covers the Rust types above, not every copy. The passphrase and the account kit also travel as `serde_json::Value` inside `IpcMessage`, and `deliver_cached_passphrase` copies the passphrase into a `serde_json::Value::String` to send it. Those copies are ordinary heap strings. JavaScript memory is not wiped either. See [Known limitations](known-limitations.md).
 :::
 
 ## Related

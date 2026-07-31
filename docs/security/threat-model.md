@@ -82,6 +82,9 @@ flowchart LR
 | Secrets linger in memory | `Zeroizing` and `ZeroizeOnDrop` | One-shot `take_passphrase` |
 | Secrets end up in logs | `describeMessage` in both `IPCHandler.js` | Cookie names and body sizes only in Rust debug logs |
 
+:::caution
+Some of these controls rely on assumptions about Tauri that do not fully hold in Tauri 2.10.3, notably the per-webview IPC listeners. Read [Known limitations](known-limitations.md) before you rely on a single layer.
+:::
 
 ## Related
 

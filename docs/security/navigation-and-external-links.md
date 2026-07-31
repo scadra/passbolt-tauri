@@ -74,7 +74,7 @@ The Rendered webview's `externalLinkPolyfill.js`, imported in every Rendered ent
 - it intercepts clicks on `<a>` elements in the capture phase;
 - in both cases it calls `openUrl` from `@tauri-apps/plugin-opener`, which the isolation hook lets through as `plugin:opener|open_url`.
 
-That command is governed by the `rendered-webview` capability: `opener:allow-open-url` scoped to the same three URLs as above. The capability also lists `opener:default`, which in `tauri-plugin-opener` 2.5.3 includes `allow-default-urls` (`http://*`, `https://*`, `mailto:*`, `tel:*`) and `allow-reveal-item-in-dir`. Tauri merges the scopes of the permissions granted to a window, so the narrow scope is not the only one that applies.
+That command is governed by the `rendered-webview` capability: `opener:allow-open-url` scoped to the same three URLs as above. The capability also lists `opener:default`, which in `tauri-plugin-opener` 2.5.3 includes `allow-default-urls` (`http://*`, `https://*`, `mailto:*`, `tel:*`) and `allow-reveal-item-in-dir`. Tauri merges the scopes of the permissions granted to a window, so the narrow scope is not the only one that applies. See [Known limitations](known-limitations.md).
 
 ## Other native side effects
 
@@ -101,4 +101,5 @@ There is no size limit and no automatic clearing of the clipboard after a delay.
 
 - [Network access](network-access.md)
 - [Webview isolation](webview-isolation.md)
+- [Known limitations](known-limitations.md)
 - [Services](../services/README.md)

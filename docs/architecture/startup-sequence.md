@@ -1,0 +1,125 @@
+---
+title: Startup sequence
+sidebar_position: 4
+---
+
+# Startup sequence
+
+This page follows the application from `main()` to the moment both webviews are ready and know about each other.
+
+## 1. Build the Tauri application
+
+`main()` in `src-tauri/src/main.rs` runs these steps, in order:
+
+| Step | Code | Effect |
+|---|---|---|
+| Logger | `env_logger::init()` | Reads `RUST_LOG`. See [Error handling and logging](error-handling-and-logging.md). |
+| Context | `tauri::generate_context!()` | Loads `tauri.conf.json`, the capabilities and the isolation application. |
+| Isolation schema | `context.pattern()` | If the pattern is `tauri::Pattern::Isolation`, keeps its `schema` (for example `isolation-870dae28-...`), needed later for the CSP `frame-src`. |
+| Protocol service | `ProtocolService::new(isolation_schema.clone())` | Created before the builder and moved into the protocol closure. |
+| Plugin | `.plugin(tauri_plugin_opener::init())` | Opens the allowed external links in the system browser. |
+| State | `.manage(AppState::default())` | Creates the state, including two random UUIDs (one per webview) and the shared `reqwest::Client`. |
+| Command | `.invoke_handler(generate_handler![debug_ping])` | A test command returning `"pong"`. The isolation hook does not allow it, so the webviews cannot call it. |
+| Protocol | `.register_asynchronous_uri_scheme_protocol("passbolt", ...)` | Each request is answered by `protocol_service.handle_request(&url, &state)`. |
+| Setup | `.setup(...)` | See the next step. |
+| Run | `.run(context)` | Enters the event loop; an error aborts with `error while running tauri application`. |
+
+## 2. Choose the first mode
+
+The `setup` closure stores the isolation schema in `state.navigation`, then calls `determine_initial_mode()`:
+
+```rust title="src-tauri/src/main.rs"
+let keyring = KeyringService::default();
+let mode = if let Some(metadata) = keyring.get_account_metadata() {
+    state.credentials.set_metadata(metadata.clone());
+    state.navigation.set_trusted_domain(metadata.domain.clone());
+    // Also cache secret to avoid a second keyring prompt
+    if let Some(secret) = keyring.get_account_secret() {
+        state.credentials.set_secret(secret);
+    }
+    AppMode::Auth
+} else {
+    AppMode::Import
+};
+```
+
+- An account in the keyring means **auth** mode, with the trusted domain set and both keyring entries cached in `CredentialCache`.
+- No account means **import** mode.
+
+The keyring is read once here; on macOS, this is when the Keychain may ask the user for access.
+
+## 3. Create the webviews
+
+`setup` reads both UUIDs, then spawns `webview_service::create_webviews(&app_handle, &mode, &rv_uuid, &bg_uuid)` on `tauri::async_runtime` and returns at once, so the event loop starts without waiting for the webviews. A failure is logged as `[Setup] Failed to create webviews`.
+
+`create_webviews` builds the Rendered webview first, then the Background webview. For each one:
+
+1. Build the URL `passbolt://UUID.passbolt.localhost/apps/WEBVIEW/index-MODE.html` with `build_webview_url()`.
+2. Build a `WebviewWindow` with `visible(false)`, `devtools(cfg!(debug_assertions))`, and the `on_navigation`, `on_new_window` and `on_page_load` handlers.
+3. Harden it with `webview_security::harden()`.
+4. Register its IPC listener with `ipc_listener_service::register_rendered_listener()` or `register_background_listener()`.
+5. In debug builds, open the devtools.
+6. Show the Rendered window. The Background window stays hidden.
+
+Details are on [Webview lifecycle and navigation](webview-lifecycle.md).
+
+## 4. Load the pages
+
+Each webview requests its `index-MODE.html` from the `passbolt://` handler, which generates the page with its CSP, then the JS bundle, the stylesheet manager (Rendered only), themes, fonts and images. See [The passbolt:// protocol](protocol-and-content-serving.md).
+
+`on_page_load` sets `rendered_page_loaded` or `background_page_loaded` to `false` when a page starts and to `true` when it finishes. Rust does not emit to a webview whose page is not loaded.
+
+## 5. Ready handshake
+
+Both webviews announce themselves, and Rust tells each one when the other is ready.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Main as main.rs setup
+  participant WS as webview_service
+  participant RV as Rendered webview
+  participant Rust as Rust topic services
+  participant BG as Background webview
+  participant KR as OS keyring
+
+  Main->>KR: get_account_metadata, get_account_secret
+  KR-->>Main: account or nothing
+  Main->>Main: set mode Auth or Import, cache credentials
+  Main->>WS: spawn create_webviews
+  WS->>RV: build hidden, harden, listen, show
+  WS->>BG: build hidden, harden, listen
+  RV->>Rust: GET index-MODE.html and bundles via passbolt://
+  BG->>Rust: GET index-MODE.html and bundles via passbolt://
+  Note over Rust: on_page_load Finished sets page_loaded flags
+  BG->>Rust: passbolt.background.listener-ready
+  Rust->>Rust: send_account_kit from CredentialCache
+  Rust->>BG: passbolt.account.set-current with requestId
+  BG->>BG: store account, Config.init
+  BG->>Rust: passbolt.background.is-ready
+  Rust->>Rust: background_ready = true, resolve SAVE_ACCOUNT, deliver passphrase if cached
+  RV->>Rust: passbolt.rendered.is-ready
+  Rust->>Rust: rendered_ready = true, drain pending_messages
+  Rust->>RV: passbolt.background.is-ready
+  Rust->>BG: passbolt.rendered.is-ready
+```
+
+| Signal | Sender | When | Rust handler |
+|---|---|---|---|
+| `passbolt.background.listener-ready` | Background `IPCHandler.initListener()` | As soon as it listens on `background-ipc-forward`, in every mode | `handle_listener_ready` calls `auth_service::send_account_kit()`, which sends `passbolt.account.set-current` if an account exists |
+| `passbolt.background.is-ready` | Background `DesktopSetAccountController` (auth) or `MainWorkspace.listenToEvents()` (workspace) | After the account is stored or every listener is registered | `handle_background_ready` |
+| `passbolt.rendered.is-ready` | `AppAuthentication`, `AppWorkspace`, `AppImport` / `RenderedWebview` | When the React application mounts | `handle_rendered_ready` |
+
+The handshake is bilateral: whichever of `handle_background_ready` and `handle_rendered_ready` runs second sees both flags set and sends `passbolt.background.is-ready` to Rendered and `passbolt.rendered.is-ready` to Background. This way `AppAuthentication` gets the signal even if Background was ready first. Background answers `passbolt.rendered.is-ready` with `DesktopRenderedIsReadyController`, which refreshes the CSRF token.
+
+:::note
+In import mode, `MainImport` never sends `passbolt.background.is-ready`, and no account kit exists, so the handshake does not complete. The import screens do not wait for it: they only send requests to Background.
+:::
+
+Messages Background sends to Rendered before both sides are ready are buffered in `IpcState.pending_messages` and replayed by `handle_rendered_ready`. See [Webview lifecycle and navigation](webview-lifecycle.md).
+
+## Next steps
+
+- [Modes](modes.md)
+- [Account lifecycle](account-lifecycle.md)
+- [IPC](../ipc/README.md)

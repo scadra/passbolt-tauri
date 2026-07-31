@@ -98,6 +98,9 @@ The suffix is `.passbolt.localhost` (`config::DOMAIN_SUFFIX`), not `.passbolt.lo
 
 The intent, stated in the module comment, is that only the Rendered webview can feed `RenderedTopicService` and only the Background webview can feed `BackgroundTopicService`.
 
+:::caution
+In Tauri 2.10.3, the JavaScript `emit()` reaches Rust through the `plugin:event|emit` command, which calls `app.emit()` and carries no sender. `Listeners::emit` then calls every Rust handler registered for that event name, whatever target it was registered with. The listener registered with `webview.listen()` is therefore not a source filter. See [Known limitations](known-limitations.md).
+:::
 
 ## Native hardening
 
@@ -138,4 +141,5 @@ The listener runs in the capture phase and calls `preventDefault()` and `stopImm
 - [Content Security Policy](content-security-policy.md)
 - [IPC whitelisting and response interception](ipc-whitelisting.md)
 - [Navigation and external links](navigation-and-external-links.md)
+- [Known limitations](known-limitations.md)
 - [Webviews](../webviews/README.md)

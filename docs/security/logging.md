@@ -80,4 +80,5 @@ Before that commit, the Background console held the passphrase and the private k
 ## Related
 
 - [Private key and passphrase lifecycle](secrets-lifecycle.md)
+- [Known limitations](known-limitations.md)
 - [Contributing](../contributing/README.md)

@@ -24,6 +24,7 @@ Passbolt Desktop treats the JavaScript it hosts as untrusted. The visible Render
 | [Navigation and external links](navigation-and-external-links.md) | Navigation guards, the MFA exception, new windows, downloads and the clipboard. |
 | [Key verification](key-verification.md) | Server key verification at sign-in and the checks on a rotated private key. |
 | [Logging and secrets hygiene](logging.md) | What is logged, in which builds, and how message contents are kept out. |
+| [Known limitations and hardening ideas](known-limitations.md) | Gaps visible in the code, with ideas to close them. |
 
 ## Key facts
 

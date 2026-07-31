@@ -147,4 +147,5 @@ RBAC here hides features in the UI. The server still enforces its own RBAC on ev
 
 - [Webview isolation](webview-isolation.md)
 - [Secrets lifecycle](secrets-lifecycle.md)
+- [Known limitations](known-limitations.md)
 - [IPC](../ipc/README.md)

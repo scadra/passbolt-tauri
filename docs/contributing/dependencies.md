@@ -191,3 +191,29 @@ The documentation site, see [Writing the docs](writing-the-docs.md).
 | `@mdx-js/react`, `clsx`, `prism-react-renderer`, `react`, `react-dom` | 3.1.0, 2.1.1, 2.4.1, 18.3.1, 18.3.1 | Docusaurus peers; Prism themes for code blocks. |
 
 An `overrides` entry pins `webpackbar` to 7.0.0.
+
+## Lockfile linting
+
+Both webviews check their `package-lock.json` with
+[lockfile-lint](https://github.com/lirantal/lockfile-lint) before ESLint (`npm run lint`). It
+fails if a package resolves from a host or scheme you did not expect: a tampered lockfile
+pointing at an attacker's tarball is a classic supply-chain attack.
+
+```bash
+cd apps/background-webview && npm run lint:lockfile
+```
+
+| Option | Background | Rendered | Meaning |
+|---|---|---|---|
+| `--path` | `package-lock.json` | `package-lock.json` | The lockfile to check. |
+| `--allowed-hosts` | `npm github.com` | `npm github.com` | Only `registry.npmjs.org` (alias `npm`) and `github.com`. |
+| `--allowed-schemes` | `"https:" "git+ssh:"` | `"https:" "git+ssh:"` | No `http:`, no `file:`. |
+| `--empty-hostname` | `false` | `false` | Refuse entries without a host. |
+| `--allowed-urls` | `"secrets-passbolt@2.0.1-ccce02543c135b0d92f69a70e960d634e7d64609@"` | none | Meant for the Git dependency `secrets-passbolt`. |
+
+`secrets-passbolt` resolves to `git+ssh://git@github.com/passbolt/secrets.js.git#09b5a801...`,
+which already passes the host and scheme rules. The `--allowed-urls` value is not a URL and does
+not match that entry, so it is probably stale.
+
+The webviews' `.npmrc` adds `ignore-scripts=true`: no install script of any dependency runs. The
+root project has no lockfile lint and no `.npmrc`.

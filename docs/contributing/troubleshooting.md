@@ -153,3 +153,11 @@ and a navigation outside the webview's origin is cancelled (the Background webvi
 The session expired: when the Rendered webview is redirected to a path ending with `/auth/login`,
 the navigation guard logs `Session expired — triggering logout` and both webviews return to
 `auth`. The account stays in the keyring.
+
+## Tests
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The 11 tests of `tests/services/keyring_service.rs` fail on Linux | No Secret Service in the session (container, CI, SSH). | Run them on a desktop session, or start `gnome-keyring-daemon` with an unlocked collection. |
+| `valid_domain_is_accepted` fails in `tests/security.rs` | The test still uses `.passbolt.local`; `DOMAIN_SUFFIX` is `.passbolt.localhost`. | Update the test. |
+| `routes_*_dist_to_embedded_asset` fail | The webviews are not built. | `npm run build:all`. |

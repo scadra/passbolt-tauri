@@ -138,3 +138,32 @@ The site config, `website/docusaurus.config.js`:
 
 The navbar and footer link to `/getting-started/installation`, `/architecture`, `/ipc` and
 `/security`: keep those pages or update the config with them.
+
+## Publish
+
+`.github/workflows/docs.yml` (workflow **Documentation**) builds and publishes the site.
+
+```mermaid
+flowchart LR
+  PR["pull request touching docs/, website/ or the workflow"] --> Build["Build job: npm ci, npm run build"]
+  Push["push to master touching the same paths"] --> Build
+  Manual["workflow_dispatch"] --> Build
+  Build --> Artifact["upload-pages-artifact: website/build"]
+  Artifact --> Deploy{"master and not a pull request?"}
+  Deploy -- yes --> Pages["Deploy job: deploy-pages to github-pages"]
+  Deploy -- no --> Stop["stop: the build is the check"]
+```
+
+| Job | When | Steps |
+|---|---|---|
+| **Build** | Every run | `actions/checkout@v4`, `actions/setup-node@v4` (Node 22, npm cache on `website/package-lock.json`), `npm ci --no-audit --no-fund` and `npm run build` in `website/`, `actions/upload-pages-artifact@v3` with `website/build`. |
+| **Deploy** | Not a pull request, and `refs/heads/master` | `actions/deploy-pages@v4` to the `github-pages` environment, with `pages: write` and `id-token: write`. |
+
+The workflow runs on pushes to `master` and pull requests that change `docs/**`, `website/**` or
+the workflow itself, and by hand (`workflow_dispatch`). A new run on the same ref cancels the
+previous one (`concurrency: docs-REF`).
+
+:::caution
+Deployment needs a one-time setting: in the repository **Settings**, **Pages**, set **Source** to
+**GitHub Actions**. Without it, the Deploy job fails.
+:::

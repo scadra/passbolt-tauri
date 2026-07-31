@@ -169,3 +169,9 @@ the navigation guard logs `Session expired — triggering logout` and both webvi
   Chromium, and the isolation bridge needs `crypto.subtle`. Do not change `DOMAIN_SUFFIX`.
 - The account goes to the `PasswordVault`, under **Web Credentials** in Credential Manager.
 - WebView2 hardening (`apply_windows_settings`) only logs "not yet implemented" for now.
+
+## Related
+
+- [Testing](testing.md): what each suite needs.
+- [Dependencies](dependencies.md): the lockfile lint rules.
+- [IPC](../ipc/README.md): how topics are routed and answered.

@@ -112,3 +112,44 @@ sent the account data after `passbolt.account.set-current`.
 The app reads `account-metadata` and `account-secret` at startup (`determine_initial_mode` caches
 both to ask only once). Click **Always Allow**. A rebuilt, unsigned debug binary may be seen as a
 new application and prompt again.
+
+## IPC
+
+### A message never arrives
+
+Look for these Rust log lines (`npm run tauri:dev:debug`):
+
+| Line | Cause | Fix |
+|---|---|---|
+| `[RenderedTopic] Topic not allowed from Rendered, dropping: TOPIC` | The topic is not in `AllowedTopics`, or it is reserved to Rust and Background. | Add it to a `define_topics!` module and to `models/messaging.rs`, see [Development workflow](development-workflow.md). |
+| `[RenderedTopic] Invalid requestId: ID` | The `requestId` is not a lowercase UUID (`is_valid_uuid`). | Generate it with `uuid` v4. |
+| `[BackgroundTopic] Unknown non-UUID topic, dropping: TOPIC` | Background sent a topic Rust does not route. | Route it in `BackgroundTopicService::handle`, or send it as a reply on its `requestId`. |
+| `[BackgroundTopic] TOPIC without a valid requestId, no answer expected` | A Background request to Rendered without a usable `requestId`. | Send a UUID `requestId`. |
+| `[IPC] Failed to parse rendered message` or `background message` | The payload is not an `IpcMessage` JSON object with a `topic`. | Send through `IPCHandler`, not raw `emit`. |
+
+A reply is delivered once: the request id is consumed when the response comes back
+(`IpcState::proceed_request_id`). A second reply with the same id is dropped.
+
+Messages Background sends while Rendered is loading are buffered and delivered when Rendered
+sends `passbolt.rendered.is-ready`. If Rendered never says it is ready, they never arrive.
+
+### An API call fails with `Unauthorized domain`
+
+Background has no network access of its own: the `connect-src` of its CSP only allows IPC and its
+own origin. Every request goes through `passbolt.http.fetch` and `http_fetch_service.rs`, which
+only accepts the account's trusted domain and `https://api.pwnedpasswords.com`. Debug builds
+print `[HTTP] !!! BLOCKED untrusted domain: URL`. Other hosts are refused on purpose.
+
+### An external link does not open
+
+The Rendered webview may open only the URLs that `capabilities/rendered-webview.json` allows for
+`opener:allow-open-url`: `https://help.passbolt.com/*`, `https://www.passbolt.com/*` and
+`https://en.wikipedia.org/wiki/Phishing`. Any other `window.open` or `target="_blank"` is denied,
+and a navigation outside the webview's origin is cancelled (the Background webview logs
+`[NavigationService] Background blocked: URL`).
+
+### The app goes back to the login screen
+
+The session expired: when the Rendered webview is redirected to a path ending with `/auth/login`,
+the navigation guard logs `Session expired — triggering logout` and both webviews return to
+`auth`. The account stays in the keyring.

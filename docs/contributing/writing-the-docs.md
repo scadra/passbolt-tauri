@@ -167,3 +167,8 @@ previous one (`concurrency: docs-REF`).
 Deployment needs a one-time setting: in the repository **Settings**, **Pages**, set **Source** to
 **GitHub Actions**. Without it, the Deploy job fails.
 :::
+
+## Next steps
+
+- [Contributing](README.md): back to the section index.
+- [Development workflow](development-workflow.md): commit and open the pull request.

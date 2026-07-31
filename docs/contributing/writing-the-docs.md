@@ -78,3 +78,12 @@ What can break, or leak a secret.
   diagrams suit IPC flows, flowcharts suit architecture and state diagrams suit the modes.
 - Quote Mermaid labels that contain special characters, such as
   `A["passbolt://uuid.passbolt.localhost"]`, and avoid unquoted parentheses or braces.
+
+## Markdown, not MDX
+
+The site reads the `.md` pages as CommonMark (`markdown.format: "detect"` in
+`website/docusaurus.config.js`), not MDX:
+
+- No JSX and no tabs components.
+- Keep `<` and `{` out of plain prose: write `<uuid>`, `{ status, body }` or `Arc<Mutex<T>>`
+  inside backticks.

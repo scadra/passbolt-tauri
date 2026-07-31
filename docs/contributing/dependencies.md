@@ -217,3 +217,10 @@ not match that entry, so it is probably stale.
 
 The webviews' `.npmrc` adds `ignore-scripts=true`: no install script of any dependency runs. The
 root project has no lockfile lint and no `.npmrc`.
+
+## Related
+
+- [Get started](../getting-started/README.md): the installation page explains where `passbolt-browser-extension` and
+  `passbolt-styleguide` come from.
+- [Testing](testing.md): the Jest setups that use the test dependencies.
+- [Troubleshooting](troubleshooting.md): lockfile and install errors.

@@ -1,0 +1,1 @@
+Never `.await` while holding a `std::sync` (or `utils/sync`) guard — these guards are not `Send`, and the Tauri runtime will freeze the webview. Extract what you need, drop the guard with `{ … }` scope or `drop(guard)`, then await. If the lock truly must span an await, switch that one field to `tokio::sync::{Mutex, RwLock}` and justify it in the PR.

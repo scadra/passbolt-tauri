@@ -345,3 +345,56 @@ audit:rust:
     - source "${CARGO_HOME}/env"
     - cargo audit --file=src-tauri/Cargo.lock
   allow_failure: true
+
+secret-detection:
+  stage: security
+  image: zricethezav/gitleaks:latest
+  script:
+    - gitleaks detect --source . --verbose
+  allow_failure: true
+
+# =============================================================================
+# STAGE 4: BUILD — Platform-specific Tauri builds
+# Disabled: requires self-hosted macOS/Windows runners (not available on GitLab SaaS free tier)
+# Use GitHub Actions for platform builds instead (.github/workflows/)
+# =============================================================================
+
+.build:macos:
+  stage: build
+  tags:
+    - macos
+  needs:
+    - job: build:webview-dist
+      artifacts: true
+    - job: test:background-webview
+      optional: true
+    - job: test:rendered-webview
+      optional: true
+    - job: test:rust
+      optional: true
+  cache:
+    - key:
+        files:
+          - src-tauri/Cargo.lock
+        prefix: cargo-macos
+      paths:
+        - .cargo/bin/
+        - .cargo/registry/index/
+        - .cargo/registry/cache/
+        - .cargo/git/db/
+        - src-tauri/target/
+      policy: pull-push
+  before_script:
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+    - source "${CARGO_HOME}/env"
+    - npm ci
+  script:
+    - source "${CARGO_HOME}/env"
+    - ls apps/background-webview/dist/
+    - ls apps/rendered-webview/dist/
+    - npx tauri build --config '{"build":{"beforeBuildCommand":""}}' --bundles dmg,app
+  artifacts:
+    paths:
+      - src-tauri/target/release/bundle/dmg/*.dmg
+      - src-tauri/target/release/bundle/macos/*.app
+    expire_in: 7 days

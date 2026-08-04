@@ -103,3 +103,36 @@ lint:rust:
     # rust-embed requires dist/ folders to exist at compile time
     - mkdir -p apps/background-webview/dist apps/rendered-webview/dist
     - cargo clippy --manifest-path=src-tauri/Cargo.toml -- -D warnings
+
+# =============================================================================
+# STAGE 2: TEST
+# =============================================================================
+
+test:background-webview:
+  stage: test
+  needs: ["lint:background-webview"]
+  cache:
+    - key:
+        files:
+          - apps/background-webview/package-lock.json
+        prefix: npm-background
+      paths:
+        - apps/background-webview/node_modules/
+      policy: pull
+  script:
+    - cd apps/background-webview
+    - npm ci
+    - npm run test:coverage
+  artifacts:
+    when: always
+    paths:
+      - apps/background-webview/coverage/lcov.info
+      - apps/background-webview/coverage/cobertura-coverage.xml
+      - apps/background-webview/junit.xml
+    reports:
+      junit: apps/background-webview/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: apps/background-webview/coverage/cobertura-coverage.xml
+    expire_in: 1 day
+  coverage: '/Statements\s*:\s*(\d+\.?\d*)%/'

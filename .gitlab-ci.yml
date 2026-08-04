@@ -23,3 +23,34 @@ default:
   image: node:20-bookworm
   tags:
     - docker
+
+variables:
+  CARGO_TERM_COLOR: always
+  CARGO_HOME: "${CI_PROJECT_DIR}/.cargo"
+
+# ---------------------------------------------------------------------------
+# Workflow rules — run on MRs and pushes to protected branches
+# ---------------------------------------------------------------------------
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# =============================================================================
+# STAGE 1: LINT
+# =============================================================================
+
+lint:background-webview:
+  stage: lint
+  cache:
+    - key:
+        files:
+          - apps/background-webview/package-lock.json
+        prefix: npm-background
+      paths:
+        - apps/background-webview/node_modules/
+      policy: pull-push
+  script:
+    - cd apps/background-webview
+    - npm ci
+    - npm run lint

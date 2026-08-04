@@ -289,3 +289,31 @@ build:webview-dist:
       - apps/background-webview/dist/
       - apps/rendered-webview/dist/
     expire_in: 1 day
+
+# =============================================================================
+# STAGE 3: SECURITY
+# =============================================================================
+
+sonarqube:
+  stage: security
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  needs:
+    - job: test:background-webview
+      artifacts: true
+    - job: test:rendered-webview
+      artifacts: true
+    - job: test:rust
+      artifacts: true
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - ls -la apps/background-webview/coverage/lcov.info
+    - ls -la apps/rendered-webview/coverage/lcov.info
+    - ls -la src-tauri/coverage/sonar-coverage.xml
+    - sonar-scanner
+        -Dsonar.host.url="${SONAR_HOST_URL}"
+        -Dsonar.token="${SONAR_TOKEN}"
+        -Dsonar.qualitygate.wait=true
+  allow_failure: true

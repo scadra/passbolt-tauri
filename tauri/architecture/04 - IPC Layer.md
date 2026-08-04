@@ -2,35 +2,40 @@
 
 ## Why IPC
 
-The two webviews ([[03 - Webviews]]) are completely isolated from each other, they cannot communicate directly by design. This is the foundation of the security model: the Rendered side (visible to the user) must never be able to reach sensitive data in the Background side.
+The three webviews ([[03 - Webviews]] + [[../features/14 - System Tray]]) are completely isolated from each other, they cannot communicate directly by design. This is the foundation of the security model: the Rendered side (visible to the user) must never be able to reach sensitive data in the Background side, and the tray popup must not impersonate either of them.
 
-But the application still needs the two sides to exchange data. When the user opens a password, the Rendered webview needs to ask the Background to decrypt it. When the Background syncs resources from the API, it needs to push the update to the Rendered so the UI reflects it.
-
-IPC (Inter-Process Communication) is the controlled channel that makes this possible. Every message passes through Rust, which validates it, decides whether to forward it, intercept it, or block it. Rust is the only bridge between the two webviews, and it enforces the rules at every step.
+But the application still needs the sides to exchange data. When the user opens a password, Rendered or Tray asks Background to decrypt it. When Background syncs resources from the API, it pushes the update back. Every message passes through Rust, which validates it, decides whether to forward it, intercept it, or block it. Rust is the only bridge, and it enforces the rules at every step.
 
 ## Encryption
 
-All IPC messages are encrypted with **AES-GCM** before reaching Tauri Core, thanks to the [[01- Isolation Pattern]]. A new key is generated at each app launch. This means messages cannot be read or tampered with in transit, even by compromised frontend code.
+All IPC messages are encrypted with **AES-GCM** before reaching Tauri Core, thanks to the [[01- Isolation Pattern]]. A new key is generated at each app launch — and **per webview instance**: the tray popup's isolation iframe holds its own key, separate from the main rendered's. Messages cannot be read or tampered with in transit, even by compromised frontend code.
 
-## Four Events
+## Six Events (three apps × two channels)
 
-Defined in `config.rs`. Two events per webview: one for sending to Rust, one for receiving from Rust.
+Defined in `config.rs`. Three pairs — one per "app" webview — with a dedicated channel name in each direction.
 
 ```mermaid
 flowchart LR
     RV[Rendered WebView]
+    TR[Tray Popup]
     BG[Background WebView]
     RS[Rust]
 
     RV -- rendered-ipc-message --> RS
     RS -- rendered-ipc-forward --> RV
+    TR -- tray-ipc-message --> RS
+    RS -- tray-ipc-forward --> TR
     BG -- background-ipc-message --> RS
     RS -- background-ipc-forward --> BG
 ```
 
+The tray popup is treated as a third independent app with its own channel pair, exactly parallel to the main rendered. This is the **only** mechanism that prevents cross-talk: in Tauri 2 the JS-side `@tauri-apps/api/event::emit()` broadcasts to every listener of the same event name regardless of which webview emits or which webview registered the listener. Distinct channel names = distinct listeners on the Rust side = no duplication.
+
+> ⚠️ **Historical pitfall**: earlier code registered listeners with `webview.listen('rendered-ipc-message', ...)` on both the main rendered and the tray popup, on the assumption that `webview.listen` scoped the event to the registering webview. It does not — `webview.listen` filters by event *target*, not by event *source*. Under JS broadcast `emit()`, both handlers fire. This caused the login `desktopAuthenticateController` to run twice → 2nd POST stage2 returned `409 Conflict`. Fixed by the three-channel split.
+
 ## Serialization
 
-JS and Rust are two separate runtimes -- they cannot exchange objects directly. All IPC messages travel as **JSON strings**.
+JS and Rust are two separate runtimes — they cannot exchange objects directly. All IPC messages travel as **JSON strings**.
 
 On the JS side, `tauriEmit('background-ipc-message', object)` looks like it sends an object, but Tauri serializes it to a JSON string under the hood before passing it to Rust. On the Rust side, `event.payload()` returns a `&str` which is then deserialized into a struct via `serde_json::from_str`.
 
@@ -39,7 +44,7 @@ flowchart LR
     A[JS Object] -- serialize --> B[JSON string] -- Tauri event --> C["Rust &str"] -- deserialize --> D[IpcMessage struct]
 ```
 
-This is transparent for the developer -- JS sends an object, Rust receives a struct -- but the transport is always a serialized string.
+This is transparent for the developer — JS sends an object, Rust receives a struct — but the transport is always a serialized string.
 
 ## Wire Format
 
@@ -47,8 +52,8 @@ File: `models/ipc_message.rs`
 
 ```rust
 pub struct IpcMessage {
-    pub topic: String,                         
-    pub status: Option<String>,                
+    pub topic: String,
+    pub status: Option<String>,
     pub message: Option<serde_json::Value>,    // JSON payload
     #[serde(alias = "requestId", rename = "requestId")]
     pub request_id: Option<String>,            // UUID v4 for correlation
@@ -61,14 +66,19 @@ Three constructors: `new(topic, message)`, `success(request_id, message)`, `erro
 
 ## Listener Registration
 
-File: `services/ipc_listener_service.rs` (61 lines)
+File: `services/ipc_listener_service.rs`
 
-`setup(app)` registers two listeners on the Tauri app:
+`register_listeners(app)` is called once from `main.rs::setup` and registers three independent listeners on the Tauri app. Each listener is dedicated to one channel and produces (or consumes) on behalf of one webview.
 
 ```rust
 app.listen(RENDERED_IPC_MESSAGE, |event| {
-    let ipc = parse_ipc_payload(event.payload());  // -> Option<Result<IpcMessage>>
-    rendered_service.handle(app, state, ipc);
+    let ipc = parse_ipc_payload(event.payload());
+    rendered_service.handle(app, state, ipc, WebviewOrigin::Rendered);
+});
+
+app.listen(TRAY_IPC_MESSAGE, |event| {
+    let ipc = parse_ipc_payload(event.payload());
+    rendered_service.handle(app, state, ipc, WebviewOrigin::Tray);
 });
 
 app.listen(BACKGROUND_IPC_MESSAGE, |event| {

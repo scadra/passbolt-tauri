@@ -1,0 +1,25 @@
+# =============================================================================
+# Passbolt Desktop — GitLab CI/CD Pipeline
+# =============================================================================
+# Required CI/CD Variables:
+#   SONAR_TOKEN      — SonarQube authentication token
+#   SONAR_HOST_URL   — SonarQube instance URL
+#
+# Required Runner Tags:
+#   macos   — macOS runner with Xcode CLT
+#   windows — Windows runner with Visual Studio Build Tools
+# =============================================================================
+
+stages:
+  - lint
+  - test
+  - security
+  - build
+
+# ---------------------------------------------------------------------------
+# Global defaults
+# ---------------------------------------------------------------------------
+default:
+  image: node:20-bookworm
+  tags:
+    - docker

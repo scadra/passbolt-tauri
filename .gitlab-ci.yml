@@ -165,3 +165,98 @@ test:rendered-webview:
         path: apps/rendered-webview/coverage/cobertura-coverage.xml
     expire_in: 1 day
   coverage: '/Statements\s*:\s*(\d+\.?\d*)%/'
+
+test:rust:
+  stage: test
+  needs: ["lint:rust"]
+  cache:
+    - key:
+        files:
+          - src-tauri/Cargo.lock
+        prefix: cargo-linux
+      paths:
+        - .cargo/bin/
+        - .cargo/registry/index/
+        - .cargo/registry/cache/
+        - .cargo/git/db/
+        - src-tauri/target/
+      policy: pull
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq
+        libwebkit2gtk-4.1-dev
+        libappindicator3-dev
+        librsvg2-dev
+        patchelf
+        libssl-dev
+        libdbus-1-dev
+        libsoup-3.0-dev
+        libjavascriptcoregtk-4.1-dev
+        gnome-keyring
+        dbus-x11
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+    - source "${CARGO_HOME}/env"
+    - rustup component add llvm-tools-preview
+    - cargo install cargo-llvm-cov --locked
+  script:
+    - source "${CARGO_HOME}/env"
+    # rust-embed requires dist/ folders with actual files for asset-serving tests
+    - mkdir -p apps/background-webview/dist apps/rendered-webview/dist
+    - echo "// placeholder" > apps/rendered-webview/dist/rendered-auth.js
+    - echo "// placeholder" > apps/background-webview/dist/background-auth.js
+    - mkdir -p src-tauri/coverage
+    # Set up D-Bus + gnome-keyring for keyring tests in Docker
+    - |
+      export XDG_RUNTIME_DIR=/tmp/runtime-ci
+      mkdir -p "$XDG_RUNTIME_DIR" /root/.local/share/keyrings
+      chmod 700 "$XDG_RUNTIME_DIR"
+      eval $(dbus-launch --sh-syntax)
+      eval $(echo "" | gnome-keyring-daemon --unlock --components=secrets)
+      cargo llvm-cov \
+        --manifest-path=src-tauri/Cargo.toml \
+        --lcov \
+        --output-path=src-tauri/coverage/lcov.info
+    - |
+      python3 << 'PYEOF'
+      import os
+
+      lcov_path = "src-tauri/coverage/lcov.info"
+      output_path = "src-tauri/coverage/sonar-coverage.xml"
+      files = {}
+      current_file = None
+
+      with open(lcov_path) as lcov_file:
+          for raw_line in lcov_file:
+              raw_line = raw_line.strip()
+              if raw_line.startswith("SF:"):
+                  current_file = raw_line[3:]
+                  if current_file.startswith("/"):
+                      cwd = os.getcwd()
+                      if current_file.startswith(cwd):
+                          current_file = current_file[len(cwd)+1:]
+                  files[current_file] = []
+              elif raw_line.startswith("DA:") and current_file:
+                  parts = raw_line[3:].split(",")
+                  if len(parts) >= 2:
+                      line_number = parts[0]
+                      hits = parts[1]
+                      covered = hits != "0"
+                      files[current_file].append((line_number, covered))
+
+      with open(output_path, "w") as out:
+          out.write('<coverage version="1">\n')
+          for filepath, file_lines in files.items():
+              out.write(f'  <file path="{filepath}">\n')
+              for line_number, covered in file_lines:
+                  out.write(f'    <lineToCover lineNumber="{line_number}" covered="{str(covered).lower()}"/>\n')
+              out.write("  </file>\n")
+          out.write("</coverage>\n")
+
+      print(f"Converted {len(files)} files to Sonar generic coverage format")
+      PYEOF
+  artifacts:
+    when: always
+    paths:
+      - src-tauri/coverage/lcov.info
+      - src-tauri/coverage/sonar-coverage.xml
+    expire_in: 1 day

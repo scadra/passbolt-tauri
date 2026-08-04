@@ -317,3 +317,31 @@ sonarqube:
         -Dsonar.token="${SONAR_TOKEN}"
         -Dsonar.qualitygate.wait=true
   allow_failure: true
+
+audit:js:
+  stage: security
+  script:
+    - cd apps/background-webview && npm ci --ignore-scripts && npm audit --audit-level=critical
+    - cd ../../apps/rendered-webview && npm ci --ignore-scripts && npm audit --audit-level=critical
+  allow_failure: true
+
+audit:rust:
+  stage: security
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq
+        libwebkit2gtk-4.1-dev
+        libappindicator3-dev
+        librsvg2-dev
+        patchelf
+        libssl-dev
+        libdbus-1-dev
+        libsoup-3.0-dev
+        libjavascriptcoregtk-4.1-dev
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+    - source "${CARGO_HOME}/env"
+    - cargo install cargo-audit --locked
+  script:
+    - source "${CARGO_HOME}/env"
+    - cargo audit --file=src-tauri/Cargo.lock
+  allow_failure: true

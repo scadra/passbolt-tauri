@@ -260,3 +260,32 @@ test:rust:
       - src-tauri/coverage/lcov.info
       - src-tauri/coverage/sonar-coverage.xml
     expire_in: 1 day
+
+# ---------------------------------------------------------------------------
+# Build webview dist artifacts needed by Tauri build (rust-embed)
+# ---------------------------------------------------------------------------
+build:webview-dist:
+  stage: build
+  cache:
+    - key:
+        files:
+          - apps/background-webview/package-lock.json
+        prefix: npm-background
+      paths:
+        - apps/background-webview/node_modules/
+      policy: pull
+    - key:
+        files:
+          - apps/rendered-webview/package-lock.json
+        prefix: npm-rendered
+      paths:
+        - apps/rendered-webview/node_modules/
+      policy: pull
+  script:
+    - cd apps/background-webview && npm ci && npm run build
+    - cd ../../apps/rendered-webview && npm ci && npm run build
+  artifacts:
+    paths:
+      - apps/background-webview/dist/
+      - apps/rendered-webview/dist/
+    expire_in: 1 day

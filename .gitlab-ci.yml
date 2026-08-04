@@ -136,3 +136,32 @@ test:background-webview:
         path: apps/background-webview/coverage/cobertura-coverage.xml
     expire_in: 1 day
   coverage: '/Statements\s*:\s*(\d+\.?\d*)%/'
+
+test:rendered-webview:
+  stage: test
+  needs: ["lint:rendered-webview"]
+  cache:
+    - key:
+        files:
+          - apps/rendered-webview/package-lock.json
+        prefix: npm-rendered
+      paths:
+        - apps/rendered-webview/node_modules/
+      policy: pull
+  script:
+    - cd apps/rendered-webview
+    - npm ci
+    - npm run test:coverage
+  artifacts:
+    when: always
+    paths:
+      - apps/rendered-webview/coverage/lcov.info
+      - apps/rendered-webview/coverage/cobertura-coverage.xml
+      - apps/rendered-webview/junit.xml
+    reports:
+      junit: apps/rendered-webview/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: apps/rendered-webview/coverage/cobertura-coverage.xml
+    expire_in: 1 day
+  coverage: '/Statements\s*:\s*(\d+\.?\d*)%/'

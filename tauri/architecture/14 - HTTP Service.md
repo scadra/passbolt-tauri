@@ -32,3 +32,38 @@ return new Response(result.body, { status: result.status, headers: result.header
 Body normalisation handles all `fetch` input types: `ArrayBuffer`, `FormData`, `Blob`, `Request`, and plain strings.
 
 ---
+
+## IPC topics
+
+| Topic | Direction | Purpose |
+|---|---|---|
+| `passbolt.http.fetch` | Background → Rust | Proxy an HTTP request |
+| `passbolt.background.get-cookie` | Background → Rust | Read a specific cookie by name |
+
+---
+
+## Request/response structs
+
+**`HttpFetchRequest`** (deserialised from IPC payload):
+
+```rust
+pub struct HttpFetchRequest {
+    pub url: String,
+    pub method: String,                    // defaults to "GET"
+    pub headers: HashMap<String, String>,
+    pub body: Option<String>,
+}
+```
+
+**`FetchResponse`** (serialised back to JS):
+
+```rust
+pub struct FetchResponse {
+    pub status: u16,
+    pub headers: HashMap<String, String>,
+    pub body: String,
+    pub encoding: Option<String>,
+}
+```
+
+---

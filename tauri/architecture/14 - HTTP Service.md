@@ -67,3 +67,31 @@ pub struct FetchResponse {
 ```
 
 ---
+
+## Proxy flow
+
+```
+Background: fetch("https://demo.passbolt.com/api/v2/resources")
+    ↓
+fetchPolyfill → IPCHandler.request('passbolt.http.fetch', payload)
+    ↓
+background-ipc-message → Rust BackgroundTopicService
+    ↓
+http_fetch_service::handle_fetch_from_ipc()
+    ├─ parse HttpFetchRequest
+    ├─ domain validation (SSRF check)
+    ├─ inject cookies from CookieState → Cookie header
+    ├─ reqwest::Client.request(method, url).headers(…).body(…).send().await
+    ├─ parse Set-Cookie headers → store in CookieState
+    └─ build FetchResponse {status, headers, body}
+    ↓
+forward_to_background(app, response_ipc)
+    ↓
+background-ipc-forward {topic: requestId}
+    ↓
+IPCHandler resolves Promise → fetchPolyfill returns Response
+```
+
+The async task is spawned with `tauri::async_runtime::spawn` so the IPC listener thread is never blocked.
+
+---

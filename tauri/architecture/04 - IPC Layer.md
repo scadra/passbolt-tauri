@@ -122,46 +122,32 @@ File: `services/topics/handlers.rs`
 2. If false → buffer in `ipc.push_pending_message(ipc)` (drained on RENDERED_READY)
 3. If true → `tauri::async_runtime::spawn()` + `app.emit_to(RENDERED_WEBVIEW_LABEL, RENDERED_IPC_FORWARD, ipc)`
 
-The `emit_to()` is spawned in an async task to avoid blocking the event loop.
+### `forward_to_tray(app, ipc)`
 
-```mermaid
-flowchart TD
-    A[Message to forward] --> B{Rendered page loaded?}
-    B -- No --> C[Buffer in pending_messages]
-    C --> D[Drained later on RENDERED_READY]
-    B -- Yes --> E[Spawn async task]
-    E --> F[emit_to Rendered]
-```
+Mirror of `forward_to_rendered` but emits on `TRAY_IPC_FORWARD` to `TRAY_WEBVIEW_LABEL`. Used when a request originated from the tray popup. The popup is hidden by default; emits land on the popup webview's listener regardless of visibility, and `ExtQuickAccess` rehydrates state when shown.
+
+### `forward_to_origin(app, ipc, origin)`
+
+Dispatcher that picks `forward_to_rendered` or `forward_to_tray` from a `WebviewOrigin`. Used by:
+- `handle_response_forward` (Background reply with a known requestId)
+- `handle_open_getting_started`, `handle_open_trusted_domain`, `handle_active_tab_close` (Rust-local intercepts that reply directly without going through Background)
+- `handle_asset_fetch` (asset payload returned to the originator)
 
 ### `forward_to_background(app, ipc)`
 
 1. Check `navigation.is_background_page_loaded()`
-2. If false -> **drop with warning** (no buffer for Background -- it's rare and recoverable)
-3. If true -> spawn async + `emit_to(BACKGROUND_WEBVIEW_LABEL, BACKGROUND_IPC_FORWARD, ipc)`
-
-```mermaid
-flowchart TD
-    A[Message to forward] --> B{Background page loaded?}
-    B -- No --> C[Drop with warning]
-    B -- Yes --> D[Spawn async task]
-    D --> E[emit_to Background]
-```
+2. If false → **drop with warning** (no buffer for Background — it's rare and recoverable)
+3. If true → spawn async + `emit_to(BACKGROUND_WEBVIEW_LABEL, BACKGROUND_IPC_FORWARD, ipc)`
 
 ### `buffer_or_forward_to_rendered(app, state, ipc)`
 
-Used for unsolicited Background -> Rendered messages (localStorage sync):
+Used for unsolicited Background → Rendered messages (localStorage sync):
 1. Check `navigation.is_background_ready()`
-2. Remap topic: `background.localstorage-update` -> `rendered.localstorage-update`
-3. If not ready -> buffer
-4. If ready -> call `forward_to_rendered()`
+2. Remap topic: `background.localstorage-update` → `rendered.localstorage-update`
+3. If not ready → buffer
+4. If ready → call `forward_to_rendered()`
 
-```mermaid
-flowchart TD
-    A[Background message] --> B[Remap topic prefix]
-    B --> C{Background ready?}
-    C -- No --> D[Buffer in pending_messages]
-    C -- Yes --> E[forward_to_rendered]
-```
+> **Limitation**: this helper still targets only the main rendered. Broadcasts that should reach the tray popup as well (e.g. resource list updates while the popup is open) are not yet mirrored. Follow-up work — for now the popup re-fetches on every open.
 
 ### `navigate_webview(app, label, url)`
 

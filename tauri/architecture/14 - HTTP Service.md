@@ -95,3 +95,32 @@ IPCHandler resolves Promise → fetchPolyfill returns Response
 The async task is spawned with `tauri::async_runtime::spawn` so the IPC listener thread is never blocked.
 
 ---
+
+## Domain whitelist
+
+Before any network call, Rust validates the target URL against two allowed origins:
+
+1. **Trusted domain** — the user's Passbolt server, set from keyring metadata during account import (`NavigationState::set_trusted_domain()`).
+2. **`https://api.pwnedpasswords.com`** — hardcoded, used for breach password checks.
+
+Validation uses `url::Url::parse()` and compares `host_str()`, `scheme()`, and `port_or_known_default()` — not string prefix matching. A URL like `https://demo.passbolt.com.attacker.com` does not pass.
+
+Any other target returns HTTP `403 Unauthorized domain` without making a network request.
+
+---
+
+## Cookie management
+
+**`CookieState`** is an in-memory `Arc<RwLock<HashMap<String, String>>>` stored in `AppState`. It is session-only — it is never written to disk and is wiped on logout.
+
+**Outbound**: on every proxied request, `CookieState::to_cookie_header()` builds a `Cookie: name1=val1; name2=val2` header and injects it.
+
+**Inbound**: after each response, Rust parses `Set-Cookie` headers, extracts `name=value` before the first `;`, and calls `CookieState::set_cookie()`.
+
+**Direct reads**: Background JS's `chrome.cookies.get({ name })` polyfill emits `passbolt.background.get-cookie`. Rust reads the value from `CookieState` and returns it — no network call.
+
+**MFA**: before navigating the Rendered webview to the server's MFA page, `cookie_service::inject_cookies_into_webview()` sets the session cookies directly on WKWebView/WebView2. After MFA completes, `extract_cookies_from_webview()` reads the MFA cookie back and stores it in `CookieState` so subsequent proxied requests include it.
+
+**Logout**: `CookieState::clear()` wipes all entries atomically.
+
+---

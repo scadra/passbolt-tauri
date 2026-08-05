@@ -124,3 +124,21 @@ Any other target returns HTTP `403 Unauthorized domain` without making a network
 **Logout**: `CookieState::clear()` wipes all entries atomically.
 
 ---
+
+## reqwest client
+
+The `reqwest::Client` is initialised once at startup and stored in `AppState`. It is cloned (Arc) into each handler — connections and TLS sessions are pooled.
+
+| Property | Value |
+|---|---|
+| TLS | System certificate store (rustls) |
+| Redirects | Default (up to 5) |
+| Timeout | None explicitly set |
+| Connection pooling | Yes — shared client reuses TCP/TLS |
+| User-agent | Default reqwest |
+
+---
+
+## OPTIONS preflight
+
+When the method is `OPTIONS`, Rust returns a synthetic `200` with CORS headers without forwarding the request. This covers CORS preflight requests that the browser extension may issue — the server never sees them.

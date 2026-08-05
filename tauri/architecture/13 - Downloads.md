@@ -38,3 +38,51 @@ worker.port.emit(DOWNLOAD_FILE, { content: dataUrl, filename });
 ```
 
 ---
+
+## Rust handler
+
+`BackgroundTopicService` routes the topic to `download_service::download_from_ipc()`:
+
+```
+background-ipc-message {topic: passbolt.background.download-file}
+    ↓
+BackgroundTopicService → handle_download_file()
+    ↓
+download_service::download_from_ipc()
+    → deserialize DownloadRequest
+    → download(content, filename)
+```
+
+`download()` does four things in sequence:
+
+**1. Parse the Data URL**
+
+```rust
+let base64_data = content.split_once(',').map(|(_, data)| data).unwrap_or(content);
+```
+
+The MIME type prefix is discarded — the file extension already encodes the type.
+
+**2. Decode base64**
+
+```rust
+let bytes = base64::engine::general_purpose::STANDARD.decode(base64_data)?;
+```
+
+**3. Resolve the destination**
+
+```rust
+let downloads_dir = dirs::download_dir();  // ~/Downloads on all three platforms
+let safe_name = sanitize_filename(filename);
+let path = unique_path(&downloads_dir, &safe_name);
+```
+
+**4. Write to disk**
+
+```rust
+std::fs::write(&path, &bytes)?;
+```
+
+No dialog, no confirmation. The file appears in the Downloads folder.
+
+---

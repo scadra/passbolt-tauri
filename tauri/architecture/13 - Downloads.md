@@ -86,3 +86,33 @@ std::fs::write(&path, &bytes)?;
 No dialog, no confirmation. The file appears in the Downloads folder.
 
 ---
+
+## Filename sanitization
+
+`sanitize_filename()` extracts only the final path component and strips `..`:
+
+```rust
+fn sanitize_filename(raw: &str) -> String {
+    Path::new(raw)
+        .file_name()                     // drops any directory prefix
+        .and_then(|name| name.to_str())
+        .unwrap_or("download")
+        .to_string()
+}
+```
+
+A payload of `"../../etc/passwd"` becomes `"passwd"`, written to `~/Downloads/passwd`. The file cannot escape the Downloads directory.
+
+---
+
+## Collision handling
+
+If a file with the same name already exists, a counter suffix is appended — matching the convention most OS file managers use:
+
+```
+export.csv → export (1).csv → export (2).csv → …
+```
+
+The loop runs up to 99 attempts. Beyond that it falls back to the original path (overwrite). In practice, 99 collisions on the same filename never occur.
+
+---

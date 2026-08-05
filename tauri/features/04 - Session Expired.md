@@ -29,3 +29,38 @@ sequenceDiagram
 ```
 
 ---
+
+## Detection
+
+In `navigation_service::rendered_navigation_starting()`, after confirming the URL is not the webview's own origin:
+
+```rust
+if url.path().ends_with("/auth/login") {
+    auth_service::handle_session_expiry(app, &state);
+}
+return false;
+```
+
+The navigation is **always blocked** — the webview never loads `/auth/login` from the server. Rust takes control before the redirect completes.
+
+See [[05 - Navigation Guards]] for the full guard logic.
+
+---
+
+## Rust handler
+
+`handle_session_expiry()` calls `logout()` directly:
+
+```rust
+pub fn handle_session_expiry(app: &AppHandle, state: &AppState) {
+    logout(app, state);
+}
+```
+
+From this point the flow is identical to [[03 Logout]]:
+- `state.cookies.clear()`
+- `state.reset_for_navigation()`
+- Both webviews navigated to Auth mode
+- `passbolt.auth.after-logout` forwarded to Rendered once it is ready
+
+---

@@ -41,3 +41,52 @@ sequenceDiagram
 ```
 
 ---
+
+## Steps
+
+**1. Background detects MFA requirement**
+
+`desktopAuthenticateController.js` calls `loginUserService.isMfaRequired()` after passphrase verification. If MFA is required, it emits `passbolt.auth.redirect-to-mfa` with the passphrase and the MFA provider type (`totp`, `yubikey`, `duo`).
+
+**2. Rust caches passphrase and opens the MFA URL**
+
+`auth_service::require_mfa()` does three things before navigating:
+- Stores the passphrase in `AuthState` for the workspace transition (the same 2-hop relay as in the normal login flow — see [[01 - Login]])
+- Injects the current session cookies into the Rendered webview via WKWebView's cookie API, so the server recognizes the session on the MFA page
+- Sets `mfa_active = true` in `NavigationState` to enable the MFA URL exception in the navigation guard
+
+The Rendered webview is then navigated to:
+```
+https://{trusted_domain}/mfa/verify/{provider}?redirect=/
+```
+
+**3. User completes MFA on the server page**
+
+The Rendered webview loads the server's actual MFA HTML page (not a local one). The navigation guard allows it because `mfa_active` is `true` and the URL matches `/mfa/verify/*` on the trusted domain (see [[05 - Navigation Guards]]).
+
+**4. Navigation guard detects completion**
+
+When MFA succeeds, the server issues a `302 → {domain}/`. The navigation guard intercepts the redirect before the webview follows it:
+
+```rust
+if state.navigation.is_mfa_active() {
+    if let Some(domain) = state.navigation.get_trusted_domain() {
+        if mfa_service::has_mfa_completed(&url_str, &domain) {
+            auth_service::handle_mfa_completed(app, &state);
+            return false; // block the redirect — workspace transition takes over
+        }
+    }
+}
+```
+
+Completion is defined as: the redirect target path is `/` or empty on the trusted domain.
+
+**5. Workspace transition**
+
+`handle_mfa_completed()` runs the same workspace transition as normal login:
+- `mfa_active = false` — MFA URL allowlist disabled immediately
+- Background navigated to Workspace mode
+- MFA session cookies extracted from WKWebView asynchronously and stored in `CookieState`
+- Once Background signals ready: passphrase delivered, Rendered navigated to Workspace
+
+---

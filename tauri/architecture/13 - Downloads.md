@@ -116,3 +116,27 @@ export.csv → export (1).csv → export (2).csv → …
 The loop runs up to 99 attempts. Beyond that it falls back to the original path (overwrite). In practice, 99 collisions on the same filename never occur.
 
 ---
+
+## Platform support
+
+No platform-specific code. The `dirs` crate resolves the Downloads directory on all three targets:
+
+| Platform | Path |
+|---|---|
+| macOS | `~/Downloads` |
+| Windows | `%USERPROFILE%\Downloads` |
+| Linux | `~/Downloads` (XDG) |
+
+`std::fs::write` and the base64 decoder are cross-platform by construction.
+
+---
+
+## Fire-and-forget semantics
+
+Rust does not send a response back to Background after writing the file. The download is considered a side effect, not a request/response operation. Errors are logged at `warn` level but not surfaced to the JS caller. This matches the extension model where `chrome.downloads.download()` returns immediately and failure is reported via a separate event (which the desktop app does not implement).
+
+---
+
+## Keyboard shortcut block
+
+The Rendered webview's `browserSecurityPolyfill.js` intercepts `Cmd+J` (macOS) and `Ctrl+J` (Windows/Linux) and calls `preventDefault()`. These shortcuts open the browser download manager in a standard webview. Since no download manager exists, the shortcut is silently swallowed to avoid an empty or broken UI state.

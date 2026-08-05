@@ -112,3 +112,41 @@ Rust immediately drops its copy (`state.auth.take_passphrase()` — the `Zeroizi
 ### 7. Rendered navigates to workspace
 
 Rust navigates the Rendered webview to the workspace URL. The bilateral handshake — `passbolt.background.is-ready` sent to Rendered and `passbolt.rendered.is-ready` sent to Background — signals both sides that the other is ready for IPC.
+
+## IPC topics
+
+| Topic | Direction | Purpose |
+|---|---|---|
+| `passbolt.auth.login` | Rendered → Background | Submit passphrase |
+| `passbolt.auth.after-login` | Background → Rust | Authentication succeeded, carry passphrase |
+| `passbolt.background.listener-ready` | Background → Rust | Workspace bundle ready, request account kit |
+| `passbolt.account.set-current` | Rust → Background | Deliver account metadata + secret from keyring |
+| `passbolt.background.is-ready` | Background → Rust | Account initialized, ready to receive passphrase |
+| `passbolt.background.store-passphrase` | Rust → Background | Deliver cached passphrase for key decryption |
+| `passbolt.rendered.is-ready` | Rust → Rendered | Background is ready — bilateral handshake complete |
+
+## Credential storage
+
+After first login (import flow), two entries are written to the OS keyring via `CredentialService`:
+
+| Entry | Content | Store |
+|---|---|---|
+| `account-metadata` | Public account data (domain, user identity, security token, server key) | macOS Keychain / Windows Credential Manager / Linux Secret Service |
+| `account-secret` | Armored PGP private key (passphrase-encrypted) | Same |
+
+On subsequent logins, Rust reads both entries from the keyring and forwards them to the Background at step 5. The private key never leaves the keyring except during this delivery — and is `ZeroizeOnDrop` in Rust once it has been forwarded.
+
+## Mode transitions
+
+```
+Auth mode
+  ↓ user submits passphrase
+  ↓ Background authenticates
+  ↓ Rust caches passphrase
+Background → Workspace mode
+  ↓ account kit delivered
+  ↓ passphrase delivered (2-hop relay completes)
+Rendered → Workspace mode
+  ↓ bilateral handshake
+Both webviews in Workspace mode
+```

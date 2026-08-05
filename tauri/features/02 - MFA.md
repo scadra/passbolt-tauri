@@ -90,3 +90,35 @@ Completion is defined as: the redirect target path is `/` or empty on the truste
 - Once Background signals ready: passphrase delivered, Rendered navigated to Workspace
 
 ---
+
+## IPC topics
+
+| Direction | Topic | Purpose |
+|---|---|---|
+| Background → Rust | `passbolt.auth.redirect-to-mfa` | MFA required, carries provider + passphrase |
+
+From the workspace transition onwards, topics are identical to [[01 - Login]].
+
+---
+
+## `mfa_active` flag
+
+The flag is the gate that temporarily expands the navigation guard's allowlist. It is set as late as possible (just before the MFA navigation) and cleared as early as possible (on the first redirect to the domain root, before the page loads).
+
+| Event | Value |
+|---|---|
+| App start / normal login | `false` |
+| `require_mfa()` called | `true` |
+| MFA completion detected | `false` |
+
+While `true`, the navigation guard allows `{trusted_domain}/mfa/verify/*`. Any other external URL is still blocked.
+
+---
+
+## Mode transition
+
+```
+AppMode::Auth → (MFA page, mode unchanged) → AppMode::Workspace
+```
+
+The mode stays `Auth` during the entire MFA interaction. It transitions to `Workspace` only after `handle_mfa_completed()` triggers the workspace navigation — the same point as in a normal login.

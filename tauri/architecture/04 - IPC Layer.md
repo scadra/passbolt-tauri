@@ -155,21 +155,48 @@ Calls `app.get_webview_window(label).navigate(url)`.
 
 ## JS Side (IPCHandler)
 
-File: `apps/background-webview/src/shared/IPCHandler.js`
+Files:
+- `apps/rendered-webview/src/shared/IPCHandler.js`
+- `apps/background-webview/src/shared/IPCHandler.js`
 
 **Background**: singleton (`IPCHandler.getInstance()`). Listens on `background-ipc-forward`, emits on `background-ipc-message`.
 
-**Rendered**: per-instance. Listens on `rendered-ipc-forward`, emits on `rendered-ipc-message`.
+**Rendered & Tray**: same class, parameterized via constructor.
 
-Key methods:
-- `on(name, callback)` -- persistent listener
-- `once(name, callback)` -- one-shot listener
-- `emit(topic, [status], [message])` -- fire-and-forget
-- `request(topic, ...args)` -- returns Promise, generates UUID requestId, registers one-shot listener on that ID
+```js
+// Main rendered (defaults — backward compatible):
+const channel = new IPCHandler();
+
+// Tray popup (dedicated channel pair):
+const channel = new IPCHandler({
+  forwardEvent: 'tray-ipc-forward',
+  messageEvent: 'tray-ipc-message',
+});
+```
+
+Each instance runs its own `@tauri-apps/api/event::listen()` and `emit()` calls scoped to the configured event names. The popup and the main rendered never see each other's traffic.
+
+Key methods (unchanged):
+- `on(name, callback)` — persistent listener
+- `once(name, callback)` — one-shot listener
+- `emit(topic, [status], [message])` — fire-and-forget
+- `request(topic, ...args)` — returns Promise, generates UUID requestId, registers a one-shot listener on that ID
 
 Request concurrency: `_maxConcurrentRequests = 1`. Queued via Promise. 1-second timeout auto-releases the slot.
 
 On init, Background emits `passbolt.background.listener-ready` to signal Rust that the event system is wired.
+
+## Capabilities
+
+File: `src-tauri/capabilities/`
+
+Each webview has a dedicated capability JSON declaring which Tauri APIs it can use. The `core:event:allow-listen` and `core:event:allow-emit` permissions are scoped per `windows` array. Tauri does **not** filter on event names — only window labels — so the channel-isolation guarantee comes from the application code (one Rust listener per channel name, one JS instance per channel pair), not from the capability layer.
+
+| Capability file | Window label | Notes |
+|---|---|---|
+| `rendered-webview.json` | `main`, `rendered-webview` | Includes `opener:default` for external links |
+| `background-webview.json` | `background-webview` | No opener (no UI) |
+| `tray-popup.json` | `tray-popup` | Mirrors rendered with opener for trusted-domain redirects |
 
 ## Debug Instrumentation
 

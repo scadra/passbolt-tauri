@@ -89,6 +89,29 @@ app.listen(BACKGROUND_IPC_MESSAGE, |event| {
 
 `parse_ipc_payload()` returns `None` for null/empty payloads (JS sometimes emits without data).
 
+The Rendered and Tray listeners share the same `RenderedTopicService` because they speak the exact same topic vocabulary (`ExtQuickAccess` reuses `passbolt-styleguide` topics). The only difference is the `WebviewOrigin` they pass — used both for tagging request ids and for routing intercept replies back through the right forward channel.
+
+## Origin Tracking
+
+When a webview emits `port.request("passbolt.users.find-logged-in-user")`, JS generates a UUID `requestId`, includes it in the message, and waits for a reply whose topic equals that requestId. On the Rust side:
+
+1. The rendered/tray listener registers `requestId → WebviewOrigin` in `IpcState`.
+2. The message is forwarded to Background.
+3. Background processes and replies on `background-ipc-message` with `topic = requestId`.
+4. The Background listener calls `proceed_request_id(requestId)` which returns the `WebviewOrigin` recorded in step 1.
+5. `forward_to_origin(app, ipc, origin)` dispatches the reply to the right forward channel (`rendered-ipc-forward` or `tray-ipc-forward`).
+
+Without this tag, step 4 has no way to know whether the original emitter was the main rendered or the tray popup — the requestId is an opaque UUID, and the listener that fires on `background-ipc-message` is shared. See `state/ipc_state.rs`:
+
+```rust
+pub enum WebviewOrigin { Rendered, Tray }
+
+pub fn add_request_id(&self, id: &str, origin: WebviewOrigin);
+pub fn proceed_request_id(&self, id: &str) -> Option<WebviewOrigin>;
+```
+
+The same `WebviewOrigin` is also passed to the local Rust intercepts (`passbolt.tabs.open-trusted-domain`, `passbolt.active-tab.close`, `passbolt.tray.show-main-window`, etc.) so their SUCCESS reply lands on the originator only — no broadcast.
+
 ## Forwarding Functions
 
 File: `services/topics/handlers.rs`
@@ -96,8 +119,8 @@ File: `services/topics/handlers.rs`
 ### `forward_to_rendered(app, ipc)`
 
 1. Check `navigation.is_rendered_page_loaded()`
-2. If false -> buffer in `ipc.push_pending_message(ipc)` (message will be drained on RENDERED_READY)
-3. If true -> `tauri::async_runtime::spawn()` + `app.emit_to(RENDERED_WEBVIEW_LABEL, RENDERED_IPC_FORWARD, ipc)`
+2. If false → buffer in `ipc.push_pending_message(ipc)` (drained on RENDERED_READY)
+3. If true → `tauri::async_runtime::spawn()` + `app.emit_to(RENDERED_WEBVIEW_LABEL, RENDERED_IPC_FORWARD, ipc)`
 
 The `emit_to()` is spawned in an async task to avoid blocking the event loop.
 

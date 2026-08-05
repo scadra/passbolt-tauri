@@ -55,3 +55,38 @@ The same reasoning applies on the Apple side. `objc2-web-kit` is generated from 
 **`windows`** (Windows)
 
 The `windows` crate is generated from Microsoft's WinMD metadata files — it is the official Microsoft-maintained binding for the Win32 and WinRT APIs. It is used here for the `Security_Credentials` feature (credential management). The alternative is raw `extern "system"` declarations with manual `HRESULT` handling and layout-exact structs, which Microsoft itself recommends against.
+
+## JS: Background WebView
+
+Source: `apps/background-webview/package.json`
+
+| Dependency | Version | Maintainer | What it does | Why it's here |
+|---|---|---|---|---|
+| [@tauri-apps/api](https://github.com/tauri-apps/tauri/tree/dev/packages/api) | 2.6.0 | Tauri Program | JS bindings for Tauri events and core APIs | `IPCHandler` uses `listen`/`emit` to exchange messages with Rust |
+| [openpgp](https://github.com/openpgpjs/openpgpjs) | 6.1.1 | ProtonMail / OpenPGP.js team | OpenPGP crypto: key generation, signing, encryption, decryption | Core crypto engine — all private key operations run here |
+| [passbolt-browser-extension](https://github.com/passbolt/passbolt_browser_extension) | 5.11.1 | Passbolt SA | Full business logic: resource management, auth flow, API calls, key handling | The entire application domain — the background webview is a runtime host for this package |
+| [passbolt-styleguide](https://github.com/passbolt/passbolt_styleguide) | 5.11.3 | Passbolt SA | Shared React UI components and model types | Used in the background for shared model definitions (not UI rendering) |
+| [buffer](https://github.com/feross/buffer) | 6.0.3 | Feross Aboukhadijeh | Node.js `Buffer` polyfill for browsers | Extension code uses `Buffer` (a Node.js API); webpack injects this polyfill for the webview environment |
+| [stream-browserify](https://github.com/browserify/stream-browserify) | 3.0.0 | Browserify contributors | Node.js `stream` polyfill for browsers | Some extension dependencies require stream APIs unavailable in WKWebView/WebView2 |
+| [formdata-node](https://github.com/octet-stream/form-data) | 6.0.3 | Floatdrop | `FormData` implementation outside browsers | Fills the gap where the extension constructs multipart form data in a non-browser context |
+| [setimmediate](https://github.com/YuzuJS/setImmediate) | 1.0.5 | YuzuJS | `setImmediate` polyfill | Extension code uses `setImmediate` which is absent in WKWebView |
+| [validator](https://github.com/validatorjs/validator.js) | 13.7.0 | Chris O'Hara | String validation helpers | Used by the extension for input validation (URLs, emails, UUIDs) |
+
+**Misclassification note:** `@babel/core`, `@babel/preset-react`, `npm`, `run`, and `build` are listed under `dependencies` in `package.json` but are build tools — they should be in `devDependencies`. They are excluded from the table above.
+
+## JS: Rendered WebView
+
+Source: `apps/rendered-webview/package.json`
+
+| Dependency | Version | Maintainer | What it does | Why it's here |
+|---|---|---|---|---|
+| [@tauri-apps/api](https://github.com/tauri-apps/tauri/tree/dev/packages/api) | 2.6.0 | Tauri Program | JS bindings for Tauri events and core APIs | `IPCHandler` uses `listen`/`emit` to exchange messages with Rust |
+| [@tauri-apps/plugin-opener](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/opener) | 2.4.0 | Tauri Program | Opens external URLs via the OS default browser | Used when the user clicks external links (help pages, Passbolt website) from the UI |
+| [react](https://github.com/facebook/react) + [react-dom](https://github.com/facebook/react) | 17.0.2 | Meta | UI component framework | The entire Rendered webview is a React application |
+| [react-router-dom](https://github.com/remix-run/react-router) | 5.2.0 | React Training | Client-side routing | Navigation between the auth, import, and workspace views |
+| [react-i18next](https://github.com/i18next/react-i18next) | 11.8.5 | i18next team | Internationalisation bindings for React | All UI strings are translated via i18next; locale JSON files are served by the protocol handler |
+| [passbolt-styleguide](https://github.com/passbolt/passbolt_styleguide) | 5.11.3 | Passbolt SA | Pre-built React components, themes, and fonts for the Passbolt UI | Provides the entire visible interface — the rendered webview is a shell that mounts these components |
+| [prop-types](https://github.com/facebook/prop-types) | 15.8.1 | Meta | Runtime prop type checking for React components | Used throughout the styleguide component tree |
+| [uuid](https://github.com/uuidjs/uuid) | 9.0.0 | UUID contributors | UUID v4 generation | Generates `requestId`s for IPC `request()` calls from the UI side |
+
+**Misclassification note:** `copy-webpack-plugin` is listed under `dependencies` in `package.json` but is a webpack build tool — it should be in `devDependencies`. It is excluded from the table above.

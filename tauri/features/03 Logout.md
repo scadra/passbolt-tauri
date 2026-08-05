@@ -54,3 +54,34 @@ Background emits `passbolt.auth.after-logout` on `background-ipc-message`.
 The `passbolt.auth.after-logout` message is buffered until Rendered signals ready, then forwarded. The UI shows the post-logout screen.
 
 ---
+
+## IPC topics
+
+| Direction | Topic | Purpose |
+|---|---|---|
+| Rendered → Background | `passbolt.auth.logout` | Initiate logout |
+| Background → Rust → Rendered | `passbolt.auth.after-logout` | Notify logout complete |
+
+---
+
+## What is cleared
+
+| State | Cleared | Note |
+|---|---|---|
+| Session cookies | Yes | `CookieState::clear()` |
+| Pending IPC messages | Yes | `reset_for_navigation()` |
+| Webview ready flags | Yes | Both reset to `false` |
+| `CredentialCache` | **No** | Metadata and private key kept — needed to display the login screen |
+| Passphrase | **No** | Already consumed during login (one-shot); not in `AuthState` during workspace |
+
+The private key is not evicted on logout because the auth screen needs `AccountMetadata` (username, security token) to render. A fresh keyring read would require the same data. The cache is not a security risk at this point: the private key remains passphrase-encrypted in RAM, and the passphrase is not stored.
+
+---
+
+## Mode transition
+
+```
+AppMode::Workspace → AppMode::Auth
+```
+
+Both webviews are navigated to their Auth URLs. The workspace JS bundle is unloaded; the Auth bundle loads fresh.

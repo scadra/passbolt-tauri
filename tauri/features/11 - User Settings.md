@@ -59,3 +59,44 @@ Source: `src-tauri/src/topics/password_policies_topics.rs`
 | `passbolt.user-passphrase-policies.save` | Save preferences | Yes — server |
 
 ---
+
+## Password generator
+
+Source: `src-tauri/src/topics/password_generator_topics.rs`
+
+| Topic | Operation | Mutates storage |
+|---|---|---|
+| `passbolt.password-generator.settings` | Get / update generator preferences (length, charset, words) | Yes — server |
+
+---
+
+## Resource grid layout
+
+Source: `src-tauri/src/topics/resource_topics.rs`
+
+| Topic | Operation | Mutates storage |
+|---|---|---|
+| `passbolt.resources.get-grid-setting` | Get column layout preferences | No |
+| `passbolt.resources.set-grid-setting` | Save column layout preferences | Yes — server |
+
+---
+
+## Secret history display
+
+Source: `src-tauri/src/topics/secret_history_topics.rs`
+
+| Topic | Operation | Mutates storage |
+|---|---|---|
+| `passbolt.secret-revisions.find-settings` | Get display preferences | No |
+| `passbolt.secret-revisions.save-settings` | Save display preferences | Yes — server |
+| `passbolt.secret-revisions.delete-settings` | Reset to defaults | Yes — server |
+
+---
+
+## Account recovery invitation
+
+Source: `src-tauri/src/topics/account_recovery_topics.rs`
+
+| Topic | Operation | Mutates storage |
+|---|---|---|
+| `passbolt.account-recovery.has-user-postponed-user-setting-invitation` | Check if user dismissed the setup prompt | No |

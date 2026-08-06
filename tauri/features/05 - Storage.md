@@ -39,3 +39,42 @@ React components read from it via `WebviewStorage.local.get(key)`. They do not c
 Holds `AccountMetadata` and `AccountSecret` read from the OS keyring. Not involved in the localStorage sync flow — this is the credential layer, not the app-state layer. See [[07 - Credential Storage]].
 
 ---
+
+## Cross-webview sync
+
+When Background writes to `chrome.storage.local`, the polyfill emits an IPC message to Rust. Rust remaps the topic and forwards it to Rendered.
+
+```
+Background: chrome.storage.local.set(key, value)
+    ↓
+background-ipc-message  {topic: passbolt.background.localstorage-update, key, value}
+    ↓
+Rust: BackgroundTopicService → remap_topic_for_rendered() → buffer_or_forward_to_rendered()
+    ↓
+rendered-ipc-forward  {topic: passbolt.rendered.localstorage-update, key, value}
+    ↓
+Rendered: IPCHandler._handleEarlyStorageSync()
+    → write to renderedStore
+    → write _passbolt_data to sessionStorage (if applicable)
+    → dispatch native StorageEvent for React listeners
+```
+
+### Topics
+
+| Background emits | Rendered receives | Trigger |
+|---|---|---|
+| `passbolt.background.localstorage-update` | `passbolt.rendered.localstorage-update` | `set()` |
+| `passbolt.background.localstorage-delete` | `passbolt.rendered.localstorage-delete` | `remove()` |
+| `passbolt.background.localstorage-clear` | `passbolt.rendered.localstorage-clear` | `clear()` |
+
+Rust remaps the `background.*` prefix to `rendered.*` and buffers the message if Rendered is not yet loaded. Once Rendered signals ready, buffered messages are replayed in order.
+
+### Early sync
+
+`_handleEarlyStorageSync()` runs **before** listener callbacks dispatch. This ensures `renderedStore` is always up to date when a React component mounts and calls `WebviewStorage.local.get()`, even if the storage sync message arrived before the component registered its listener.
+
+### Write debouncing
+
+Rapid successive `set()` calls are accumulated in a 50ms debounce window. Only the latest value per key is sent. The flush is forced synchronously before Background sends any IPC response, so Rendered always receives the storage update before the response it was waiting for.
+
+---

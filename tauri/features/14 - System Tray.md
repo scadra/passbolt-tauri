@@ -182,3 +182,31 @@ The popup boots independently of the main rendered webview, so it needs its own 
 The popup also imports `bootstrapFeature="default"` and `detached={true}`. `detached` tells `ExtQuickAccess` to skip the `passbolt.active-tab.close` round-trip and the "detect current page URL" logic at boot — both browser-tab concepts that don't apply to a desktop window.
 
 ---
+
+## Clipboard auto-clear — planned (Phase E)
+
+Today, `src-tauri/src/services/clipboard_service.rs` exposes only `write_from_ipc(ipc)` and `write_to_clipboard(text)` over `arboard`. The 30 s expiry still runs JS-side under `CopyToClipboardService.ALARM_NAME` via the `chrome.alarms` polyfill — i.e. the bug from the table at the top (clipboard never clears when alarms freeze) is *mitigated* by the tray (alarms stay alive on Windows) but not *eliminated*.
+
+Phase E will move the wipe into the parent process:
+
+```rust
+// Planned API — not yet implemented.
+ClipboardService::write_temporarily(text, Duration::from_secs(30), cancel)
+```
+
+`tokio::time::sleep` cancellable by an `Arc<Notify>` — when the user copies something else within the 30 s window, the cancel is triggered and the wipe doesn't run. A `window.__PASSBOLT_DESKTOP__` flag will neutralize `browser.alarms.create(CopyToClipboardService.ALARM_NAME, …)` in the webview to avoid double-clearing.
+
+Why move this even though the tray fixes JS timers? Clipboard erasure is a security guarantee that must hold regardless of webview state — even during the brief window between window-hide and full Chromium throttling, or during an unexpected Background webview crash. A native timer in the parent process is the only place where the 30 s contract is enforceable.
+
+---
+
+## Mode transition
+
+The tray itself doesn't transition modes — it operates orthogonally to `AppMode`. Tray actions can trigger transitions:
+
+- `Lock` → `auth_service::logout()` → `AppMode::Auth`
+- `Open Passbolt` → restore the existing `AppMode` window
+
+The popup webview uses a fourth mode, `AppMode::Tray`, defined in `src-tauri/src/state/app_mode.rs`. The mode drives only the bundle URL routing — `build_webview_url` maps `AppMode::Tray` to `apps/rendered-webview/index-tray.html`. The main rendered/background webview pair never loads this mode.
+
+---

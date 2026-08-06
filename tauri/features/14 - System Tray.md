@@ -91,3 +91,94 @@ Defined in `src-tauri/src/topics/tray_topics.rs` via the `define_topics!` macro.
 Each of these handlers also emits a SUCCESS response on the originator's forward channel so the JS-side `port.request()` resolves.
 
 ---
+
+## IPC channel architecture
+
+Three independent Tauri event channels, one per webview, each with exactly one global Rust listener:
+
+| Channel pair | Webview |
+|---|---|
+| `rendered-ipc-message` / `rendered-ipc-forward` | Main rendered UI |
+| `background-ipc-message` / `background-ipc-forward` | Crypto worker |
+| `tray-ipc-message` / `tray-ipc-forward` | Quick-access popup |
+
+Sharing a channel between Rendered and Tray made every emit fire both listeners — observed in practice as the login controller running twice on stage 2 (HTTP 409). The dedicated tray channel is the fix. See `tauri/architecture/04 - IPC Layer.md` for the full IPC layer model.
+
+Rust side, `IpcState` carries two pending-message queues:
+
+- `pending_messages` — drained when Rendered emits `passbolt.rendered.is-ready`
+- `pending_messages_tray` — drained when Tray emits `passbolt.tray.is-ready`
+
+Only `LOCALSTORAGE_UPDATE` / `LOCALSTORAGE_DELETE` / `LOCALSTORAGE_CLEAR` topics are broadcast to **both** Rendered and Tray, so the popup and the main UI share the same `renderedStore` view. All other Background→Rendered traffic stays rendered-only.
+
+When a request originates from the popup, Rust tags its `requestId` with `WebviewOrigin::Tray`. When Background eventually replies, the response is routed back via `tray-ipc-forward` (not `rendered-ipc-forward`) based on that tag. The variants live in `src-tauri/src/state/ipc_state.rs` as `WebviewOrigin::{Rendered, Tray}`.
+
+---
+
+## Quick-access popup
+
+A third Tauri webview, labeled `tray-popup`, that hosts `ExtQuickAccess` from `passbolt-styleguide` — the same React app the browser extension ships. The desktop simply provides the host environment (port + storage polyfills + Tauri webview) so login / home with suggestions / search / browse by favorite, group, tag, owner, recent, shared / resource view / create are all reused without rewriting the UI.
+
+### Window geometry
+
+- **Size:** 380 × 600 logical pixels at boot. Width is fixed at 380 px to match `.quickaccess { width: 38rem }` (10 px root font-size in styleguide CSS). Height starts generous and adjusts at runtime — a `ResizeObserver` inside `ManageQuickAccessMode` emits `passbolt.quickaccess.update-window-height` with the new body height whenever the form switches between login / home / search / view / create. `handle_update_window_height` (in `tray_handlers.rs`) calls `window.set_size(LogicalSize::new(logical_width, height))`. Heights below 1.0 are ignored (ResizeObserver fires with 0 during teardown).
+- **Position at creation:** forced to `(0, 0)` on the primary monitor as a workaround for a macOS `tao` initial-position bug. Real positioning happens on tray-icon click via `position_window_under_tray`.
+
+### Window flags
+
+```
+decorations(false)
+resizable(false)
+skip_taskbar(true)
+always_on_top(true)
+visible(false)         // hidden until first tray click
+focused(false)         // don't steal focus on creation
+devtools(cfg!(debug_assertions))   // DevTools in debug only
+```
+
+`webview_security::harden(&window)` is applied (same hardening as the main webviews).
+
+### URL & origin
+
+`passbolt://<tray-uuid>.passbolt.localhost/apps/rendered-webview/index-tray.html` — its own UUID origin, distinct from the rendered webview, served by the same `ProtocolService`. On Windows the scheme is `https://` instead of `passbolt://` (existing per-platform behavior).
+
+### Toggle & positioning logic
+
+Left-click on the tray icon goes through `handle_tray_event` → `toggle_tray_popup`. If visible, hide; if hidden, position and show.
+
+`position_window_under_tray` uses a "smallest-fit" heuristic because the `tray-icon` crate reports the click in **screen-local physical pixels** on macOS (origin at top-left of the source screen) rather than virtual-desktop coordinates. Multiple monitors can both contain a given `click.x` when checked against `monitor.position() + monitor.size()`, so a naive `find` always matches the wider primary. The heuristic: filter monitors whose physical width ≥ `click.x` and pick the smallest — status-bar icons sit near the right edge, so the smallest monitor that still accommodates the click is the source screen.
+
+Vertical placement:
+- `click.y > monitor_middle_y` (taskbar at the bottom — Windows/Linux) → popup **above** the icon
+- otherwise (menu bar at the top — macOS) → popup **below**
+
+Two constants govern the geometry: `POPUP_GAP_PX = 10.0` (tray ↔ popup gap), `POPUP_EDGE_MARGIN_PX = 10.0` (minimum distance from monitor edge during clamping). The popup is then clamped inside the source monitor's bounds.
+
+### Focus-loss auto-hide
+
+`handle_tray_popup_window_event` listens for `WindowEvent::Focused(false)` and calls `window.hide()`. Disabled in debug builds via `#[cfg(not(debug_assertions))]` so opening DevTools doesn't dismiss the popup.
+
+### Boot handshake
+
+The popup boots independently of the main rendered webview, so it needs its own bilateral readiness handshake with Background:
+
+1. JS creates the IPC channel and awaits `channel.ready` — the inbound listener on `tray-ipc-forward` is now subscribed.
+2. JS registers a **one-time** listener for `passbolt.background.is-ready` **before** emitting tray-ready, otherwise the response from Rust (which arrives immediately when BG was already ready) would race past the listener registration.
+3. JS emits `passbolt.tray.is-ready`. Rust `handle_tray_ready` sets `tray_ready=true`, drains `pending_messages_tray` to the popup, and — if `is_background_ready()` is already true — emits `passbolt.background.is-ready` back to the tray channel. The reverse case (BG becomes ready *after* the tray) is handled symmetrically in `handle_background_ready`.
+4. JS blocks React mount on the `bgReadyPromise`. Mounting before BG's listeners are wired would have `ExtQuickAccess`'s constructor (and the context providers) fire `getAccount()` etc. into a void — the responses never arrive.
+
+### Mode-transition reset
+
+`navigation_state::reset_ready_flags` clears `tray_ready` alongside `rendered_ready` and `background_ready`. `auth_service::redirect_to_workspace` reloads the tray popup on the auth → workspace transition; without the flag reset, the popup's React tree stays frozen on the login screen, and without the reload the popup keeps an outdated `_passbolt_data`.
+
+### Styleguide workarounds
+
+`apps/rendered-webview/index-tray.js` patches three styleguide bugs that surface only on desktop because of cross-webview message ordering and React lifecycle differences:
+
+- **`ResourceViewPage.loadResource` race.** After `passbolt.resources.create` resolves, the popup pushes `/resources/view/:id` and `loadResource` reads the new resource from `renderedStore`. On desktop, BG emits `LOCALSTORAGE_UPDATE` and the SUCCESS response back-to-back but Rust forwards them via separate `tauri::async_runtime::spawn` tasks, so the order at the popup isn't guaranteed. If SUCCESS lands first, `find()` returns undefined, `setState({resource: undefined})` lands, and the next render crashes on `this.state.resource.metadata`. The override skips the bad `setState` and listens for the next `storage` event on `resources` to retry.
+- **`ExtQuickAccess.focusSearch` callback-ref bug.** The styleguide sets `this.searchRef = React.createRef()` (a RefObject) but later mounts the Search component with a callback ref `<Search ref={el => this.searchRef = el}>` which overwrites `this.searchRef` with the component instance — or `null` during the brief window between detach and re-attach on parent re-render. The original `focusSearch` blindly does `this.searchRef.current.focus()` and crashes when `this.searchRef === null`. The patch handles all three shapes (null / RefObject / component instance).
+- **`TrayErrorBoundary`** wraps the entire `ExtQuickAccess` tree so any other lifecycle exception is caught and surfaced as a small inline error rather than tearing down the whole React tree.
+
+The popup also imports `bootstrapFeature="default"` and `detached={true}`. `detached` tells `ExtQuickAccess` to skip the `passbolt.active-tab.close` round-trip and the "detect current page URL" logic at boot — both browser-tab concepts that don't apply to a desktop window.
+
+---

@@ -78,3 +78,26 @@ Rust remaps the `background.*` prefix to `rendered.*` and buffers the message if
 Rapid successive `set()` calls are accumulated in a 50ms debounce window. Only the latest value per key is sent. The flush is forced synchronously before Background sends any IPC response, so Rendered always receives the storage update before the response it was waiting for.
 
 ---
+
+## What survives a webview reload
+
+| Storage | Survives reload | Survives app restart |
+|---|---|---|
+| Background memoryStore | No | No |
+| Background sessionStorage (`_passbolt_data`) | Yes | No |
+| Rendered renderedStore | No | No |
+| Rendered sessionStorage (`_passbolt_data`) | Yes | No |
+| Rust CredentialCache | Yes (reads keyring on boot) | Yes (OS keyring) |
+
+On a webview reload (mode transition), Background re-initializes from sessionStorage then resyncs to Rendered via the normal IPC flow. No data is lost if the transition completes normally.
+
+---
+
+## Data map
+
+| Key | Lives in | Content | Synced to Rendered |
+|---|---|---|---|
+| `_passbolt_data` | BG memoryStore + sessionStorage | Account/vault init blob | Yes |
+| Other `chrome.storage.local` keys | BG memoryStore | Extension state | Yes |
+| `renderedStore` keys | RV in-memory Map | Mirror of BG sends | — (it is the sync target) |
+| AccountMetadata / AccountSecret | Rust CredentialCache | Identity + PGP key | Via `passbolt.account.set-current` at login |

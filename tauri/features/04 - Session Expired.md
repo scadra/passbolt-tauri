@@ -64,3 +64,22 @@ From this point the flow is identical to [[03 Logout]]:
 - `passbolt.auth.after-logout` forwarded to Rendered once it is ready
 
 ---
+
+## Difference from user-initiated logout
+
+| | User logout | Session expiry |
+|---|---|---|
+| Initiator | Rendered JS (user clicks) | Navigation guard (server 302) |
+| API call | `POST /logout` (explicit) | None — server already invalidated the session |
+| Entry point | `background_handlers::handle_logout()` | `auth_service::handle_session_expiry()` |
+| Dialog shown | Post-logout screen | "Your session has expired" |
+
+---
+
+## Mode transition
+
+```
+AppMode::Workspace → AppMode::Auth
+```
+
+Same as user-initiated logout. Both webviews load the Auth bundle; the workspace state is discarded.

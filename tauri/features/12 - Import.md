@@ -89,3 +89,27 @@ AppMode::Import → AppMode::Auth (on save-account)
 ```
 
 ---
+
+## Resource import
+
+Resource import runs in Workspace mode. The user uploads a file (CSV, 1Password, KeePass); Background parses, encrypts, and creates the resources via the API.
+
+Source: `src-tauri/src/topics/import_export_topics.rs`
+
+**Topic**: `passbolt.import-resources.import-file`
+
+### Flow
+
+1. Rendered sends the file content and format to Background
+2. Background (browser extension `ImportResourcesEvents`) parses the file by format
+3. Each entry is validated, encrypted with the user's public key, and created via `POST /resources`
+4. `chrome.storage.local["resources"]` is updated and syncs to Rendered
+5. Progress notifications are forwarded to Rendered during the operation
+
+Supported formats: CSV, 1Password (`.1pif`), KeePass (`.kdbx`), Bitwarden JSON.
+
+### Topics
+
+| Topic | Direction | Purpose |
+|---|---|---|
+| `passbolt.import-resources.import-file` | Rendered → Background | Import passwords from file |

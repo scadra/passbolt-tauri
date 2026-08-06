@@ -63,3 +63,31 @@ The tray changes the meaning of the close button.
 `window.hide()` keeps the process OS-active without consuming a taskbar slot — the right primitive. `window.minimize()` is what triggers Windows' suspension, so the app never calls it. The tray service is built with `show_menu_on_left_click(false)` so the left-click event is free for the popup toggle.
 
 ---
+
+## IPC topics
+
+Defined in `src-tauri/src/topics/tray_topics.rs` via the `define_topics!` macro. Mirror in JS at `apps/rendered-webview/src/topics/trayTopics.js` (must stay in sync — `AllowedTopics` drops anything unknown, so typos fail silently).
+
+### Tray-native topics
+
+| Topic | Direction | Purpose |
+|---|---|---|
+| `passbolt.tray.is-ready` | Tray → Rust | Popup signals its listener is wired. Rust sets `tray_ready=true`, drains `pending_messages_tray`, and (if BG is already ready) emits `passbolt.background.is-ready` to the popup. |
+| `passbolt.tray.show-main-window` | Tray → Rust | Popup-side "Open Passbolt" button. Mirrors the tray-menu Open action: `unminimize()` + `show()` + `set_focus()` on the main rendered window. |
+| `passbolt.tray.hide-popup` | Tray → Rust | Popup requests its own hide (alternative to the focus-loss auto-hide). |
+| `passbolt.tray.show-popup` | (reserved) | Constant defined for a future programmatic-show trigger; not wired yet. The popup is currently shown only via tray left-click. |
+| `passbolt.tray.lock-session` | (reserved) | Constant defined; today the menu `Lock` item calls `auth_service::logout` directly. |
+
+### Browser-extension compatibility topics
+
+`ExtQuickAccess` from `passbolt-styleguide` was built for the browser extension and emits these topics expecting the extension's tabs API. On desktop, Rust intercepts them and routes to `tauri-plugin-opener` or window APIs. They live in `TrayTopics` (rather than the styleguide-side enum) only so `AllowedTopics` whitelists them — see the comment in `src-tauri/src/topics/tray_topics.rs`.
+
+| Topic | Rust-side action |
+|---|---|
+| `passbolt.tabs.open-website-getting-started-page` | Opens `https://www.passbolt.com/start` via `tauri-plugin-opener`. ExtQuickAccess calls this when the user has no account. |
+| `passbolt.tabs.open-trusted-domain` | `show()` + `set_focus()` + `unminimize()` on the main rendered window. Used by ExtQuickAccess for MFA redirects. |
+| `passbolt.active-tab.close` | `window.hide()` on the popup. ExtQuickAccess calls this when the user dismisses. |
+
+Each of these handlers also emits a SUCCESS response on the originator's forward channel so the JS-side `port.request()` resolves.
+
+---

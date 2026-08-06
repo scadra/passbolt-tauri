@@ -69,3 +69,26 @@ Forces a full pull from the API into `chrome.storage.local["folders"]`. Called d
 UI event: tells Rendered to highlight and scroll to a specific folder in the tree. No API call, no storage update.
 
 ---
+
+## Storage
+
+| Key | Content | Updated by |
+|---|---|---|
+| `folders` | Full folder hierarchy (id, name, folder_parent_id, permissions) | `create`, `update`, `delete`, `move-by-id`, `update-local-storage` |
+
+Syncs to Rendered via the standard localStorage IPC flow — see [[05 - Storage]].
+
+---
+
+## All topics
+
+| Topic | Operation | Mutates storage |
+|---|---|---|
+| `passbolt.folders.create` | Create | Yes |
+| `passbolt.folders.update` | Rename | Yes |
+| `passbolt.folders.delete` | Delete | Yes |
+| `passbolt.folders.find-details` | Read details | No |
+| `passbolt.folders.move-by-id` | Move to new parent | Yes |
+| `passbolt.folders.move-strategy.request` | Ask Rendered for move strategy | No |
+| `passbolt.folders.update-local-storage` | Full sync | Yes |
+| `passbolt.folders.select-and-scroll-to` | UI scroll hint | No |

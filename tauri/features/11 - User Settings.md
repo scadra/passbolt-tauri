@@ -29,3 +29,33 @@ Source: `src-tauri/src/topics/locale_topics.rs`
 Same pattern as theme: the `locale` field in `account-metadata` is updated in the keyring.
 
 ---
+
+## MFA setup
+
+Source: `src-tauri/src/topics/mfa_topics.rs`
+
+| Topic | Operation | Mutates storage |
+|---|---|---|
+| `passbolt.mfa-policy.get-policy` | Get organisation MFA policy | No |
+| `passbolt.mfa-policy.get-mfa-settings` | Get user's MFA settings | No |
+| `passbolt.mfa-policy.has-user-postponed-user-setting-invitation` | Check if user dismissed the setup prompt | No |
+| `passbolt.mfa-policy.postpone-user-setting-invitation` | Dismiss the MFA setup invitation | Yes — server |
+| `passbolt.mfa-setup.verify-provider` | Verify provider during setup | No |
+| `passbolt.mfa-setup.get-totp-code` | Get TOTP QR code for setup | No |
+| `passbolt.mfa-setup.verify-totp-code` | Confirm TOTP enrollment | Yes — server |
+| `passbolt.mfa-setup.verify-yubikey-code` | Confirm Yubikey enrollment | Yes — server |
+| `passbolt.mfa-setup.remove-provider` | Remove a configured provider | Yes — server |
+| `passbolt.mfa.disable-for-user` | Admin disables MFA for the user | Yes — server |
+
+---
+
+## Passphrase policies
+
+Source: `src-tauri/src/topics/password_policies_topics.rs`
+
+| Topic | Operation | Mutates storage |
+|---|---|---|
+| `passbolt.user-passphrase-policies.find` | Get user's passphrase policy preferences | No |
+| `passbolt.user-passphrase-policies.save` | Save preferences | Yes — server |
+
+---

@@ -31,3 +31,35 @@ On **Windows**, when the main window is minimized, the OS suspends the parent pr
 → The "alarms die when minimized" fix is **mostly Windows**. macOS and Linux gain UX-only benefits.
 
 ---
+
+## Lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Visible: app launch
+    Visible --> Hidden: close (X) — intercept, hide
+    Visible --> Hidden: minimize (Windows only) — intercept, hide
+    Visible --> Hidden: minimize (macOS/Linux) — native, no intercept
+    Hidden --> Visible: tray menu → Open Passbolt
+    Hidden --> Visible: popup "Open Passbolt" button
+    Hidden --> [*]: tray menu → Quit
+    Visible --> [*]: tray menu → Quit
+```
+
+The tray changes the meaning of the close button.
+
+| Action | Old behavior | New behavior |
+|---|---|---|
+| Close (X) | Process exits | Window hides, process stays alive in tray |
+| Minimize (`_`) on Windows | Process suspended after a few seconds | Window is intercepted and hidden instead (no taskbar entry, no suspension) |
+| Minimize on macOS/Linux | Native dock/taskbar | Same — only Windows needs the hide-on-minimize substitution |
+| Tray icon left-click | n/a | **Toggles the quick-access popup** (positions next to the tray icon, focuses; second click hides) |
+| Tray icon right-click | n/a | Opens the tray menu |
+| Tray menu | n/a | `Open Passbolt` — separator — `Lock` — separator — `Quit` |
+| Tray menu → Open Passbolt | n/a | Unhides + unminimizes + focuses the main rendered window |
+| Tray menu → Lock | n/a | `auth_service::logout()` — clears state, transitions to `AppMode::Auth` |
+| Tray menu → Quit | n/a | `app.exit(0)` — real process termination |
+
+`window.hide()` keeps the process OS-active without consuming a taskbar slot — the right primitive. `window.minimize()` is what triggers Windows' suspension, so the app never calls it. The tray service is built with `show_menu_on_left_click(false)` so the left-click event is free for the popup toggle.
+
+---

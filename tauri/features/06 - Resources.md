@@ -152,3 +152,30 @@ Writes are debounced at 50ms when not force-flushed. If Rendered is not yet load
 Decrypted passwords are never stored. They are decrypted on demand and returned directly to the UI.
 
 ---
+
+## All topics
+
+| Topic | Operation |
+|---|---|
+| `passbolt.resources.create` | Create |
+| `passbolt.resources.update` | Update |
+| `passbolt.resources.delete-all` | Delete (one or many) |
+| `passbolt.resources.find-details` | Read single |
+| `passbolt.resources.find-all-ids-by-is-shared-with-group` | Read — shared with group |
+| `passbolt.resources.find-all-by-ids-for-display-permissions` | Read — for permissions UI |
+| `passbolt.resources.move-by-ids` | Move to folder |
+| `passbolt.resources.update-local-storage` | Force full storage refresh |
+| `passbolt.resources.update-local-storage-by-folder-parent-id` | Partial storage refresh by folder |
+| `passbolt.resources.get-grid-setting` | Read column prefs |
+| `passbolt.resources.set-grid-setting` | Save column prefs |
+| `passbolt.secret.find-by-resource-id` | Decrypt secret |
+| `passbolt.share.resources.save` | Update permissions |
+| `passbolt.favorite.add` | Add to favorites |
+| `passbolt.favorite.delete` | Remove from favorites |
+| `passbolt.tags.update-resource-tags` | Update resource tags |
+| `passbolt.tags.add-resources-tag` | Add tag to resources |
+| `passbolt.export-resources.export-to-file` | Export |
+| `passbolt.import-resources.import-file` | Import |
+| `passbolt.secret-revisions.find-all-by-resource-id-for-display` | Password history |
+| `passbolt.comments.find-all-by-resource` | Comments |
+| `passbolt.resources.set-expiration-date` | Set expiry date |

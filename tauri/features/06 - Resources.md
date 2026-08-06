@@ -114,3 +114,41 @@ Associates or removes tags on resources. Updates `chrome.storage.local["resource
 Saves column layout preferences. These go to a settings key in `chrome.storage.local`, not to `resources`.
 
 ---
+
+## Storage sync
+
+After every write operation, Background flushes the storage change before sending the response. This guarantees Rendered's local copy is updated before the request Promise resolves.
+
+```
+chrome.storage.local.set("resources", updatedList)
+    ↓ storagePolyfill._flush() — forced, synchronous before response
+background-ipc-message  {topic: passbolt.background.localstorage-update, key: "resources", value: ...}
+    ↓
+Rust: buffer_or_forward_to_rendered()
+    ↓
+rendered-ipc-forward  {topic: passbolt.rendered.localstorage-update, key: "resources", value: ...}
+    ↓
+Rendered: IPCHandler._handleEarlyStorageSync()
+    → renderedStore.set("resources", value)
+    → window.dispatchEvent(new StorageEvent {key: "resources"})
+    ↓
+React: ResourcesWebviewContext handles storage event → re-renders resource list
+```
+
+Writes are debounced at 50ms when not force-flushed. If Rendered is not yet loaded, messages are buffered in Rust and replayed on ready.
+
+---
+
+## Storage keys
+
+| Key | Content | Synced to Rendered | Survives reload |
+|---|---|---|---|
+| `resources` | All resource entries (name, URL, username, metadata) | Yes | No — re-synced on workspace init |
+| `permissions` | Permission entries per resource | Yes | No |
+| `folders` | Folder hierarchy | Yes | No |
+| `tags` | Tag definitions | Yes | No |
+| `_passbolt_data` | Account/vault init blob | Yes | Yes (sessionStorage) |
+
+Decrypted passwords are never stored. They are decrypted on demand and returned directly to the UI.
+
+---

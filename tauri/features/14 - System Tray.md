@@ -1,0 +1,33 @@
+A native tray icon keeps the OS process alive when the main window is closed or minimized, and exposes a 380×600 quick-access popup for search-and-copy without restoring the main window. A future iteration will move the clipboard auto-clear timer out of the JS webview into Rust so the 30 s security guarantee holds independently of webview state — that work is tracked as Phase E below.
+
+Source: `src-tauri/src/services/tray_service.rs`, `src-tauri/src/services/webview_service.rs` (`create_tray_popup`), `src-tauri/src/topics/tray_topics.rs`, `src-tauri/src/services/topics/tray_handlers.rs`, tray branches in `src-tauri/src/services/topics/rendered_handlers.rs`.
+
+---
+
+## Why it exists
+
+The Background webview hosts a `chrome.alarms` polyfill backed by plain `setTimeout`/`setInterval` (`apps/background-webview/src/polyfill/alarmPolyfill.js`). Four alarms run continuously when the user is in `Workspace` mode:
+
+| Alarm | Period | Effect when it stops firing |
+|---|---|---|
+| `AuthSessionCheck` | 60 s | Server-side session expiry not detected — user appears logged in but every API call fails silently. |
+| `SessionKeepAlive` | 15 min | Session not refreshed — expires while the user is still around. |
+| `CopyToClipboardService` | one-shot ~30 s | **Password stays in the clipboard indefinitely.** Real security bug. |
+| `PassphraseStorageFlush` | TTL-driven | Cached passphrase outlives its configured TTL. |
+
+On **Windows**, when the main window is minimized, the OS suspends the parent process within seconds. JS execution stops; alarms freeze. With a tray icon present, Windows treats the app as a persistent background service — the process stays scheduled and JS timers keep ticking at their normal cadence. Confirmed empirically with an earlier WinUI3 PoC of the same desktop client.
+
+---
+
+## Per-OS behavior
+
+| OS | Tray backend | Suspension to fix? | Notes |
+|---|---|---|---|
+| Windows 10 / 11 | `Shell_NotifyIcon` (Win32) | **Yes — primary motivation** | Native, no extra runtime dep. |
+| macOS | `NSStatusItem` (AppKit) | Mild | App Nap throttles CPU but doesn't suspend. Tray helps; bug is much milder. Icon shows in the menu bar (top-right). |
+| Linux KDE / XFCE / Cinnamon | StatusNotifierItem (DBus) | No | Linux doesn't suspend on minimize. Tray is purely UX. |
+| Linux GNOME (Ubuntu 24.04+, Fedora) | StatusNotifierItem | No | **GNOME removed native tray support since GNOME 3**. Rust code creates the tray successfully but the icon is invisible unless the user has the AppIndicator extension. Documented limitation, not a Tauri bug. |
+
+→ The "alarms die when minimized" fix is **mostly Windows**. macOS and Linux gain UX-only benefits.
+
+---

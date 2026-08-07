@@ -36,3 +36,44 @@ Controlled at the builder level, before the webview is created:
 `is_debug()` returns `true` only in debug builds (`#[cfg(debug_assertions)]`). In release builds, devtools are unconditionally off — there is no runtime way to enable them.
 
 ---
+
+## Context menu
+
+The browser's native context menu exposes "Inspect Element", "View Source", "Reload" — all dangerous in a production app. An attacker with XSS could also use it to extract DOM content.
+
+| Platform | Implementation                                            |
+| -------- | --------------------------------------------------------- |
+| macOS    | ObjC class-level swizzle on `WKContentView` + JS polyfill |
+| Windows  | `SetAreDefaultContextMenusEnabled(false)` + JS polyfill   |
+| Linux    | JS polyfill only (TODO: native)                           |
+
+### macOS
+
+WKWebView has no settings API for the context menu. The menu originates from `WKContentView`, a private Apple class created lazily when content loads. It is disabled by replacing two Objective-C methods at the **class level** via `objc_getClass` + `class_replaceMethod`:
+
+- `menuForEvent:` → returns `nil` (no menu created)
+- `willOpenMenu:withEvent:` → no-op (belt-and-suspenders)
+
+Targeting the class rather than an instance is necessary because `WKContentView` doesn't exist at `harden()` time — it is created after content loads. The class-level replacement covers all current and future instances. Done once via `std::sync::Once` (idempotent, thread-safe).
+
+### Windows
+
+```rust
+settings.SetAreDefaultContextMenusEnabled(false)
+```
+
+Direct COM setting — simpler than macOS because WebView2 exposes it as a first-class API.
+
+### JS layer (all platforms)
+
+`browserSecurityPolyfill.js` adds a capture-phase `contextmenu` listener on top of the native layer:
+
+```javascript
+document.addEventListener('contextmenu', (event) => {
+    event.preventDefault();
+}, { capture: true });
+```
+
+The app's own React context menus still work because their `onContextMenu` handlers fire synchronously and queue the React render before this listener cancels the native event.
+
+---

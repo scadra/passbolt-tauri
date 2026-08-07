@@ -71,3 +71,33 @@ pub fn clear(&self) {
 `clear()` is atomic under a single write lock — there is no window where one field is `None` while the other still holds its value.
 
 ---
+
+## CredentialCache
+
+Source: `src-tauri/src/state/credential_cache.rs`
+
+The cache holds the in-memory copy of both keyring entries, avoiding repeated OS keyring reads during a session. It uses `RwLock` (not `Mutex`) because reads are frequent (every IPC handler that needs account data) while writes only happen at login/logout boundaries.
+
+```rust
+struct Inner {
+    metadata: Option<AccountMetadata>,
+    secret: Option<AccountSecret>,
+}
+
+pub struct CredentialCache {
+    inner: RwLock<Inner>,
+}
+```
+
+`with_secret()` provides scoped access to the secret without cloning it:
+
+```rust
+pub fn with_secret<R>(&self, callback: impl FnOnce(Option<&AccountSecret>) -> R) -> R {
+    let guard = self.inner.read();
+    callback(guard.secret.as_ref())
+}
+```
+
+The callback runs under the read guard. The secret never leaves the lock as a clone. Callers that do call `get_secret()` (which clones) receive a `ZeroizeOnDrop` value — it is scrubbed when they drop it.
+
+---

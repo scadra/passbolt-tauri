@@ -41,3 +41,33 @@ pub fn take_passphrase(&self) -> Option<String> {
 The passphrase is only held during the 2-hop relay (auth → workspace webview transition). It is set when Background signals `AFTER_LOGIN` and consumed when Rust sends `STORE_PASSPHRASE` to the workspace Background. At no point during normal operation does the passphrase sit in `AuthState` for longer than a webview reload.
 
 ---
+
+## The account secret
+
+Source: `src-tauri/src/models/account_secret.rs`
+
+```rust
+#[derive(Zeroize, ZeroizeOnDrop)]
+pub struct AccountSecret {
+    pub user_id: String,
+    pub user_private_armored_key: String,
+}
+```
+
+`ZeroizeOnDrop` generates a `Drop` implementation that calls `zeroize()` on every field. When an `AccountSecret` is dropped — including when an `Option<AccountSecret>` is set to `None` — both strings are zeroed.
+
+The private key in `user_private_armored_key` is still passphrase-encrypted (OpenPGP armored format). Even if an attacker could read the zeroed-then-freed memory, they would get an encrypted key, not a usable one. The zeroize is a defense-in-depth measure against memory forensics, not the primary key protection.
+
+**In `CredentialCache`**, setting `secret = None` (on logout or `clear()`) triggers the zero:
+
+```rust
+pub fn clear(&self) {
+    let mut guard = self.inner.write();
+    guard.metadata = None;
+    guard.secret = None;  // ZeroizeOnDrop fires here
+}
+```
+
+`clear()` is atomic under a single write lock — there is no window where one field is `None` while the other still holds its value.
+
+---

@@ -212,3 +212,21 @@ WebView2 can prompt "Save this password?" and autofill addresses or credit cards
 | Linux | TODO |
 
 ---
+
+## Host objects (Windows only)
+
+WebView2 allows the host app to expose COM objects to JS via `AddHostObjectToScript`. If enabled, injected JS could reach any registered COM object — including ones that expose network or filesystem access outside the CSP sandbox.
+
+| Platform | Implementation |
+|---|---|
+| macOS | N/A — concept does not exist in WKWebView |
+| Windows | `SetAreHostObjectsAllowed(false)` |
+| Linux | N/A |
+
+The app communicates via IPC events exclusively — there are no COM host objects registered, so this setting has no functional cost.
+
+---
+
+## Linux
+
+`apply_linux_settings()` exists as a stub. The Tauri builder flags (`devtools(false)`, `on_new_window(Deny)`) and the JS polyfill apply cross-platform and provide baseline protection. Native WebKitGTK hardening is not yet implemented.

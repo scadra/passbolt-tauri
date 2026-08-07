@@ -77,3 +77,41 @@ document.addEventListener('contextmenu', (event) => {
 The app's own React context menus still work because their `onContextMenu` handlers fire synchronously and queue the React render before this listener cancels the native event.
 
 ---
+
+## Keyboard shortcuts
+
+Without restrictions, the browser engine responds to F5 (reload), Cmd+R, Ctrl+U (view source), etc. A user or injected script could trigger a page reload mid-session or expose source code.
+
+| Platform | Implementation |
+|---|---|
+| macOS | JS polyfill (no native API) |
+| Windows | `SetAreBrowserAcceleratorKeysEnabled(false)` + JS polyfill |
+| Linux | JS polyfill only |
+
+### Windows
+
+`SetAreBrowserAcceleratorKeysEnabled(false)` via `ICoreWebView2Settings3`. Blocks all browser-managed keyboard shortcuts at the engine level.
+
+### macOS and Linux
+
+WKWebView and WebKitGTK have no equivalent native API. Blocked in JS via `browserSecurityPolyfill.js`:
+
+```javascript
+const BLOCKED_SHORTCUTS = new Set([
+    'meta+r', 'ctrl+r',     // Reload
+    'meta+u', 'ctrl+u',     // View source
+    'meta+f', 'ctrl+f',     // Find
+    'meta+p', 'ctrl+p',     // Print
+    'ctrl+j',               // Downloads
+    ...
+]);
+const BLOCKED_FKEYS = new Set(['F3', 'F5', 'F10']);
+
+window.addEventListener('keydown', (event) => { ... }, { capture: true });
+```
+
+Capture phase ensures the listener runs before any app-level handlers. The polyfill runs in both webviews.
+
+Not blocked: Cmd+C/V/X (clipboard), Cmd+A (select all), Tab (focus navigation) — these are needed by the app.
+
+---

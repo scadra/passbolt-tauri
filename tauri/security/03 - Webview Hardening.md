@@ -186,3 +186,29 @@ If a webview could reach the network freely, a compromised dependency in the Ren
 The Rendered webview's `connect-src` only allows IPC endpoints. The Background webview's `connect-src` is identical — no external HTTPS domain appears in either policy. See [[02 - CSP]] for the full directive breakdown.
 
 ---
+
+## Swipe navigation
+
+A two-finger trackpad swipe or touch gesture navigates the webview through its history — taking the app out of a mode (back out of MFA, back to a previous auth step) in ways the state machine doesn't account for.
+
+| Platform | Implementation |
+|---|---|
+| macOS | `setAllowsBackForwardNavigationGestures(false)` |
+| Windows | `SetIsSwipeNavigationEnabled(false)` via `ICoreWebView2Settings6` |
+| Linux | TODO |
+
+Windows: guarded with `if let Ok(settings6)` because older WebView2 runtimes may not support this interface version.
+
+---
+
+## Password and general autofill
+
+WebView2 can prompt "Save this password?" and autofill addresses or credit cards into forms. In a password manager this is actively harmful — it leaks credentials into the Edge credential store and bypasses the app's own credential management.
+
+| Platform | Implementation |
+|---|---|
+| macOS | N/A — WKWebView has no autofill for custom URL schemes |
+| Windows | `SetIsPasswordAutosaveEnabled(false)` + `SetIsGeneralAutofillEnabled(false)` via `ICoreWebView2Settings4` |
+| Linux | TODO |
+
+---

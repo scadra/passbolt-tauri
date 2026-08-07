@@ -146,3 +146,43 @@ core_webview.add_NewWindowRequested(Box::new(|_sender, args| {
 Belt-and-suspenders: the Tauri `.on_new_window(Deny)` layer sits above the WebView2 COM event. The COM handler catches any requests that might bypass the wry abstraction.
 
 ---
+
+## Script dialogs
+
+`alert()`, `confirm()`, and `prompt()` in JS open native OS dialogs. These could be abused by injected code to block execution or extract user input outside the app's UI.
+
+| Platform | Implementation |
+|---|---|
+| macOS | Silent drop via WKUIDelegate (by omission) |
+| Windows | `SetAreDefaultScriptDialogsEnabled(false)` |
+| Linux | TODO |
+
+### Windows
+
+```rust
+settings.SetAreDefaultScriptDialogsEnabled(false)
+```
+
+Silently suppresses all `alert`/`confirm`/`prompt` calls — they return `undefined`/`false` without any UI.
+
+### macOS
+
+WKWebView routes script dialogs through `WKUIDelegate`. Tauri does not implement the delegate methods, so dialogs are dropped silently by the engine. The behaviour is identical to Windows but enforced by omission rather than an explicit setting.
+
+---
+
+## HTTP requests
+
+Neither webview is allowed to make direct HTTP requests to the API server. This is one of the most critical restrictions in the architecture.
+
+If a webview could reach the network freely, a compromised dependency in the Rendered webview could exfiltrate session tokens, private key material, or password data directly to an attacker's server.
+
+| Layer | Platform | Implementation |
+|---|---|---|
+| CSP `connect-src` | All | No HTTPS domain in the policy — `fetch()` and XHR to external URLs are blocked by the engine |
+| Rust proxy | All | All API calls go through `passbolt.http.fetch` → Rust `reqwest` → IPC response. The webview never holds a raw HTTP connection |
+| Host objects | Windows | `SetAreHostObjectsAllowed(false)` — prevents JS from accessing COM host objects that could expose network primitives outside the CSP sandbox |
+
+The Rendered webview's `connect-src` only allows IPC endpoints. The Background webview's `connect-src` is identical — no external HTTPS domain appears in either policy. See [[02 - CSP]] for the full directive breakdown.
+
+---

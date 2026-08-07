@@ -44,3 +44,31 @@ https://en.wikipedia.org/wiki/Phishing
 Any call to `opener.openUrl()` with a URL not matching one of these patterns is rejected by Tauri before it reaches the OS. This prevents a compromised dependency from opening arbitrary URLs in the system browser.
 
 ---
+
+## background-webview.json
+
+```json
+{
+  "identifier": "background-webview",
+  "windows": ["background-webview"],
+  "permissions": [
+    "core:default",
+    "core:event:allow-listen",
+    "core:event:allow-emit"
+  ]
+}
+```
+
+**Windows:** `background-webview` only. The Background webview has no access to the `main` window's API surface.
+
+### Permissions
+
+**`core:default`** — same baseline as Rendered.
+
+**`core:event:allow-listen`** — scoped to `background-webview`. Background JS can only listen to events targeted at itself.
+
+**`core:event:allow-emit`** — scoped to `background-webview`. Same constraint as listen.
+
+**No `opener` permission.** The Background webview cannot open any URL in the system browser. It has no visible UI and no legitimate reason to open external links.
+
+---

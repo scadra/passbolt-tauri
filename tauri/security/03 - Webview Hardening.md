@@ -115,3 +115,34 @@ Capture phase ensures the listener runs before any app-level handlers. The polyf
 Not blocked: Cmd+C/V/X (clipboard), Cmd+A (select all), Tab (focus navigation) — these are needed by the app.
 
 ---
+
+## New windows
+
+A `window.open()` call or `<a target="_blank">` click would open a new browser window outside the app's control — bypassing CSP, navigation guards, and IPC entirely.
+
+| Platform | Implementation |
+|---|---|
+| macOS | `.on_new_window(Deny)` on builder |
+| Windows | `.on_new_window(Deny)` on builder + native COM handler |
+| Linux | `.on_new_window(Deny)` on builder |
+
+### All platforms — Tauri builder
+
+```rust
+.on_new_window(|_url, _features| tauri::webview::NewWindowResponse::Deny)
+```
+
+Fires for both Rendered and Background. The Rendered version additionally calls `navigation_service::handle_new_window_requested()` which can open whitelisted URLs in the system browser (help.passbolt.com, etc.) before returning `Deny`.
+
+### Windows — additional COM handler
+
+```rust
+core_webview.add_NewWindowRequested(Box::new(|_sender, args| {
+    args.SetHandled(true)?;
+    Ok(())
+}))
+```
+
+Belt-and-suspenders: the Tauri `.on_new_window(Deny)` layer sits above the WebView2 COM event. The COM handler catches any requests that might bypass the wry abstraction.
+
+---

@@ -109,3 +109,20 @@ const ALLOWED_EXTERNAL_EXACT: &[&str] = &[
 Any URL not matching prefix or exact list is silently dropped. The Background webview's `on_new_window` always returns `Deny` with no whitelist — there is no legitimate new-window request from the hidden webview.
 
 ---
+
+## What the guard does not cover
+
+Navigation guards run before the page loads. They cannot inspect the content of a page that has already loaded. Content restrictions are handled by CSP. The guard's job is exclusively: should this webview be allowed to change its URL to this destination?
+
+---
+
+## Interaction with other layers
+
+| Layer | What it covers |
+|---|---|
+| Navigation guard | Which URLs the webview can navigate to |
+| CSP `connect-src` | Which URLs scripts inside the page can fetch |
+| Capabilities `opener:allow-open-url` | Which URLs can be opened in the system browser |
+| Isolation hook | Which Tauri commands JS can call |
+
+All four are independent. A URL blocked by the navigation guard is not fetched, not opened, not logged by CSP — the navigation never starts.

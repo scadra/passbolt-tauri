@@ -210,3 +210,45 @@ The tray itself doesn't transition modes — it operates orthogonally to `AppMod
 The popup webview uses a fourth mode, `AppMode::Tray`, defined in `src-tauri/src/state/app_mode.rs`. The mode drives only the bundle URL routing — `build_webview_url` maps `AppMode::Tray` to `apps/rendered-webview/index-tray.html`. The main rendered/background webview pair never loads this mode.
 
 ---
+
+## GNOME caveat
+
+On GNOME (Ubuntu 24.04+, Fedora Workstation, etc.), upstream removed the legacy XEmbed system tray and only partially implements StatusNotifierItem. Result: the tray icon **may not render** unless the user installs the [AppIndicator](https://extensions.gnome.org/extension/615/appindicator-support/) extension.
+
+This is a GNOME upstream policy decision, not a Tauri or Passbolt bug. The Rust code calls `TrayIconBuilder::build()` successfully and processes events normally — only the visible icon is missing. In that scenario, close-to-tray still works (the process survives), but clicking the icon to restore (or open the popup) is impossible.
+
+The README ships a one-liner installer hint for the extension; no code workaround.
+
+---
+
+## Code pointers
+
+### Tauri / Rust
+
+| File | Role |
+|---|---|
+| `src-tauri/Cargo.toml` | Tauri features include `tray-icon`, `image-png`, `image-ico`; `arboard` for clipboard; `tauri-plugin-opener` for external URLs. |
+| `src-tauri/src/main.rs` | Calls `tray_service::init` in `.setup()`; calls `webview_service::create_tray_popup` once the tray UUID is allocated. |
+| `src-tauri/src/services/tray_service.rs` | Tray icon, menu (Open / Lock / Quit), left-click toggle, multi-monitor positioning (`position_window_under_tray`). |
+| `src-tauri/src/services/webview_service.rs` | `create_tray_popup` (380×600, borderless, always-on-top, skip-taskbar, hidden at boot, hardened); window-event handler that intercepts close-requested everywhere and Windows minimize. |
+| `src-tauri/src/services/topics/tray_handlers.rs` | `handle_tray_ready` (drains `pending_messages_tray`, relays `background.is-ready`); `handle_update_window_height` (dynamic resize). |
+| `src-tauri/src/services/topics/rendered_handlers.rs` | Tray-aware handlers: `handle_tray_show_main_window`, `handle_tray_hide_popup`, `handle_open_getting_started`, `handle_open_trusted_domain`, `handle_active_tab_close`. |
+| `src-tauri/src/services/topics/handlers.rs` | `forward_to_tray` and the buffering logic that broadcasts localStorage sync to both rendered and tray. |
+| `src-tauri/src/services/rendered_topic_service.rs` | Routes tray-native and browser-extension-compat topics to the handlers above. |
+| `src-tauri/src/services/ipc_listener_service.rs` | Registers the three independent IPC listeners (rendered / tray / background). |
+| `src-tauri/src/services/clipboard_service.rs` | Today: `write_from_ipc`, `write_to_clipboard` (arboard). Phase E will add `write_temporarily`. |
+| `src-tauri/src/state/app_mode.rs` | `AppMode::Tray` variant. |
+| `src-tauri/src/state/navigation_state.rs` | `tray_ready`, `tray_uuid`, `set_tray_ready`, `is_tray_ready`. Reset in `reset_ready_flags`. |
+| `src-tauri/src/state/ipc_state.rs` | `WebviewOrigin::{Rendered, Tray}`; `push_pending_message_tray`, `drain_pending_messages_tray`. |
+| `src-tauri/src/topics/tray_topics.rs` | All 8 topic constants via `define_topics!`. |
+| `src-tauri/src/config.rs` | `TRAY_WEBVIEW_LABEL`, `TRAY_IPC_MESSAGE`, `TRAY_IPC_FORWARD`. |
+| `src-tauri/src/error.rs` | `AppError::TrayInit` variant. |
+| `src-tauri/capabilities/tray-popup.json` | Isolated capability scoped to the `tray-popup` window: event listen/emit, opener defaults, and an external-URL allowlist for `passbolt.com` + `help.passbolt.com`. |
+
+### Rendered webview / JS
+
+| File | Role |
+|---|---|
+| `apps/rendered-webview/index-tray.js` | Popup bundle bootstrap: dedicated `IPCHandler` on `tray-ipc-*`, boot handshake, styleguide workarounds, mounts `ExtQuickAccess` inside `TrayErrorBoundary` with `detached={true}` and `bootstrapFeature="default"`. |
+| `apps/rendered-webview/src/topics/trayTopics.js` | JS mirror of the Rust tray topic constants — must stay in sync with `tray_topics.rs`. |
+| `apps/rendered-webview/webpack.config.js` | `rendered-tray` entry plus URL-rewriting rules for styleguide locales/resources. |

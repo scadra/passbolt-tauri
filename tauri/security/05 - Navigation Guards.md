@@ -70,3 +70,42 @@ return false;
 The webview stays where it is; Rust handles the transition to auth mode.
 
 ---
+
+## Background webview guard
+
+```rust
+pub fn background_navigation_starting(app: &AppHandle, url: &tauri::Url) -> bool
+```
+
+Stricter than Rendered: **only the Background's own origin is ever allowed. No exceptions.**
+
+```rust
+if url_str.starts_with(&background_origin) {
+    return true;
+}
+log::warn!("[NavigationService] Background blocked: {}", url_str);
+false
+```
+
+The Background webview holds the private key. There is no scenario — not MFA, not session expiry, not any feature — where the Background should navigate outside its origin. Any attempt is a warning-level log event and a hard block.
+
+---
+
+## New window requests
+
+`window.open()` and `<a target="_blank">` are handled separately via `on_new_window`. These are never allowed to create a new webview. The Rendered webview's handler additionally checks a whitelist before opening in the system browser:
+
+```rust
+const ALLOWED_EXTERNAL_PREFIXES: &[&str] = &[
+    "https://help.passbolt.com/",
+    "https://www.passbolt.com/",
+];
+
+const ALLOWED_EXTERNAL_EXACT: &[&str] = &[
+    "https://en.wikipedia.org/wiki/Phishing",
+];
+```
+
+Any URL not matching prefix or exact list is silently dropped. The Background webview's `on_new_window` always returns `Deny` with no whitelist — there is no legitimate new-window request from the hidden webview.
+
+---

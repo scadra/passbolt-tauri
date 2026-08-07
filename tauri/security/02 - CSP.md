@@ -157,3 +157,62 @@ No `img-src`, `font-src`, or `media-src` — the Background webview has no visib
 The Background CSP does not vary by mode — Import, Auth, and Workspace all get the same policy.
 
 ---
+
+## CSP matrix
+
+| Directive | Rendered × Import | Rendered × Auth | Rendered × Workspace | Background × All |
+|---|---|---|---|---|
+| `default-src` | `'none'` | `'none'` | `'none'` | `'none'` |
+| `base-uri` | `'none'` | `'none'` | `'none'` | `'none'` |
+| `object-src` | `'none'` | `'none'` | `'none'` | `'none'` |
+| `form-action` | `'none'` | `'none'` | `'none'` | `'none'` |
+| `worker-src` | `'none'` | `'none'` | `'none'` | `'none'` |
+| `media-src` | `'none'` | `'none'` | `'none'` | `'none'` |
+| `frame-ancestors` | `'none'` | `'none'` | `'none'` | `'none'` |
+| `frame-src` | isolation origin | isolation origin | isolation origin | isolation origin |
+| `script-src` | rendered origin | rendered origin | rendered origin | background origin |
+| `style-src` | `'self' 'unsafe-inline'` + themes/ | same | same | `'unsafe-inline'` |
+| `font-src` | rendered fonts/ | same | same | — |
+| `img-src` | rendered img/ | + trusted domain | + `data:` `blob:` | — |
+| `connect-src` | IPC only | IPC + self origin | IPC + self origin | IPC + self origin |
+
+---
+
+## Capabilities (Tauri permission layer)
+
+Separate from CSP, Tauri's capability system controls which Tauri APIs each webview can call. Defined in `src-tauri/capabilities/`.
+
+### rendered-webview.json
+
+Applied to windows: `main`, `rendered-webview`
+
+```json
+"permissions": [
+    "opener:default",
+    "core:default",
+    "core:event:allow-listen",
+    "core:event:allow-emit",
+    "opener:allow-open-url"  // restricted to specific URLs
+]
+```
+
+URL whitelist for `opener:allow-open-url`:
+- `https://help.passbolt.com/*`
+- `https://www.passbolt.com/*`
+- `https://en.wikipedia.org/wiki/Phishing`
+
+### background-webview.json
+
+Applied to window: `background-webview`
+
+```json
+"permissions": [
+    "core:default",
+    "core:event:allow-listen",
+    "core:event:allow-emit"
+]
+```
+
+No `opener` permission — the Background webview cannot open external URLs.
+
+---

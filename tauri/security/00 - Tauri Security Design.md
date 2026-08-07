@@ -60,3 +60,23 @@ Each capability file specifies:
 See [[04 - Capabilities]] for the specific grants in this project.
 
 ---
+
+## Code signing and notarization
+
+Not a Tauri mechanism, but an assumption the framework makes about the deployment environment:
+
+**macOS** — The app must be code-signed and notarized. Gatekeeper enforces this at launch. Keychain access for the app's keychain items requires a valid code signature; unsigned builds may trigger Keychain permission prompts or be denied entirely.
+
+**Windows** — MSIX packaging or Authenticode signing is required for reliable access to the Credential Manager / PasswordVault APIs. Unsigned sideloaded apps may face additional OS restrictions.
+
+Tauri's bundler (`tauri-bundler`) integrates signing into the build pipeline — it calls `codesign` / `notarytool` on macOS and can sign MSIX on Windows — but does not enforce that signing is configured. An unsigned development build will not have the same OS-level guarantees as a signed release build.
+
+---
+
+## What Tauri does not solve
+
+- **OS webview CVEs**: bugs in WKWebView, WebView2, or WebKitGTK are in scope for attackers. Tauri has no control over the engine's security.
+- **Web Storage and DOM**: capabilities only gate Tauri plugin APIs. They do not prevent JS from reading `localStorage`, manipulating the DOM, or using `IndexedDB`.
+- **CSP defaults**: Tauri does not configure a restrictive CSP automatically. The `tauri.conf.json` `csp` field only applies if the developer sets it, and only as a static fallback. A missing or permissive CSP is the developer's mistake to make.
+- **Isolation is opt-in**: without the isolation iframe, IPC payloads travel unencrypted between the renderer and Rust within the process. A compromised dependency can read and forge commands. See [[01 - Isolation Pattern]].
+- **Signing is the developer's responsibility**: Tauri provides the tooling but not the certificates or the enforcement.

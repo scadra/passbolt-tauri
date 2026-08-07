@@ -72,3 +72,31 @@ Any call to `opener.openUrl()` with a URL not matching one of these patterns is 
 **No `opener` permission.** The Background webview cannot open any URL in the system browser. It has no visible UI and no legitimate reason to open external links.
 
 ---
+
+## What capabilities do not cover
+
+Capabilities control **which Tauri plugin APIs** are reachable. They do not:
+
+- Control what the browser engine can fetch (that is CSP — [[02 - CSP]])
+- Validate the content of IPC messages (that is the isolation hook — [[01- Isolation Pattern]])
+- Restrict navigation to external URLs (that is the navigation guard in `navigation_service.rs`)
+
+All four layers are independent and additive. Disabling one does not disable the others.
+
+---
+
+## Relationship to the isolation hook
+
+The isolation hook (`src/isolation/index.js`) runs inside the webview, before a command reaches the capability check. The capability check runs in Rust, after the command has passed the isolation hook.
+
+```
+JS calls Tauri API
+    ↓
+Isolation hook — command whitelist, event name whitelist, payload shape
+    ↓
+Tauri core — capability check (is this window allowed to call this API?)
+    ↓
+Plugin handler in Rust
+```
+
+A command blocked by the isolation hook never reaches the capability check. A command allowed by the isolation hook but not listed in the capability is rejected by Tauri core. Both checks must pass.

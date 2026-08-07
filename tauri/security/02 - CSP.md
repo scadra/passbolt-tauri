@@ -216,3 +216,20 @@ Applied to window: `background-webview`
 No `opener` permission — the Background webview cannot open external URLs.
 
 ---
+
+## Isolation hook (pre-CSP enforcement)
+
+Before the CSP even evaluates a request, the isolation iframe intercepts every Tauri command. Only four commands pass through:
+
+```javascript
+const allowedCommands = new Set([
+    'plugin:event|emit',
+    'plugin:event|listen',
+    'plugin:event|unlisten',
+    'plugin:opener|open_url',
+]);
+```
+
+Any other Tauri API (`plugin:fs`, `plugin:http`, `plugin:shell`, `tauri::invoke`, ...) is blocked by returning `null` from the hook. This is a defense-in-depth layer that runs before Rust, before CSP, and before capabilities.
+
+See [[01- Isolation Pattern]] for the full hook logic.

@@ -124,3 +124,36 @@ connect-src ipc://localhost/plugin:event|listen
 `connect-src` **never includes an HTTPS API domain** in any Rendered mode. The Rendered webview cannot make direct HTTP requests to the server — all network calls go through Rust via IPC.
 
 ---
+
+## Background WebView CSP
+
+Source: `generate_background_csp()` — `local_folder_service.rs:172-198`
+
+### Directives — identical for all modes
+
+```
+default-src 'none'
+base-uri 'none'
+object-src 'none'
+form-action 'none'
+worker-src 'none'
+media-src 'none'
+frame-ancestors 'none'
+frame-src {isolation-schema}://localhost
+script-src passbolt://{uuid}.passbolt.localhost/apps/background-webview/
+style-src 'unsafe-inline'
+connect-src ipc://localhost/plugin:event|listen
+            ipc://localhost/plugin:event|emit
+            ipc://localhost/plugin:event|unlisten
+            passbolt://{uuid}.passbolt.localhost/
+```
+
+No `img-src`, `font-src`, or `media-src` — the Background webview has no visible UI and loads no visual resources.
+
+`style-src 'unsafe-inline'` without `'self'`: the browser extension injects inline styles internally. There are no external stylesheets to load, so `'self'` would add no value.
+
+`connect-src` includes the webview's own origin (for IPC) but **no HTTPS API domain**. All HTTP requests are proxied through Rust.
+
+The Background CSP does not vary by mode — Import, Auth, and Workspace all get the same policy.
+
+---

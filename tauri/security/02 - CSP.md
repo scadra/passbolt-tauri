@@ -39,3 +39,88 @@ Response::builder()
 ```
 
 The HTTP header is authoritative and takes effect before any HTML is parsed, closing the timing window that the `<meta>` tag alone would leave open.
+
+## Platform URL differences
+
+The exact values of CSP directives depend on the platform because WebView2 on Windows maps the `passbolt://` scheme to HTTPS.
+
+| | macOS (WKWebView) | Windows (WebView2) |
+|---|---|---|
+| Asset origin | `passbolt://{uuid}.passbolt.localhost/` | `https://passbolt.{uuid}.passbolt.localhost/` |
+| IPC connect-src | `ipc://localhost/plugin:event\|*` | `https://ipc.localhost/plugin:event\|*` |
+| Isolation frame-src | `{schema}://localhost` | `https://{schema}.localhost` |
+
+Windows requires `*.localhost` because Chromium only treats `*.localhost` as a secure context, which is required for `crypto.subtle` (used by the isolation bridge).
+
+Source: `src-tauri/src/config.rs` — `browser_url()`, `ipc_connect_src()`, `isolation_frame_src()`
+
+---
+
+## Rendered WebView CSP
+
+Source: `generate_rendered_csp()` — `local_folder_service.rs:120-164`
+
+### Directives common to all modes
+
+```
+default-src 'none'
+base-uri 'none'
+object-src 'none'
+form-action 'none'
+worker-src 'none'
+media-src 'none'
+frame-ancestors 'none'
+frame-src {isolation-schema}://localhost
+script-src passbolt://{uuid}.passbolt.localhost/apps/rendered-webview/
+style-src 'self' 'unsafe-inline' passbolt://{uuid}.passbolt.localhost/apps/rendered-webview/dist/themes/
+font-src passbolt://{uuid}.passbolt.localhost/apps/rendered-webview/fonts/
+```
+
+`'unsafe-inline'` in `style-src` is intentional: the browser extension injects inline styles. The `'self'` token covers the dynamically loaded CSS theme (served by the protocol handler).
+
+### Mode-specific directives
+
+#### Import
+
+```
+img-src passbolt://{uuid}.passbolt.localhost/apps/rendered-webview/img/
+connect-src ipc://localhost/plugin:event|listen
+            ipc://localhost/plugin:event|emit
+            ipc://localhost/plugin:event|unlisten
+```
+
+No API domain in `img-src` — the import flow loads no remote assets. No webview origin in `connect-src` — the import mode does not proxy API calls.
+
+#### Auth
+
+```
+img-src passbolt://{uuid}.passbolt.localhost/apps/rendered-webview/img/
+        {trusted_domain}/
+connect-src ipc://localhost/plugin:event|listen
+            ipc://localhost/plugin:event|emit
+            ipc://localhost/plugin:event|unlisten
+            passbolt://{uuid}.passbolt.localhost/
+```
+
+`{trusted_domain}` is the API server domain (e.g. `https://cloud.passbolt.com/`), set during account setup. It is added to `img-src` so the server's logo/avatar can load. The webview's own origin is added to `connect-src` to enable API proxying via Rust IPC.
+
+#### Workspace
+
+```
+img-src passbolt://{uuid}.passbolt.localhost/apps/rendered-webview/img/
+        {trusted_domain}/
+        data:
+        blob:
+connect-src ipc://localhost/plugin:event|listen
+            ipc://localhost/plugin:event|emit
+            ipc://localhost/plugin:event|unlisten
+            passbolt://{uuid}.passbolt.localhost/
+```
+
+`data:` and `blob:` are added to `img-src` for dynamically generated images (avatars, initials).
+
+### Key constraint
+
+`connect-src` **never includes an HTTPS API domain** in any Rendered mode. The Rendered webview cannot make direct HTTP requests to the server — all network calls go through Rust via IPC.
+
+---

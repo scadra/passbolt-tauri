@@ -13,12 +13,15 @@ pub const DOMAIN_SUFFIX: &str = ".passbolt.localhost";
 /// Webview labels — must match capabilities/default.json exactly.
 pub const RENDERED_WEBVIEW_LABEL: &str = "rendered-webview";
 pub const BACKGROUND_WEBVIEW_LABEL: &str = "background-webview";
+pub const TRAY_WEBVIEW_LABEL: &str = "tray-popup";
 
 /// Event names for IPC between JS and Rust.
 pub const RENDERED_IPC_MESSAGE: &str = "rendered-ipc-message";
 pub const RENDERED_IPC_FORWARD: &str = "rendered-ipc-forward";
 pub const BACKGROUND_IPC_MESSAGE: &str = "background-ipc-message";
 pub const BACKGROUND_IPC_FORWARD: &str = "background-ipc-forward";
+pub const TRAY_IPC_MESSAGE: &str = "tray-ipc-message";
+pub const TRAY_IPC_FORWARD: &str = "tray-ipc-forward";
 
 /// Native-handled topics (not forwarded, handled by Rust directly).
 pub const BACKGROUND_READY: &str = "passbolt.background.is-ready";
@@ -97,10 +100,6 @@ pub fn isolation_frame_src(schema: &str) -> String {
     { format!("{}://localhost", schema) }
 }
 
-/// Convert a `passbolt://` internal URL to the browser-navigable format.
-///
-/// On macOS, returns the URL unchanged (WKWebView handles custom schemes natively).
-/// On Windows, rewrites to `https://passbolt.{host}/{path}` for WebView2 navigation.
 /// Convert a `passbolt://` internal URL to the browser-navigable format.
 ///
 /// On macOS, returns the URL unchanged (WKWebView handles custom schemes natively).

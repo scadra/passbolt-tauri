@@ -101,3 +101,17 @@ pub fn with_secret<R>(&self, callback: impl FnOnce(Option<&AccountSecret>) -> R)
 The callback runs under the read guard. The secret never leaves the lock as a clone. Callers that do call `get_secret()` (which clones) receive a `ZeroizeOnDrop` value — it is scrubbed when they drop it.
 
 ---
+
+## What is NOT zeroized
+
+`AccountMetadata` is not zeroized — it contains only public information (username, domain, security token, public keys). Zeroing it would provide no security benefit.
+
+Session cookies (`CookieState`) are not zeroized. They are cleared on logout (`cookies.clear()`) but the clear is not a zeroize — it is a `HashMap::clear()` which frees but does not overwrite. Cookie values are session tokens, not key material, and are already short-lived by design.
+
+---
+
+## Debug builds
+
+In debug builds, `debug_service::open_devtools()` opens the DevTools panel on both webviews. The DevTools Memory tab can inspect the JS heap. This is intentional for development — debug builds are not subject to the same confidentiality requirements as release builds. DevTools are compiled out in release via `cfg!(debug_assertions)`.
+
+Additionally, in debug builds the credential service writes to files instead of the OS keyring (see [[07 - Credential Storage]]). File-based credentials have no OS-level access control and should never be used in production.

@@ -84,3 +84,46 @@ Si la page MFA contient des `<a href="https://passbolt-api.<domain>/...">`, ou d
 - Ou ajouter un `<base href="passbolt://<uuid>.passbolt.localhost/_proxy/">` dans le HTML proxifié
 
 Sans ça, certaines ressources de la page MFA (CSS, images, fetch JS) seraient demandées sur le `https://` direct, recréant le cross-scheme.
+
+## Fichiers touchés
+
+| Fichier | Modif |
+|---|---|
+| `src-tauri/src/services/proxy_service.rs` | **Nouveau** — logique reverse proxy |
+| `src-tauri/src/services/mod.rs` | Déclarer `pub mod proxy_service` |
+| `src-tauri/src/services/protocol_service.rs` | Détecter `/_proxy/` dans `handle_webview_request` (ligne ~102) et déléguer |
+| `src-tauri/src/services/mfa_service.rs` | `build_mfa_url` → URL `passbolt://.../_proxy/mfa/verify/...` |
+| `src-tauri/src/services/auth_service.rs` | Retirer l'appel à `inject_cookies_into_webview` (lignes 48-58), retirer l'extraction post-MFA (lignes 170-186) |
+| `src-tauri/src/services/cookie_service.rs` | Supprimer `inject_cookies_into_webview` et `extract_cookies_from_webview` (deviennent inutiles) |
+| `src-tauri/src/services/navigation_service.rs` | Retirer la branche « nav externe autorisée pendant MFA » (lignes 109-115), simplifier le guard |
+| `src-tauri/src/services/cookie_service.rs:67` | Revert : `SameSite::Lax` → `SameSite::Strict` (dernière étape) |
+
+Plus les tests à ajuster, et probablement `webview_security.rs` pour le CSP du shell qui doit autoriser le proxy.
+
+## Coût estimé
+
+Environ **300-500 LOC** côté Rust (proxy service + adaptations) + **rework de plusieurs tests** + **session de debug pour les edge cases** (réécriture HTML, redirects, content-types, headers à filtrer, POST form data, fichiers statiques de la page MFA, etc.).
+
+Pas trivial. Possiblement 1-2 jours de boulot, plus la maintenance future à chaque nouvelle feature serveur-rendered (SSO redirect, OAuth, password reset email links, etc. devraient tous passer par le proxy).
+
+## Tradeoffs vs le fix `Lax`
+
+| Critère | Fix `Lax` (actuel) | Refacto Strict (ce plan) |
+|---|---|---|
+| Lignes de code | 1 | ~300-500 |
+| Risque de régression | quasi-nul | élevé (edge cases proxy) |
+| Maintenance future | nulle | toute nouvelle nav serveur-rendered = travail proxy |
+| Robustesse aux futurs changements WebKit | bonne (Lax est web default) | très bonne (pas de cross-scheme du tout) |
+| WebAuthn/FIDO2 si jamais ajouté | OK | **cassé** — l'origine WebAuthn devient `passbolt://...` au lieu du serveur, le relying party server-side rejette |
+| SSO/OAuth si jamais ajouté | OK | nécessite proxy aussi, sinon cross-scheme revient |
+| Sécurité CSRF | équivalente (cf. analyse) | équivalente |
+
+**La conclusion honnête** : le surcoût de cette refacto pour gagner `Strict` n'est pas justifié par un gain de sécurité réel dans ce contexte. La défense CSRF ici est portée par 4 couches indépendantes (webview verrouillé, CSP, csrfToken synchronizer, HttpOnly+Secure) ; `Strict` vs `Lax` ne change rien à la posture sécu effective. Et la refacto introduirait un risque immédiat (régression proxy) et un coût récurrent (chaque feature serveur-rendered).
+
+**Si tu veux quand même le faire**, l'ordre d'exécution propre serait :
+1. Implémenter `proxy_service` avec tests unitaires sur des cas GET simples
+2. Migrer le flow MFA pour utiliser le proxy
+3. Confirmer end-to-end (login + MFA yubikey + nav workspace) que tout passe
+4. Revert `SameSite::Lax` → `SameSite::Strict` en dernier
+5. Retirer `inject_cookies_into_webview` et `extract_cookies_from_webview`
+6. Bench la latence : un GET via proxy = aller-retour reqwest, ~50-150ms additionnels vs nav directe — à mesurer pour s'assurer que ça reste acceptable

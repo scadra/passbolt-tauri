@@ -86,3 +86,17 @@ Both jobs need `build:webview-dist` artifacts (webview dist must exist for `rust
 ### Key Design Decision: Skipping `beforeBuildCommand`
 
 `tauri.conf.json` sets `"beforeBuildCommand": "npm run build:all"` which would redundantly reinstall and rebuild both webviews during `tauri build`. In CI, webviews are pre-built and passed as artifacts. We override with `--config '{"build":{"beforeBuildCommand":""}}'` to skip it. This works because `rust-embed` only needs the `dist/` directories to exist at Rust compile time.
+
+## Verification
+
+1. Push to a branch and open an MR → lint + test + sonarqube jobs should run
+2. Check GitLab MR widget for: JUnit test results, Cobertura coverage visualization
+3. Push to `main` → all stages run including macOS/Windows builds
+4. Download build artifacts from the pipeline page (DMG, MSI, EXE)
+5. Verify SonarQube dashboard shows JS + Rust coverage
+
+## Prerequisites (GitLab Admin)
+
+- Configure CI/CD variables: `SONAR_TOKEN`, `SONAR_HOST_URL`
+- Register tagged runners: `macos` (with Xcode CLT), `windows` (with VS Build Tools)
+- Both platform runners need: Rust (or internet access for rustup), Node 20, npm

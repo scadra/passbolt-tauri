@@ -32,3 +32,66 @@ Un de ces ajouts brise probablement le flow MFA. Sans bisect on ne peut pas savo
 6. **Tray IPC listener** — registre un listener sur `tray-ipc-message`. Indépendant du rendered-ipc-message. Pas suspect a priori, sauf si la registration order avec les autres listeners est sensible.
 
 7. **`local_folder_service` extra CSS en mode Tray** — uniquement en mode `AppMode::Tray`. Pas suspect pour Auth/MFA.
+
+## Approche : désactiver le plugin global-shortcut + hotkey_service
+
+L'utilisateur confirme que tray-popup + tray-icon marchaient avec yubikey. Donc tout ce qui a été ajouté pour le tray (création du 3ème webview, tray-popup capability, tray IPC listener) est innocent.
+
+Le seul reste autofill-spécifique non-tray qui touche le run loop / l'event handling système : **`tauri-plugin-global-shortcut`** + son init dans `hotkey_service::init`.
+
+### Hypothèse
+
+`tauri-plugin-global-shortcut` sur macOS appelle `RegisterEventHotKey` (Carbon) qui installe un handler d'événements clavier process-wide. Bien que documenté comme bien intégré, ça peut interférer avec :
+
+- Le WKWebView quand il essaie de faire une nav top-level vers un autre origin
+- Le focus / la délivrance des keystrokes (la yubikey envoie son OTP comme keystrokes)
+- L'event loop principal lors d'une nav cross-scheme
+
+C'est le seul candidat raisonnable qui touche l'OS à un niveau bas et qui a été ajouté pour l'autofill.
+
+### Fix proposé
+
+Désactiver temporairement le plugin et son init dans `main.rs`. Tester yubikey. Si OK → coupable confirmé.
+
+#### Modification dans `src-tauri/src/main.rs`
+
+**Avant** (lignes ~32-33) :
+```rust
+tauri::Builder::default()
+    .plugin(tauri_plugin_opener::init())
+    .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+    .manage(AppState::default())
+```
+
+**Après** :
+```rust
+tauri::Builder::default()
+    .plugin(tauri_plugin_opener::init())
+    // .plugin(tauri_plugin_global_shortcut::Builder::new().build())  // bisect: suspected to break yubikey MFA
+    .manage(AppState::default())
+```
+
+**Et** dans `.setup()`, lignes ~57-59 :
+
+```rust
+// if let Err(hotkey_error) = hotkey_service::init(&app.handle().clone()) {
+//     error!("[Setup] Hotkey init failed: {}", hotkey_error);
+// }
+```
+
+**Et** retirer l'import en haut s'il devient orphelin :
+
+```rust
+// use passbolt::services::hotkey_service;  // bisect
+```
+
+C'est tout. Strictement 3 lignes commentées + 1 import. Aucun autre fichier touché.
+
+### Conséquence
+
+L'autofill par hotkey est désactivé (Cmd+Shift+Space ne déclenchera plus rien). Le reste de l'autofill (tray popup, click sur l'icône tray) continue de marcher. Yubikey doit re-fonctionner.
+
+Si Yubikey re-marche, on a confirmé que `tauri-plugin-global-shortcut` est le coupable. Décision à prendre :
+- Sacrifier le déclenchement par hotkey (l'utilisateur clique sur l'icône tray pour autofill)
+- Ou chercher une init différée (registrer la shortcut seulement après que le user soit en mode workspace, pas en mode auth)
+- Ou utiliser une autre crate de global-shortcut

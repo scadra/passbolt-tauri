@@ -57,3 +57,32 @@ The private key is stored in its encrypted form. The keyring protects it at the 
 `ZeroizeOnDrop` ensures the key is wiped from RAM when the struct is dropped. See [[06 - Memory Security]].
 
 ---
+
+## OS backends
+
+### macOS — Keychain
+
+Uses the `keyring` crate (`keyring::Entry::new(service, key)`). Stores credentials in the macOS Keychain. Access is controlled by the OS — the app must be code-signed and the user may be prompted on first access.
+
+```rust
+let entry = keyring::Entry::new(&self.service_name, key)?;
+entry.set_password(value)?;
+```
+
+### Windows — PasswordVault (WinRT)
+
+**Not** `Win32 CredWrite`. The Win32 credential API caps password fields at 2560 bytes — insufficient for an armored PGP private key. The app uses the WinRT `PasswordVault` API instead, which has no size limit and is compatible with MSIX deployment.
+
+```rust
+let vault = PasswordVault::new()?;
+let credential = PasswordCredential::CreatePasswordCredential(&resource, &username, &value)?;
+vault.Add(&credential)?;
+```
+
+`PasswordVault` does not support overwriting — an existing credential must be deleted before writing a new one. The `write()` implementation calls `delete()` first.
+
+### Linux — Secret Service
+
+Uses the `keyring` crate with the `sync-secret-service` feature, which targets the [Secret Service API](https://specifications.freedesktop.org/secret-service/latest/) (GNOME Keyring, KWallet). The `crypto-rust` feature enables a pure-Rust crypto backend, removing the dependency on OpenSSL for the keyring encryption.
+
+---

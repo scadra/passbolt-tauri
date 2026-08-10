@@ -127,3 +127,17 @@ Pas trivial. Possiblement 1-2 jours de boulot, plus la maintenance future à cha
 4. Revert `SameSite::Lax` → `SameSite::Strict` en dernier
 5. Retirer `inject_cookies_into_webview` et `extract_cookies_from_webview`
 6. Bench la latence : un GET via proxy = aller-retour reqwest, ~50-150ms additionnels vs nav directe — à mesurer pour s'assurer que ça reste acceptable
+
+## Verification end-to-end
+
+1. `cargo test --manifest-path=src-tauri/Cargo.toml` — tests Rust passent (les tests cookie_service à adapter / supprimer)
+2. `npm run tauri:dev:trace` — login passphrase → MFA yubikey doit fonctionner avec `SameSite::Strict`
+3. Confirmer dans les logs qu'il n'y a **plus aucun** `[NAV] rendered-webview → https://...` (le webview ne quitte jamais `passbolt://`)
+4. Confirmer que les cookies vivent uniquement dans `state.cookies` côté Rust (lecture via `[CookieService]` logs si tu remets l'instrumentation)
+5. Logout + re-login + MFA — pas de régression
+6. Tester TOTP MFA en plus du yubikey pour confirmer que le proxy gère bien les deux providers
+
+## Hors-scope
+
+- Ne pas réécrire le bundle JS `passbolt-browser-extension` pour qu'il sache parler à un proxy — il continue d'utiliser ses URLs normales, c'est le `protocol_service` qui rewrite côté Rust
+- WebAuthn / FIDO2 ne fait pas partie de ce plan ; si ces flows arrivent un jour, ils nécessiteront une approche différente (le proxy casse l'origine WebAuthn, donc retour au cross-scheme inévitable pour ces cas, et `Lax` redeviendra obligatoire pour eux)

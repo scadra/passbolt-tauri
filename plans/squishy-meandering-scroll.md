@@ -58,3 +58,24 @@ Not a Tauri mechanism, but part of the trust chain the framework assumes:
 - Signing/notarization is the developer's responsibility.
 
 ---
+
+## Update Home.md
+
+Add `- [[00 - Tauri Security Design]] - ...` as the first item in the Security section.
+
+---
+
+## Files to create / modify
+
+| Path | Action |
+|---|---|
+| `tauri/security/00 - Tauri Security Design.md` | Create |
+| `tauri/Home.md` | Prepend entry to Security section |
+
+## Verification
+
+- Electron vs Tauri table present
+- Capability system described as compile-time
+- Isolation pattern: AES-GCM, session key, sandboxed iframe
+- "What Tauri does NOT solve" section present (honest about limits)
+- Home.md updated with item 00

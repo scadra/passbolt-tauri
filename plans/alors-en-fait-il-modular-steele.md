@@ -96,3 +96,37 @@ ReactDOM.render(
 L'Error Boundary :
 - Empêche React de unmount tout l'arbre quand un sous-composant throw → le Header + autres composants resteraient visibles.
 - Loggue l'erreur explicitement → on saura si ça crash encore et où.
+
+## Fichiers touchés
+
+- `apps/rendered-webview/index-tray.js` :
+  - Enrichir le log dans l'override `focusSearch` (ajouter le `searchRefShape`).
+  - Wrapper `<ExtQuickAccess>` dans un `<TrayErrorBoundary>`.
+
+## Vérification
+
+```bash
+cd apps/rendered-webview && npx webpack
+```
+
+Puis killer + relancer `tauri:dev` (le bundle JS étant servi en cache par Tauri, il faut une reload complète du webview).
+
+Test :
+1. Click tray icon
+2. DevTools → Console
+3. Chercher les logs `[QA] focusSearch called` :
+   - Si plusieurs apparaissent avec `searchRefShape: 'null'` → le crash arrive encore et le patch ne s'applique pas (le user n'a pas rebuilt → relancer cleanly)
+   - Si `searchRefShape: 'RefObject'` ou `'Instance'` → focusSearch est OK, le bug est ailleurs
+4. Chercher `[QA ErrorBoundary] caught:` :
+   - Si ça apparaît → React a attrapé une autre exception, le message exact pointe vers le composant fautif
+   - Si ça n'apparaît pas → pas d'exception, le problème est purement de routing
+5. Si pas d'exception et focusSearch OK : alors `<Route path={SEARCH_VISIBLE_ROUTES}>` ne match juste pas. Demander au user de regarder dans React DevTools le state de `ExtQuickAccess` et la valeur de `history.location.pathname` du MemoryRouter (visible en sélectionnant n'importe quel composant React Router et en lookant ses props).
+
+## Critère de succès
+
+- On a une trace concrète qui dit lequel des 3 hypothèses est vraie.
+- À partir de là, le fix réel se résume à 1 ou 2 lignes de code.
+
+## Hors scope
+
+Pas de tentative de fix du routing tant qu'on n'a pas confirmé l'hypothèse. On a déjà trop tâtonné.

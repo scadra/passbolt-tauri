@@ -1,0 +1,37 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tray-popup",
+  "description": "Capability for the tray quick-access popup webview — isolated IPC channel (tray-ipc-message / tray-ipc-forward) and external-link opener for trusted-domain redirects",
+  "windows": ["tray-popup"],
+  "permissions": [
+    "opener:default",
+    "core:default",
+    {
+      "identifier": "core:event:allow-listen",
+      "allow": [
+        {
+          "windows": ["tray-popup"]
+        }
+      ]
+    },
+    {
+      "identifier": "core:event:allow-emit",
+      "allow": [
+        {
+          "windows": ["tray-popup"]
+        }
+      ]
+    },
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://help.passbolt.com/*"
+        },
+        {
+          "url": "https://www.passbolt.com/*"
+        }
+      ]
+    }
+  ]
+}

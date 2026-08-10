@@ -95,3 +95,25 @@ Si Yubikey re-marche, on a confirmé que `tauri-plugin-global-shortcut` est le c
 - Sacrifier le déclenchement par hotkey (l'utilisateur clique sur l'icône tray pour autofill)
 - Ou chercher une init différée (registrer la shortcut seulement après que le user soit en mode workspace, pas en mode auth)
 - Ou utiliser une autre crate de global-shortcut
+
+## Fichiers à modifier
+
+| Fichier | Modification |
+|---|---|
+| `src-tauri/src/main.rs` | Commenter `.plugin(tauri_plugin_global_shortcut::Builder::new().build())` + le bloc `hotkey_service::init(...)`. Optionnellement commenter l'import `use passbolt::services::hotkey_service;`. |
+
+C'est tout. Une seule modif chirurgicale.
+
+## Vérification
+
+1. `cargo check --manifest-path=src-tauri/Cargo.toml` clean (warning unused-import sur `hotkey_service` possible, ignorable)
+2. `npm run tauri:dev:debug`
+3. Login + yubikey
+4. **Attendu** : la nav vers `/mfa/verify/yubikey` aboutit, le formulaire yubikey s'affiche dans le webview, l'utilisateur touche la clé, transition workspace
+5. **Si toujours bloqué sur "Signing in"** : le plugin global-shortcut n'est pas le coupable. On creuse autre chose (Cargo.lock dep updates, autres effets de bord d'autofill).
+
+## Hors-scope
+
+- Pas de refonte React, pas de rewrite cross-scheme nav.
+- L'autofill par hotkey est temporairement désactivé. Le reste de l'autofill (UI tray-popup, click sur icône tray) reste fonctionnel.
+- Si le test confirme le coupable, on décide ensuite : sacrifier le hotkey, init différé, ou autre crate global-shortcut. À scoper séparément.

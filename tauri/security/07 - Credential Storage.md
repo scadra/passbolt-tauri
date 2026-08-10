@@ -86,3 +86,39 @@ vault.Add(&credential)?;
 Uses the `keyring` crate with the `sync-secret-service` feature, which targets the [Secret Service API](https://specifications.freedesktop.org/secret-service/latest/) (GNOME Keyring, KWallet). The `crypto-rust` feature enables a pure-Rust crypto backend, removing the dependency on OpenSSL for the keyring encryption.
 
 ---
+
+## In-memory cache
+
+After reading from the keyring, credentials are cached in `CredentialCache` for the session. This avoids repeated keyring reads (and potential macOS Keychain prompts) during workspace operation.
+
+```
+Boot → read keyring → populate CredentialCache → serve from cache during session
+Logout → CredentialCache::clear() → ZeroizeOnDrop wipes AccountSecret from RAM
+```
+
+The cache is never persisted. It lives only in the process's memory.
+
+---
+
+## Lifecycle
+
+| Event | Keyring operation |
+|---|---|
+| First launch (import) | `create_account(metadata, secret)` — writes both entries |
+| App boot | `get_account_metadata()` — read metadata to show login screen |
+| Login | `get_account_secret()` — read secret to send to Background |
+| Theme/locale change | `update_theme()` / `update_locale()` — partial metadata update |
+| Key rotation | `update_private_key()` — replaces only the armored key in `account-secret` |
+| Account deletion | `remove_account()` — deletes both entries |
+
+---
+
+## Debug builds
+
+In debug builds, `KeyringService` writes to files in `~/.local/share/com.passbolt.desktop/debug-credentials/` instead of the OS keyring. This avoids macOS Keychain prompts and permission issues during development.
+
+Files written:
+- `account-metadata.json`
+- `account-secret.json`
+
+**These files have no OS-level access control.** Any process running as the same user can read them. Debug builds must never be used to store real credentials.

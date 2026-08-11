@@ -171,12 +171,29 @@ impl IpcState {
 
     /// Drain all buffered messages (called when Rendered signals ready).
     pub fn drain_pending_messages(&self) -> Vec<IpcMessage> {
-        self.pending_messages.lock().unwrap().drain(..).collect()
+        self.pending_messages.lock().drain(..).collect()
     }
 
     /// Clear all buffered messages (called on mode transitions).
     pub fn clear_pending_messages(&self) {
-        self.pending_messages.lock().unwrap().clear();
+        self.pending_messages.lock().clear();
+    }
+
+    // --- Pending messages tray (buffer while Tray popup boots) ---
+
+    /// Buffer a message for later delivery to the Tray popup.
+    pub fn push_pending_message_tray(&self, msg: IpcMessage) {
+        self.pending_messages_tray.lock().push(msg);
+    }
+
+    /// Drain all buffered tray messages (called when Tray signals ready).
+    pub fn drain_pending_messages_tray(&self) -> Vec<IpcMessage> {
+        self.pending_messages_tray.lock().drain(..).collect()
+    }
+
+    /// Clear all buffered tray messages (called on mode transitions).
+    pub fn clear_pending_messages_tray(&self) {
+        self.pending_messages_tray.lock().clear();
     }
 
     /// Find and remove the first pending request whose topic matches.
@@ -187,12 +204,35 @@ impl IpcState {
     ///
     /// If multiple entries share the same topic, only the first arbitrary
     /// match is removed (HashMap iteration order is unspecified).
+    ///
+    /// Two-phase: scan under a short-lived read guard, then re-verify and
+    /// remove under the write guard. If the candidate vanished or changed
+    /// topic between phases, we re-scan under the write guard (cheap — the
+    /// guard is already held) to keep the original "find one matching" semantic.
     pub fn take_pending_request_by_topic(&self, topic: &str) -> Option<String> {
-        let mut map = self.pending_requests.lock().unwrap();
-        let key = map.iter()
-            .find(|(_, value)| value.as_str() == topic)
-            .map(|(request_id, _)| request_id.clone())?;
-        map.remove(&key);
-        Some(key)
+        let candidate_id: String = {
+            let map = self.pending_requests.read();
+            map.iter()
+                .find(|(_, value)| value.as_str() == topic)
+                .map(|(request_id, _)| request_id.clone())?
+        };
+
+        let mut map = self.pending_requests.write();
+        match map.get(&candidate_id) {
+            Some(value) if value == topic => {
+                map.remove(&candidate_id);
+                Some(candidate_id)
+            }
+            _ => {
+                let next = map
+                    .iter()
+                    .find(|(_, value)| value.as_str() == topic)
+                    .map(|(request_id, _)| request_id.clone());
+                if let Some(ref id) = next {
+                    map.remove(id);
+                }
+                next
+            }
+        }
     }
 }

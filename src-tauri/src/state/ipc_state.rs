@@ -86,32 +86,54 @@ impl IpcState {
         );
     }
 
-    /// Consume a request ID (one-shot). Returns true if it was present.
-    pub fn proceed_request_id(&self, id: &str) -> bool {
-        self.request_ids.lock().unwrap().remove(id).is_some()
+    /// Consume a request ID (one-shot). Returns the originating webview if
+    /// it was present, `None` otherwise.
+    pub fn proceed_request_id(&self, id: &str) -> Option<WebviewOrigin> {
+        self.request_ids.write().remove(id).map(|entry| entry.origin)
     }
 
     /// Remove request IDs older than the TTL.
     /// Called as piggyback on `add_request_id` to prevent leaked IDs from accumulating.
+    ///
+    /// Two-phase: scan under a short-lived read guard, then re-validate and
+    /// remove under the write guards. The read guard MUST be released before
+    /// acquiring the write guards (no upgrade path on `RwLock`). The re-check
+    /// per ID under the write guard absorbs the TOCTOU window — at worst we
+    /// skip an entry that was rewritten between the two phases.
     fn cleanup_expired_request_ids(&self) {
         let ttl = std::time::Duration::from_secs(REQUEST_ID_TTL_SECONDS);
-        let mut request_ids = self.request_ids.lock().unwrap();
-        let before_count = request_ids.len();
-        request_ids.retain(|_id, created_at| created_at.elapsed() < ttl);
-        let removed_count = before_count - request_ids.len();
-        if removed_count > 0 {
-            log::debug!("[IPC] Cleaned up {} expired request IDs", removed_count);
-        }
-    }
 
-    /// Claim the response to a request, once.
-    ///
-    /// Consumes the request ID and the topic it was registered with for
-    /// post-processing, if any. Returns `None` when nobody is waiting for this
-    /// response: an unknown ID, an expired one, or one already answered.
-    pub fn claim_response(&self, request_id: &str) -> Option<ClaimedResponse> {
-        if !self.proceed_request_id(request_id) {
-            return None;
+        let expired: Vec<String> = {
+            let request_ids = self.request_ids.read();
+            request_ids
+                .iter()
+                .filter(|(_id, entry)| entry.created_at.elapsed() >= ttl)
+                .map(|(id, _)| id.clone())
+                .collect()
+        };
+
+        if expired.is_empty() {
+            return;
+        }
+
+        let now = Instant::now();
+        let mut removed = 0usize;
+        {
+            // Lock order: request_ids first, pending_requests second. Keep this
+            // ordering consistent across the codebase to avoid deadlocks.
+            let mut request_ids = self.request_ids.write();
+            let mut pending_requests = self.pending_requests.write();
+            for id in &expired {
+                let still_expired = request_ids
+                    .get(id)
+                    .map(|entry| now.duration_since(entry.created_at) >= ttl)
+                    .unwrap_or(false);
+                if still_expired {
+                    request_ids.remove(id);
+                    pending_requests.remove(id);
+                    removed += 1;
+                }
+            }
         }
         let original_topic = self.pending_requests.lock().unwrap().remove(request_id);
         Some(ClaimedResponse { original_topic })

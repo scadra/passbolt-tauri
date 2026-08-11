@@ -19,4 +19,7 @@ pub enum AppError {
 
     #[error("Tauri error: {0}")]
     TauriError(#[from] tauri::Error),
+
+    #[error("Tray init failed: {0}")]
+    TrayInit(String),
 }

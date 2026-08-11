@@ -51,43 +51,56 @@ impl NavigationState {
     // --- Ready flags ---
 
     pub fn set_background_ready(&self, ready: bool) {
-        *self.background_ready.lock().unwrap() = ready;
+        *self.background_ready.write() = ready;
     }
 
     pub fn is_background_ready(&self) -> bool {
-        *self.background_ready.lock().unwrap()
+        *self.background_ready.read()
     }
 
     pub fn set_rendered_ready(&self, ready: bool) {
-        *self.rendered_ready.lock().unwrap() = ready;
+        *self.rendered_ready.write() = ready;
     }
 
     pub fn is_rendered_ready(&self) -> bool {
-        *self.rendered_ready.lock().unwrap()
+        *self.rendered_ready.read()
+    }
+
+    pub fn set_tray_ready(&self, ready: bool) {
+        *self.tray_ready.write() = ready;
+    }
+
+    pub fn is_tray_ready(&self) -> bool {
+        *self.tray_ready.read()
     }
 
     // --- Page loaded flags (WKWebView safe for evaluateJavaScript) ---
 
     pub fn set_background_page_loaded(&self, loaded: bool) {
-        *self.background_page_loaded.lock().unwrap() = loaded;
+        *self.background_page_loaded.write() = loaded;
     }
 
     pub fn is_background_page_loaded(&self) -> bool {
-        *self.background_page_loaded.lock().unwrap()
+        *self.background_page_loaded.read()
     }
 
     pub fn set_rendered_page_loaded(&self, loaded: bool) {
-        *self.rendered_page_loaded.lock().unwrap() = loaded;
+        *self.rendered_page_loaded.write() = loaded;
     }
 
     pub fn is_rendered_page_loaded(&self) -> bool {
-        *self.rendered_page_loaded.lock().unwrap()
+        *self.rendered_page_loaded.read()
     }
 
     /// Reset all ready and page_loaded flags (called on mode transitions).
+    /// `tray_ready` is also reset because `auth_service::redirect_to_workspace`
+    /// reloads the tray popup webview on auth → workspace transition so the
+    /// popup's React state (frozen on the login screen) gets refreshed and
+    /// `ExtQuickAccess` re-mounts to route to the home screen.
     pub fn reset_ready_flags(&self) {
         self.set_background_ready(false);
         self.set_rendered_ready(false);
+        self.set_tray_ready(false);
         self.set_background_page_loaded(false);
         self.set_rendered_page_loaded(false);
         self.set_mfa_active(false);
@@ -96,21 +109,21 @@ impl NavigationState {
     // --- Mode ---
 
     pub fn set_mode(&self, mode: AppMode) {
-        *self.current_mode.lock().unwrap() = mode;
+        *self.current_mode.write() = mode;
     }
 
     pub fn get_mode(&self) -> AppMode {
-        self.current_mode.lock().unwrap().clone()
+        self.current_mode.read().clone()
     }
 
     // --- Trusted domain ---
 
     pub fn set_trusted_domain(&self, domain: String) {
-        *self.trusted_domain.lock().unwrap() = Some(domain);
+        *self.trusted_domain.write() = Some(domain);
     }
 
     pub fn get_trusted_domain(&self) -> Option<String> {
-        self.trusted_domain.lock().unwrap().clone()
+        self.trusted_domain.read().clone()
     }
 
     pub fn clear_trusted_domain(&self) {

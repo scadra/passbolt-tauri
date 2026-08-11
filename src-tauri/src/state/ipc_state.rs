@@ -135,25 +135,9 @@ impl IpcState {
                 }
             }
         }
-        let original_topic = self.pending_requests.lock().unwrap().remove(request_id);
-        Some(ClaimedResponse { original_topic })
-    }
-
-    // --- Requests from Background to Rendered ---
-
-    /// Register a request Background sent to Rendered, such as a passphrase
-    /// prompt, so that the answer of Rendered can be delivered once.
-    pub fn add_background_request_id(&self, id: &str) {
-        let ttl = std::time::Duration::from_secs(REQUEST_ID_TTL_SECONDS);
-        let mut request_ids = self.background_request_ids.lock().unwrap();
-        request_ids.retain(|_id, created_at| created_at.elapsed() < ttl);
-        request_ids.insert(id.to_string(), Instant::now());
-    }
-
-    /// Consume a request Background sent to Rendered (one-shot).
-    /// Returns true if it was waiting for an answer.
-    pub fn proceed_background_request_id(&self, id: &str) -> bool {
-        self.background_request_ids.lock().unwrap().remove(id).is_some()
+        if removed > 0 {
+            log::debug!("[IPC] Cleaned up {} expired request IDs + pending requests", removed);
+        }
     }
 
     // --- Pending requests (response interception) ---
@@ -161,29 +145,28 @@ impl IpcState {
     /// Register a request for post-processing when its response arrives.
     pub fn add_pending_request(&self, request_id: &str, topic: &str) {
         self.pending_requests
-            .lock()
-            .unwrap()
+            .write()
             .insert(request_id.to_string(), topic.to_string());
     }
 
     pub fn has_pending_request(&self, request_id: &str) -> bool {
-        self.pending_requests.lock().unwrap().contains_key(request_id)
+        self.pending_requests.read().contains_key(request_id)
     }
 
     /// Retrieve the original topic for a pending request.
     pub fn get_pending_request(&self, request_id: &str) -> Option<String> {
-        self.pending_requests.lock().unwrap().get(request_id).cloned()
+        self.pending_requests.read().get(request_id).cloned()
     }
 
     pub fn remove_pending_request(&self, request_id: &str) {
-        self.pending_requests.lock().unwrap().remove(request_id);
+        self.pending_requests.write().remove(request_id);
     }
 
     // --- Pending messages (buffer while Rendered boots) ---
 
     /// Buffer a message for later delivery to Rendered.
     pub fn push_pending_message(&self, msg: IpcMessage) {
-        self.pending_messages.lock().unwrap().push(msg);
+        self.pending_messages.lock().push(msg);
     }
 
     /// Drain all buffered messages (called when Rendered signals ready).

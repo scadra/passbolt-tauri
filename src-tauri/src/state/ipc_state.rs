@@ -34,34 +34,39 @@ pub enum WebviewOrigin {
     Tray,
 }
 
-/// A response someone is waiting for, claimed with `IpcState::claim_response`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ClaimedResponse {
-    /// The topic of the request, when it was registered for post-processing.
-    pub original_topic: Option<String>,
+/// Bookkeeping for an in-flight request: when it was registered (for TTL)
+/// and which webview emitted it (for response routing).
+#[derive(Debug, Clone, Copy)]
+struct RequestEntry {
+    created_at: Instant,
+    origin: WebviewOrigin,
 }
 
 /// IPC request/response correlation state.
 ///
 /// Manages the three collections that coordinate the async IPC protocol:
-/// - `request_ids`: one-shot whitelist of requestIds awaiting a response (with creation timestamp for TTL)
+/// - `request_ids`: one-shot whitelist of requestIds awaiting a response, each tagged with its emitting webview
 /// - `pending_requests`: requestId → original topic mapping for response interception
 /// - `pending_messages`: buffer for Background→Rendered messages while Rendered boots
-/// - `background_request_ids`: requests Background sent to Rendered, awaiting the user's answer
+///
+/// `request_ids` and `pending_requests` are `RwLock` because the lookup paths
+/// (`has_pending_request`, `get_pending_request`) are read-only and called
+/// frequently. `pending_messages` stays a `Mutex` because every access
+/// (`push`/`drain`/`clear`) mutates — readers would never benefit.
 pub struct IpcState {
-    request_ids: Mutex<HashMap<String, Instant>>,
-    background_request_ids: Mutex<HashMap<String, Instant>>,
-    pending_requests: Mutex<HashMap<String, String>>,
+    request_ids: RwLock<HashMap<String, RequestEntry>>,
+    pending_requests: RwLock<HashMap<String, String>>,
     pending_messages: Mutex<Vec<IpcMessage>>,
+    pending_messages_tray: Mutex<Vec<IpcMessage>>,
 }
 
 impl Default for IpcState {
     fn default() -> Self {
         Self {
-            request_ids: Mutex::new(HashMap::new()),
-            background_request_ids: Mutex::new(HashMap::new()),
-            pending_requests: Mutex::new(HashMap::new()),
+            request_ids: RwLock::new(HashMap::new()),
+            pending_requests: RwLock::new(HashMap::new()),
             pending_messages: Mutex::new(Vec::new()),
+            pending_messages_tray: Mutex::new(Vec::new()),
         }
     }
 }
@@ -70,11 +75,15 @@ impl IpcState {
 
     // --- Request ID whitelist ---
 
-    /// Register a requestId so the matching response passes validation.
-    /// Also triggers cleanup of expired request IDs (piggyback approach, no separate timer needed).
-    pub fn add_request_id(&self, id: &str) {
+    /// Register a requestId so the matching response passes validation, tagged
+    /// with the webview that emitted it. Also triggers cleanup of expired
+    /// request IDs (piggyback approach, no separate timer needed).
+    pub fn add_request_id(&self, id: &str, origin: WebviewOrigin) {
         self.cleanup_expired_request_ids();
-        self.request_ids.lock().unwrap().insert(id.to_string(), Instant::now());
+        self.request_ids.write().insert(
+            id.to_string(),
+            RequestEntry { created_at: Instant::now(), origin },
+        );
     }
 
     /// Consume a request ID (one-shot). Returns true if it was present.

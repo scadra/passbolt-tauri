@@ -127,49 +127,42 @@ impl NavigationState {
     }
 
     pub fn clear_trusted_domain(&self) {
-        *self.trusted_domain.lock().unwrap() = None;
+        *self.trusted_domain.write() = None;
     }
 
     // --- Isolation schema ---
 
     /// Set the Tauri isolation scheme, captured from `context.pattern()` at startup.
     pub fn set_isolation_schema(&self, schema: String) {
-        *self.isolation_schema.lock().unwrap() = Some(schema);
+        *self.isolation_schema.write() = Some(schema);
     }
 
     pub fn get_isolation_schema(&self) -> Option<String> {
-        self.isolation_schema.lock().unwrap().clone()
+        self.isolation_schema.read().clone()
     }
 
     // --- Webview UUIDs ---
 
     pub fn get_background_uuid(&self) -> String {
-        self.background_uuid.lock().unwrap().clone()
+        self.background_uuid.read().clone()
     }
 
     pub fn get_rendered_uuid(&self) -> String {
-        self.rendered_uuid.lock().unwrap().clone()
+        self.rendered_uuid.read().clone()
+    }
+
+    pub fn get_tray_uuid(&self) -> String {
+        self.tray_uuid.read().clone()
     }
 
     // --- MFA active ---
 
     /// Set whether MFA verification flow is active.
-    /// Equivalent of AllowMfaUrls (true) / DisallowMfaUrls (false) in C#.
     pub fn set_mfa_active(&self, active: bool) {
-        *self.mfa_active.lock().unwrap() = active;
+        *self.mfa_active.write() = active;
     }
 
     pub fn is_mfa_active(&self) -> bool {
-        *self.mfa_active.lock().unwrap()
-    }
-
-    // --- Import ---
-
-    pub fn set_import_pending(&self, pending: bool) {
-        *self.import_pending.lock().unwrap() = pending;
-    }
-
-    pub fn is_import_pending(&self) -> bool {
-        *self.import_pending.lock().unwrap()
+        *self.mfa_active.read()
     }
 }

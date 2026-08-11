@@ -1,15 +1,38 @@
+// Passbolt ~ Open source password manager for teams
+// Copyright (c) Passbolt SA (https://www.passbolt.com)
+//
+// Licensed under GNU Affero General Public License version 3 of the or any later version.
+// For full copyright and license information, please see the LICENSE.txt
+// Redistributions of files must retain the above copyright notice.
+//
+// @copyright     Copyright (c) Passbolt SA (https://www.passbolt.com)
+// @license       https://opensource.org/licenses/AGPL-3.0 AGPL License
+// @link          https://www.passbolt.com Passbolt(tm)
+// @since         0.1.0
+
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::time::Instant;
+
+use crate::utils::sync::{Mutex, RwLock};
 
 use crate::models::ipc_message::IpcMessage;
 
 /// Maximum age of a request ID before it is considered expired and eligible for cleanup.
+const REQUEST_ID_TTL_SECONDS: u64 = 300;
+
+/// Which webview originated a `requestId`. Captured at the moment the request
+/// is registered (in the rendered/tray topic listener) and looked up later
+/// when the matching response comes back from Background — so that the
+/// response can be forwarded to the **same** webview that asked for it.
 ///
-/// A response is delivered only while its request ID is known. Importing a large
-/// file, sharing a large folder or updating a large group can take minutes, so
-/// the ID is kept well beyond the time an ordinary request takes.
-const REQUEST_ID_TTL_SECONDS: u64 = 1800;
+/// Without this tag, Background's reply lands on Rust with just a `requestId`
+/// (a UUID) and no clue whether it should go to `rendered-ipc-forward` or
+/// `tray-ipc-forward`. See `tauri/architecture/04 - IPC Layer.md`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebviewOrigin {
+    Rendered,
+    Tray,
+}
 
 /// A response someone is waiting for, claimed with `IpcState::claim_response`.
 #[derive(Debug, Clone, PartialEq, Eq)]

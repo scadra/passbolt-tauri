@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use crate::utils::sync::RwLock;
 
 use super::app_mode::AppMode;
 
@@ -7,41 +7,41 @@ use super::app_mode::AppMode;
 /// Tracks whether each webview has signaled ready, the current application mode,
 /// and the trusted domain the app is locked to.
 pub struct NavigationState {
-    background_ready: Mutex<bool>,
-    rendered_ready: Mutex<bool>,
+    background_ready: RwLock<bool>,
+    rendered_ready: RwLock<bool>,
+    tray_ready: RwLock<bool>,
     /// WKWebView has finished loading the page (safe to call evaluateJavaScript).
     /// Different from `*_ready` which means the JS app has mounted its listeners.
-    background_page_loaded: Mutex<bool>,
-    rendered_page_loaded: Mutex<bool>,
-    current_mode: Mutex<AppMode>,
-    trusted_domain: Mutex<Option<String>>,
+    background_page_loaded: RwLock<bool>,
+    rendered_page_loaded: RwLock<bool>,
+    current_mode: RwLock<AppMode>,
+    trusted_domain: RwLock<Option<String>>,
     /// Tauri isolation scheme (e.g. `"isolation-870dae28-..."`) for CSP `frame-src`.
-    isolation_schema: Mutex<Option<String>>,
+    isolation_schema: RwLock<Option<String>>,
     /// Per-webview UUIDs for unique origins in `passbolt://` URLs.
-    background_uuid: Mutex<String>,
-    rendered_uuid: Mutex<String>,
+    background_uuid: RwLock<String>,
+    rendered_uuid: RwLock<String>,
+    /// UUID of the quick-access tray popup webview (separate origin from Rendered).
+    tray_uuid: RwLock<String>,
     /// Whether the MFA verification flow is active (Rendered navigated to external domain).
-    /// Equivalent of RenderedNavigationService.AllowMfaUrls / DisallowMfaUrls in C#.
-    mfa_active: Mutex<bool>,
-    /// An account was imported in this run and has not signed in yet.
-    /// Only then may a failed sign-in remove the account from the keyring.
-    import_pending: Mutex<bool>,
+    mfa_active: RwLock<bool>,
 }
 
 impl Default for NavigationState {
     fn default() -> Self {
         Self {
-            background_ready: Mutex::new(false),
-            rendered_ready: Mutex::new(false),
-            background_page_loaded: Mutex::new(false),
-            rendered_page_loaded: Mutex::new(false),
-            current_mode: Mutex::new(AppMode::Import),
-            trusted_domain: Mutex::new(None),
-            isolation_schema: Mutex::new(None),
-            background_uuid: Mutex::new(uuid::Uuid::new_v4().to_string()),
-            rendered_uuid: Mutex::new(uuid::Uuid::new_v4().to_string()),
-            mfa_active: Mutex::new(false),
-            import_pending: Mutex::new(false),
+            background_ready: RwLock::new(false),
+            rendered_ready: RwLock::new(false),
+            tray_ready: RwLock::new(false),
+            background_page_loaded: RwLock::new(false),
+            rendered_page_loaded: RwLock::new(false),
+            current_mode: RwLock::new(AppMode::Import),
+            trusted_domain: RwLock::new(None),
+            isolation_schema: RwLock::new(None),
+            background_uuid: RwLock::new(uuid::Uuid::new_v4().to_string()),
+            rendered_uuid: RwLock::new(uuid::Uuid::new_v4().to_string()),
+            tray_uuid: RwLock::new(uuid::Uuid::new_v4().to_string()),
+            mfa_active: RwLock::new(false),
         }
     }
 }

@@ -4,4 +4,7 @@ pub enum AppMode {
     Import,
     Auth,
     Workspace,
+    /// Quick-access tray popup. Only used by the dedicated `tray-popup`
+    /// webview — the main pair (Rendered/Background) never loads this mode.
+    Tray,
 }

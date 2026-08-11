@@ -10,9 +10,6 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// Response envelope for IPC fetch-style requests.
-///
-/// Serialized to JSON and wrapped in an `IpcMessage::success()` before
-/// being forwarded to the originating webview.
 #[derive(Debug, Serialize)]
 pub struct FetchResponse {
     pub status: u16,
@@ -23,7 +20,7 @@ pub struct FetchResponse {
 }
 
 impl FetchResponse {
-    /// Create a response with full headers (used by HTTP fetch for upstream responses).
+    /// Create a response with full headers.
     pub fn new(status: u16, headers: HashMap<String, String>, body: String) -> Self {
         Self {
             status,
@@ -34,7 +31,6 @@ impl FetchResponse {
     }
 
     /// Create a success response with encoding and content-type header.
-    /// Used by asset service for embedded file resolution.
     pub fn ok_with_encoding(body: String, content_type: &str, encoding: &str) -> Self {
         let mut headers = HashMap::new();
         headers.insert("content-type".to_string(), content_type.to_string());
@@ -58,8 +54,7 @@ impl FetchResponse {
         }
     }
 
-    /// Create an error response with empty headers.
-    /// Used by HTTP fetch for domain/client/request errors.
+    /// Create an error response.
     pub fn error(status: u16, message: &str) -> Self {
         Self {
             status,

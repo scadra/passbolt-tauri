@@ -61,3 +61,33 @@ fn build_menu(app: &AppHandle) -> Result<Menu<tauri::Wry>, AppError> {
     )?;
     Ok(menu)
 }
+
+fn handle_menu_event(app: &AppHandle, id: &str) {
+    debug!("[TrayService] Menu event: {}", id);
+    match id {
+        MENU_ID_OPEN => show_main_window(app),
+        MENU_ID_LOCK => {
+            let state = app.state::<AppState>();
+            crate::services::auth_service::logout(app, &state);
+        }
+        MENU_ID_QUIT => {
+            info!("[TrayService] Quit requested from tray menu");
+            app.exit(0);
+        }
+        _ => warn!("[TrayService] Unknown menu id: {}", id),
+    }
+}
+
+fn handle_tray_event(tray: &TrayIcon, event: TrayIconEvent) {
+    debug!("[TrayService] tray event: {:?}", event);
+    if let TrayIconEvent::Click {
+        button: MouseButton::Left,
+        button_state: MouseButtonState::Up,
+        position,
+        rect,
+        ..
+    } = event
+    {
+        toggle_tray_popup(tray.app_handle(), position, rect);
+    }
+}

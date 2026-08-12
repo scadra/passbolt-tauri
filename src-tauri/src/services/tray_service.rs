@@ -123,3 +123,87 @@ fn toggle_tray_popup(app: &AppHandle, click: PhysicalPosition<f64>, rect: Rect) 
         debug!("[TrayService] popup set_focus: {}", error);
     }
 }
+
+/// Position the popup centered below (or above on Windows/Linux) the tray
+/// icon, on the same monitor that hosts the icon.
+fn position_window_under_tray(
+    window: &WebviewWindow,
+    click: PhysicalPosition<f64>,
+    _rect: Rect,
+) {
+    let monitors = window.available_monitors().unwrap_or_default();
+
+    // On macOS, `tray-icon` reports the click position in **screen-local
+    // physical pixels** (origin top-left of the source screen), not in the
+    // global virtual desktop. Two screens can both contain a given click.x
+    // when checked against `monitor.position() + monitor.size()`, so a naive
+    // `find` always matches the wider primary first. Use a "smallest-fit"
+    // heuristic instead: status-bar icons sit near the right edge, so the
+    // smallest monitor whose physical width still accommodates `click.x` is
+    // the source screen.
+    let tray_monitor = monitors
+        .iter()
+        .filter(|monitor| (monitor.size().width as f64) >= click.x)
+        .min_by_key(|monitor| monitor.size().width);
+
+    let Some(monitor) = tray_monitor else {
+        debug!(
+            "[TrayService] no monitor accommodates click ({}, {}) — skipping reposition",
+            click.x, click.y
+        );
+        return;
+    };
+
+    let Ok(window_size) = window.outer_size() else {
+        debug!("[TrayService] outer_size unavailable — skipping reposition");
+        return;
+    };
+
+    let monitor_pos = monitor.position();
+    let monitor_size = monitor.size();
+    let monitor_left = monitor_pos.x as f64;
+    let monitor_top = monitor_pos.y as f64;
+    let monitor_right = monitor_left + monitor_size.width as f64;
+    let monitor_bottom = monitor_top + monitor_size.height as f64;
+    let monitor_middle_y = monitor_top + (monitor_size.height as f64 / 2.0);
+
+    let popup_w = window_size.width as f64;
+    let popup_h = window_size.height as f64;
+
+    let mut x = click.x - popup_w / 2.0;
+    let mut y = if click.y > monitor_middle_y {
+        // Tray at the bottom of the monitor (Windows/Linux taskbar) → above
+        click.y - popup_h - POPUP_GAP_PX
+    } else {
+        // Tray at the top (macOS menu bar) → below
+        click.y + POPUP_GAP_PX
+    };
+
+    // Clamp inside the monitor that hosts the tray.
+    if x < monitor_left {
+        x = monitor_left + POPUP_EDGE_MARGIN_PX;
+    }
+    if x + popup_w > monitor_right {
+        x = monitor_right - popup_w - POPUP_EDGE_MARGIN_PX;
+    }
+    if y < monitor_top {
+        y = monitor_top + POPUP_EDGE_MARGIN_PX;
+    }
+    if y + popup_h > monitor_bottom {
+        y = monitor_bottom - popup_h - POPUP_EDGE_MARGIN_PX;
+    }
+
+    debug!(
+        "[TrayService] click=({}, {}) tray_monitor={:?} pos=({}, {}) size=({}x{}) popup_size=({}x{}) → ({}, {})",
+        click.x, click.y,
+        monitor.name(),
+        monitor_pos.x, monitor_pos.y,
+        monitor_size.width, monitor_size.height,
+        popup_w, popup_h,
+        x, y,
+    );
+
+    if let Err(error) = window.set_position(PhysicalPosition::new(x, y)) {
+        debug!("[TrayService] set_position failed: {}", error);
+    }
+}

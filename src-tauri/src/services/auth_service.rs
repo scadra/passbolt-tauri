@@ -3,7 +3,7 @@
 //! Centralizes passphrase caching, cookie injection, mode transitions,
 //! and webview navigation that were previously scattered across handlers.
 
-use log::{debug, info};
+use log::{debug, info, warn};
 use tauri::{AppHandle, Manager};
 
 use crate::config;
@@ -14,18 +14,9 @@ use crate::services::topics::handlers;
 use crate::services::webview_service::build_webview_url;
 use crate::state::{AppMode, AppState};
 
-/// Record that the account proved it can sign in.
-///
-/// From then on it is an established account: a later sign-in failure no
-/// longer rolls the import back.
-pub fn mark_signed_in(state: &AppState) {
-    state.navigation.set_import_pending(false);
-}
-
 /// Process successful login: cache passphrase and navigate to workspace.
 pub fn after_login(app: &AppHandle, state: &AppState, passphrase: Option<&str>) {
     info!("[AuthService] After login — caching passphrase, redirecting to workspace");
-    mark_signed_in(state);
     if let Some(passphrase) = passphrase {
         state.auth.set_passphrase(passphrase.to_string());
     }
@@ -36,8 +27,18 @@ pub fn after_login(app: &AppHandle, state: &AppState, passphrase: Option<&str>) 
 /// enable MFA URL allowlist, and navigate to the MFA verification page.
 pub fn require_mfa(app: &AppHandle, state: &AppState, request: &MfaRequest) {
     info!("[AuthService] MFA required — provider={}", request.provider);
-    // The server accepted the key and the passphrase: only the second factor is left.
-    mark_signed_in(state);
+
+    // Hide the tray popup if it was the entry point of the login. The popup
+    // can't host the MFA UI (rendered in the main webview at the server's
+    // MFA page), so the user has nothing to do in it. The JS-side
+    // `mfaRequiredCallback` is supposed to close it but the chain races with
+    // the rendered navigation we trigger below and observably leaves the
+    // popup stuck on the login screen — close it from here, idempotent.
+    if let Some(tray_window) = app.get_webview_window(config::TRAY_WEBVIEW_LABEL) {
+        if let Err(error) = tray_window.hide() {
+            warn!("[AuthService] failed to hide tray popup on MFA: {}", error);
+        }
+    }
 
     // Cache passphrase for later workspace transition
     if let Some(ref passphrase) = request.passphrase {
@@ -56,7 +57,7 @@ pub fn require_mfa(app: &AppHandle, state: &AppState, request: &MfaRequest) {
         }
     }
 
-    // AllowMfaUrls equivalent — enable MFA URL allowlist in navigation guard
+    // Enable MFA URL allowlist in navigation guard
     state.navigation.set_mfa_active(true);
 
     // Navigate Rendered WebView to the server's MFA verification page
@@ -72,7 +73,6 @@ pub fn require_mfa(app: &AppHandle, state: &AppState, request: &MfaRequest) {
 /// static identity data needed by the auth screen.
 pub fn logout(app: &AppHandle, state: &AppState) {
     info!("[AuthService] Logout — redirecting to auth");
-    state.cookies.clear();
     redirect_to_auth(app, state);
 }
 
@@ -83,9 +83,7 @@ pub fn after_logout(state: &AppState) {
     state.navigation.set_mode(AppMode::Auth);
 }
 
-/// Deliver the account kit (metadata + secret) to the Background webview.
-///
-/// Uses the credential cache first, falling back to the OS keyring.
+/// Send cached or keyring-loaded account credentials to Background.
 pub fn send_account_kit(app: &AppHandle, state: &AppState) {
     let metadata = state.credentials.get_metadata()
         .or_else(|| {

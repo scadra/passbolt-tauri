@@ -49,26 +49,51 @@ pub fn inject_cookies_into_webview(
         .trim_start_matches("https://")
         .trim_start_matches("http://");
 
-    for (name, value) in cookies.get_all_cookies() {
+    let all_cookies = cookies.get_all_cookies();
+    let names_to_inject: Vec<String> = all_cookies.iter().map(|(name, _)| name.clone()).collect();
+    info!(
+        "[CookieService] DIAG inject start: domain_host={} count={} names={:?}",
+        domain_host, all_cookies.len(), names_to_inject
+    );
+
+    let mut injected_ok = 0_usize;
+    for (name, value) in all_cookies {
         let base = tauri::webview::Cookie::new(&name, &value);
         let cookie = tauri::webview::Cookie::build(base)
             .domain(domain_host)
             .path("/")
             .secure(true)
             .http_only(true)
-            .same_site(SameSite::Strict)
+            .same_site(SameSite::Lax)
             .build();
-        if let Err(error) = webview.set_cookie(cookie) {
-            warn!("[CookieService] Failed to inject cookie {}: {}", name, error);
+        match webview.set_cookie(cookie) {
+            Ok(_) => injected_ok += 1,
+            Err(error) => warn!("[CookieService] Failed to inject cookie {}: {}", name, error),
+        }
+    }
+    info!(
+        "[CookieService] DIAG inject done: set_cookie Ok={}/{}",
+        injected_ok, names_to_inject.len()
+    );
+
+    // Immediate readback: ask WKWebView what cookies it has for the domain
+    // right now. If the count is lower than what we just injected, set_cookie
+    // is async-pending and the imminent navigation will race it.
+    if let Ok(url) = format!("https://{}/", domain_host).parse::<tauri::Url>() {
+        match webview.cookies_for_url(url) {
+            Ok(visible) => {
+                let visible_names: Vec<&str> = visible.iter().map(|cookie| cookie.name()).collect();
+                info!(
+                    "[CookieService] DIAG post-inject readback: WKWebView reports {} cookies visible for https://{}/ — names={:?}",
+                    visible.len(), domain_host, visible_names
+                );
+            }
+            Err(error) => warn!("[CookieService] DIAG readback failed: {}", error),
         }
     }
 }
 
-/// Extract cookies from a WKWebView and store them in `CookieState`.
-///
-/// Parses the domain as a URL, retrieves all cookies for that URL from
-/// the webview, and stores each one in the in-memory cookie store.
-/// Returns the number of cookies extracted.
+/// Extract cookies from WKWebView into `CookieState`. Returns count extracted.
 pub fn extract_cookies_from_webview(
     webview: &WebviewWindow,
     cookie_state: &CookieState,

@@ -7,19 +7,39 @@
 
 use cookie::SameSite;
 use log::{info, warn};
+use tauri::AppHandle;
 use tauri::webview::WebviewWindow;
 
+use crate::models::ipc_message::{IpcMessage, unwrap_ipc_array};
+use crate::services::topics::handlers;
+use crate::state::AppState;
 use crate::state::cookie_state::CookieState;
+
+/// Handle get-cookie IPC request from Background.
+pub fn handle_get_cookie_ipc(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
+    let cookie_name = ipc.message.as_ref()
+        .map(unwrap_ipc_array)
+        .and_then(|value| value.as_str())
+        .unwrap_or("");
+
+    let cookie_value = get_cookie(&state.cookies, cookie_name);
+
+    if let Some(ref request_id) = ipc.request_id {
+        let value = match cookie_value {
+            Some(found) => serde_json::Value::String(found),
+            None => serde_json::Value::Null,
+        };
+        let response = IpcMessage::success(request_id, Some(value));
+        handlers::forward_to_background(app, &response);
+    }
+}
 
 /// Read a single cookie value by name from the in-memory cookie store.
 pub fn get_cookie(cookies: &CookieState, name: &str) -> Option<String> {
     cookies.get_cookie(name)
 }
 
-/// Inject all stored cookies into a WKWebView for a given domain.
-///
-/// Strips the protocol prefix from the domain to build a bare host,
-/// then sets each cookie as secure + httpOnly on the root path.
+/// Inject stored cookies into WKWebView (secure, httpOnly).
 pub fn inject_cookies_into_webview(
     webview: &WebviewWindow,
     cookies: &CookieState,

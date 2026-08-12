@@ -24,3 +24,40 @@ const TRAY_ID: &str = "passbolt-tray";
 const MENU_ID_OPEN: &str = "tray_open";
 const MENU_ID_LOCK: &str = "tray_lock";
 const MENU_ID_QUIT: &str = "tray_quit";
+
+/// Build the tray icon, attach the menu, and wire click/menu handlers.
+/// Called from `main.rs` `.setup()` before webview creation.
+pub fn init(app: &AppHandle) -> Result<(), AppError> {
+    let menu = build_menu(app)?;
+
+    let icon = app
+        .default_window_icon()
+        .cloned()
+        .ok_or_else(|| AppError::TrayInit("default window icon missing".into()))?;
+
+    TrayIconBuilder::with_id(TRAY_ID)
+        .icon(icon)
+        .tooltip("Passbolt")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| handle_menu_event(app, event.id().as_ref()))
+        .on_tray_icon_event(handle_tray_event)
+        .build(app)
+        .map_err(|error| AppError::TrayInit(error.to_string()))?;
+
+    info!("[TrayService] Tray icon initialized (id={})", TRAY_ID);
+    Ok(())
+}
+
+fn build_menu(app: &AppHandle) -> Result<Menu<tauri::Wry>, AppError> {
+    let item_open = MenuItem::with_id(app, MENU_ID_OPEN, "Open Passbolt", true, None::<&str>)?;
+    let item_lock = MenuItem::with_id(app, MENU_ID_LOCK, "Lock", true, None::<&str>)?;
+    let item_quit = MenuItem::with_id(app, MENU_ID_QUIT, "Quit", true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(app)?;
+
+    let menu = Menu::with_items(
+        app,
+        &[&item_open, &separator, &item_lock, &separator, &item_quit],
+    )?;
+    Ok(menu)
+}

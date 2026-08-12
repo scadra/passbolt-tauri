@@ -91,3 +91,35 @@ fn handle_tray_event(tray: &TrayIcon, event: TrayIconEvent) {
         toggle_tray_popup(tray.app_handle(), position, rect);
     }
 }
+
+/// Toggle the popup: show below the tray icon (or above on Windows/Linux),
+/// or hide if already visible.
+///
+/// Critical: identify the target monitor by checking which one *contains the
+/// tray click position* — using `window.current_monitor()` is wrong because
+/// the popup window's monitor doesn't match the tray icon's monitor on
+/// multi-screen.
+fn toggle_tray_popup(app: &AppHandle, click: PhysicalPosition<f64>, rect: Rect) {
+    let Some(window) = app.get_webview_window(config::TRAY_WEBVIEW_LABEL) else {
+        warn!("[TrayService] popup '{}' not found", config::TRAY_WEBVIEW_LABEL);
+        return;
+    };
+
+    let visible = window.is_visible().unwrap_or(false);
+    if visible {
+        if let Err(error) = window.hide() {
+            warn!("[TrayService] popup hide failed: {}", error);
+        }
+        return;
+    }
+
+    position_window_under_tray(&window, click, rect);
+
+    if let Err(error) = window.show() {
+        warn!("[TrayService] popup show failed: {}", error);
+        return;
+    }
+    if let Err(error) = window.set_focus() {
+        debug!("[TrayService] popup set_focus: {}", error);
+    }
+}

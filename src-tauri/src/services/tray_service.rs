@@ -207,3 +207,23 @@ fn position_window_under_tray(
         debug!("[TrayService] set_position failed: {}", error);
     }
 }
+
+/// Restore the main rendered webview window: unhide, unminimize, focus.
+fn show_main_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(config::RENDERED_WEBVIEW_LABEL) else {
+        warn!(
+            "[TrayService] Cannot show main window: '{}' not found",
+            config::RENDERED_WEBVIEW_LABEL
+        );
+        return;
+    };
+    if let Err(error) = window.unminimize() {
+        debug!("[TrayService] unminimize: {}", error);
+    }
+    if let Err(error) = window.show() {
+        warn!("[TrayService] window.show() failed: {}", error);
+    }
+    if let Err(error) = window.set_focus() {
+        warn!("[TrayService] window.set_focus() failed: {}", error);
+    }
+}

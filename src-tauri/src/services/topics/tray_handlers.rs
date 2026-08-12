@@ -44,3 +44,42 @@ pub fn handle_tray_ready(app: &AppHandle, state: &AppState) {
         handlers::forward_to_tray(app, &bg_ready);
     }
 }
+
+/// Resize the popup window to match the body height reported by
+/// `ManageQuickAccessMode` (a `ResizeObserver` in the popup React app emits
+/// `passbolt.quickaccess.update-window-height` whenever its body height
+/// changes — e.g. when the form switches between login / home / search).
+/// Width is left untouched (set at creation to match `.quickaccess` styleguide).
+pub fn handle_update_window_height(app: &AppHandle, ipc: &IpcMessage) {
+    let Some(height) = ipc.message.as_ref().and_then(|message| message.as_f64()) else {
+        warn!("[TrayTopic] update-window-height: missing or non-numeric payload");
+        return;
+    };
+
+    // ResizeObserver can fire with 0 height during teardown — ignore.
+    if height < 1.0 {
+        return;
+    }
+
+    let Some(window) = app.get_webview_window(config::TRAY_WEBVIEW_LABEL) else {
+        warn!("[TrayTopic] update-window-height: tray webview not found");
+        return;
+    };
+
+    let Ok(current) = window.inner_size() else {
+        warn!("[TrayTopic] update-window-height: failed to read current inner_size");
+        return;
+    };
+
+    let scale_factor = window.scale_factor().unwrap_or(1.0);
+    let logical_width = (current.width as f64) / scale_factor;
+
+    let new_size = LogicalSize::new(logical_width, height);
+    debug!(
+        "[TrayTopic] resize popup: requested_height={} → applying {}x{} logical (was physical {}x{}, scale={})",
+        height, logical_width, height, current.width, current.height, scale_factor
+    );
+    if let Err(error) = window.set_size(new_size) {
+        warn!("[TrayTopic] update-window-height: set_size failed: {}", error);
+    }
+}

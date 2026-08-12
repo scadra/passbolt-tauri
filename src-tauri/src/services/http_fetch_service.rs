@@ -6,20 +6,65 @@
 
 use std::collections::HashMap;
 
+use log::{info, warn};
+use tauri::AppHandle;
+
 use crate::models::fetch_response::FetchResponse;
 use crate::models::http_fetch_request::HttpFetchRequest;
+use crate::models::ipc_message::{IpcMessage, unwrap_ipc_array};
+use crate::services::topics::handlers;
+use crate::state::AppState;
 use crate::state::cookie_state::CookieState;
 
 const PWNEDPASSWORDS_URL: &str = "https://api.pwnedpasswords.com";
 
-/// Redirections followed for one request, at most.
-const MAX_REDIRECTS: usize = 10;
+/// Handle HTTP fetch IPC request from Background.
+pub fn handle_fetch_from_ipc(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
+    let request_id = match &ipc.request_id {
+        Some(id) => id.clone(),
+        None => {
+            warn!("[HTTP] fetch request without requestId — ignoring");
+            return;
+        }
+    };
 
-/// Whether two URLs have the same scheme, host and port.
-pub fn is_same_origin(first: &url::Url, second: &url::Url) -> bool {
-    first.scheme() == second.scheme()
-        && first.host_str() == second.host_str()
-        && first.port_or_known_default() == second.port_or_known_default()
+    let payload = match ipc.message.as_ref() {
+        Some(message) => unwrap_ipc_array(message).clone(),
+        None => {
+            let response = IpcMessage::error(&request_id, Some(serde_json::json!("Missing request data")));
+            handlers::forward_to_background(app, &response);
+            return;
+        }
+    };
+
+    let fetch_request: HttpFetchRequest = match serde_json::from_value(payload) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            warn!("[HTTP] Invalid fetch request payload: {}", error);
+            let response = IpcMessage::error(&request_id, Some(serde_json::json!("Invalid request data")));
+            handlers::forward_to_background(app, &response);
+            return;
+        }
+    };
+
+    info!("[HTTP] {} {}", fetch_request.method, fetch_request.url);
+
+    let trusted_domain = state.navigation.get_trusted_domain();
+    let cookies = state.cookies.clone();
+    let http_client = state.http_client.clone();
+    let app_clone = app.clone();
+
+    tauri::async_runtime::spawn(async move {
+        let result = handle_fetch(
+            &fetch_request,
+            trusted_domain.as_deref(),
+            &cookies,
+            &http_client,
+        ).await;
+
+        let response = IpcMessage::success(&request_id, Some(result.into_value()));
+        handlers::forward_to_background(&app_clone, &response);
+    });
 }
 
 /// Follow a redirection only when it stays on the origin that answered.

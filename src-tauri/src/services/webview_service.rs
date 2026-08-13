@@ -258,69 +258,7 @@ fn create_background_webview(
     })
     .build()?;
 
-    // Apply platform-specific security settings (swipe, zoom, link preview, etc.)
-    if let Err(error) = super::webview_security::harden(&rendered_window) {
-        error!("[Webview] Failed to harden rendered webview: {}", error);
-    }
-
-    // Register IPC listener scoped to this webview (source filtering).
-    // This ensures only events emitted by the Rendered webview's JS are processed
-    // by RenderedTopicService — equivalent of the C# canNavigate(webviewSender.Source) pattern.
-    super::ipc_listener_service::register_rendered_listener(&rendered_window);
-
-    // Show after hardening (debug: also open devtools)
-    #[cfg(debug_assertions)]
-    rendered_window.open_devtools();
-    let _ = rendered_window.show();
-
-    info!("Rendered webview created (uuid: {})", rendered_uuid);
-
-    // --- Background webview ---
-    let app_for_bg_nav = app.clone();
-    let app_for_bg = app.clone();
-    #[cfg(target_os = "windows")]
-    let background_webview_url = tauri::WebviewUrl::External(config::to_navigation_url(&background_url).parse().unwrap());
-    #[cfg(not(target_os = "windows"))]
-    let background_webview_url = tauri::WebviewUrl::CustomProtocol(background_url.parse().unwrap());
-
-    let background_window = tauri::WebviewWindowBuilder::new(
-        app,
-        config::BACKGROUND_WEBVIEW_LABEL,
-        background_webview_url,
-    )
-    .use_https_scheme(cfg!(target_os = "windows"))
-    .title("Passbolt Background")
-    .visible(false) // Background webview is always hidden
-    .skip_taskbar(true)
-    .devtools(cfg!(debug_assertions))
-    // Navigation guard — equivalent of MainPage.Background_NavigationStarting in C#.
-    .on_navigation(move |url| {
-        super::navigation_service::background_navigation_starting(&app_for_bg_nav, url)
-    })
-    // Block all window.open / target=_blank.
-    .on_new_window(|url, _features| {
-        if cfg!(debug_assertions) {
-            eprintln!("[on_new_window] Background: {}", url.as_str());
-        }
-        tauri::webview::NewWindowResponse::Deny
-    })
-    .on_page_load(move |_wv, payload| {
-        let state = app_for_bg.state::<AppState>();
-        match payload.event() {
-            tauri::webview::PageLoadEvent::Started => {
-                log::info!("[PAGE] Background started: {}", payload.url());
-                state.navigation.set_background_page_loaded(false);
-            }
-            tauri::webview::PageLoadEvent::Finished => {
-                log::info!("[PAGE] Background finished: {}", payload.url());
-                state.navigation.set_background_page_loaded(true);
-            }
-        }
-    })
-    .build()?;
-
-    // Apply platform-specific security settings
-    if let Err(error) = super::webview_security::harden(&background_window) {
+    if let Err(error) = super::webview_security::harden(&window) {
         error!("[Webview] Failed to harden background webview: {}", error);
     }
 

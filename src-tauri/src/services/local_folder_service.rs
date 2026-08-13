@@ -22,7 +22,6 @@ pub struct IndexContext<'a> {
     pub isolation_schema: Option<&'a str>,
 }
 
-/// Generate the dynamic `index.html` for a given webview and mode.
 pub fn generate_index_html(ctx: &IndexContext) -> String {
     let csp = generate_csp(ctx);
     let bundle_src = get_bundle_src(ctx.target, ctx.mode, ctx.uuid);
@@ -63,16 +62,15 @@ pub fn generate_index_html(ctx: &IndexContext) -> String {
     )
 }
 
-/// Returns the CSS filename for a given mode.
 fn get_stylesheet_for_mode(mode: &AppMode) -> &'static str {
     match mode {
         AppMode::Import => "ext_authentication.min.css",
         AppMode::Auth => "ext_authentication.min.css",
         AppMode::Workspace => "ext_app.min.css",
+        AppMode::Tray => "ext_quickaccess.min.css",
     }
 }
 
-/// Generate the CSP string for a given webview and mode.
 pub fn generate_csp(ctx: &IndexContext) -> String {
     match ctx.target {
         WebviewTarget::Rendered => generate_rendered_csp(ctx),
@@ -80,10 +78,7 @@ pub fn generate_csp(ctx: &IndexContext) -> String {
     }
 }
 
-/// Base URL for a webview's assets, in the format the browser sees.
-///
-/// macOS:   `passbolt://{uuid}.passbolt.localhost/apps/{webview}/`
-/// Windows: `https://passbolt.{uuid}.cloud.passbolt.com/apps/{webview}/` (with trusted domain)
+/// Platform-aware base URL for webview assets.
 fn asset_base(webview_dir: &str, uuid: &str) -> String {
     config::browser_url(
         &format!("{}{}", uuid, config::DOMAIN_SUFFIX),
@@ -91,10 +86,7 @@ fn asset_base(webview_dir: &str, uuid: &str) -> String {
     )
 }
 
-/// `frame-src` directive for Tauri's isolation iframe — platform-aware.
-///
-/// macOS:   `frame-src isolation-xxx://localhost`
-/// Windows: `frame-src http://isolation-xxx.localhost`
+/// Platform-aware `frame-src` directive for Tauri's isolation iframe.
 fn frame_src_directive(isolation_schema: Option<&str>) -> String {
     match isolation_schema {
         Some(schema) => format!("frame-src {}", config::isolation_frame_src(schema)),
@@ -102,9 +94,7 @@ fn frame_src_directive(isolation_schema: Option<&str>) -> String {
     }
 }
 
-/// Rendered CSP — the visible UI webview.
-///
-/// Key security property: `connect-src` NEVER includes the API domain.
+/// Rendered CSP (`connect-src` excludes API domain — requests go through Rust proxy).
 fn generate_rendered_csp(ctx: &IndexContext) -> String {
     let base = asset_base("rendered-webview", ctx.uuid);
 
@@ -122,6 +112,7 @@ fn generate_rendered_csp(ctx: &IndexContext) -> String {
             let domain = format_trusted_domain(ctx.trusted_domain);
             format!("img-src {base}img/ {domain} data: blob:")
         }
+        AppMode::Tray => format!("img-src {base}img/ data:"),
     };
 
     let origin = config::browser_origin(ctx.uuid);
@@ -129,7 +120,7 @@ fn generate_rendered_csp(ctx: &IndexContext) -> String {
         AppMode::Import => {
             format!("connect-src {}", config::ipc_connect_src())
         }
-        AppMode::Auth | AppMode::Workspace => {
+        AppMode::Auth | AppMode::Workspace | AppMode::Tray => {
             format!("connect-src {} {origin}", config::ipc_connect_src())
         }
     };
@@ -149,11 +140,7 @@ fn generate_rendered_csp(ctx: &IndexContext) -> String {
     parts.join("; ")
 }
 
-/// Background CSP — the hidden crypto worker webview.
-///
-/// Key security property: `connect-src` only allows IPC and local assets.
-/// All HTTP requests go through the Rust proxy via IPC events, so no HTTPS
-/// domain needs to be whitelisted here.
+/// Background CSP (`connect-src` only allows IPC/local — HTTP proxied through Rust).
 fn generate_background_csp(ctx: &IndexContext) -> String {
     let base = asset_base("background-webview", ctx.uuid);
 
@@ -180,7 +167,6 @@ fn generate_background_csp(ctx: &IndexContext) -> String {
     parts.join("; ")
 }
 
-/// Returns the browser-visible URL for the JS bundle.
 fn get_bundle_src(target: &WebviewTarget, mode: &AppMode, uuid: &str) -> String {
     let (webview_dir, name) = match target {
         WebviewTarget::Rendered => ("rendered-webview", "rendered"),
@@ -190,6 +176,7 @@ fn get_bundle_src(target: &WebviewTarget, mode: &AppMode, uuid: &str) -> String 
         AppMode::Import => "import",
         AppMode::Auth => "auth",
         AppMode::Workspace => "workspace",
+        AppMode::Tray => "tray",
     };
     config::browser_url(
         &format!("{}{}", uuid, config::DOMAIN_SUFFIX),
@@ -197,7 +184,6 @@ fn get_bundle_src(target: &WebviewTarget, mode: &AppMode, uuid: &str) -> String 
     )
 }
 
-/// Format trusted domain with trailing slash, or empty string if None.
 fn format_trusted_domain(trusted_domain: Option<&str>) -> String {
     match trusted_domain {
         Some(domain) if !domain.is_empty() => {

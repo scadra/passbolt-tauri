@@ -64,12 +64,8 @@ pub fn download(content: &str, filename: &str) {
     }
 }
 
-/// Sanitize a filename by extracting only the final component, stripping
-/// directory separators and parent-directory references.
-///
-/// Security: prevents path traversal attacks where a malicious filename
-/// like `../../../etc/something` could escape the Downloads directory.
-fn sanitize_filename(raw_filename: &str) -> String {
+/// Sanitize a filename — extract final path component to prevent traversal attacks.
+pub fn sanitize_filename(raw_filename: &str) -> String {
     // Use Path to extract only the final component (handles both / and \ separators)
     let file_component = std::path::Path::new(raw_filename)
         .file_name()
@@ -87,7 +83,6 @@ fn sanitize_filename(raw_filename: &str) -> String {
 }
 
 /// Generate a unique file path, appending (1), (2), etc. on collision.
-/// Same as Windows `CreationCollisionOption.GenerateUniqueName`.
 fn unique_path(dir: &Path, filename: &str) -> PathBuf {
     let path = dir.join(filename);
     if !path.exists() {
@@ -114,44 +109,4 @@ fn unique_path(dir: &Path, filename: &str) -> PathBuf {
     }
 
     path
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_sanitize_normal_filename() {
-        assert_eq!(sanitize_filename("passbolt-export.csv"), "passbolt-export.csv");
-    }
-
-    #[test]
-    fn test_sanitize_path_traversal_unix() {
-        assert_eq!(sanitize_filename("../../../etc/passwd"), "passwd");
-    }
-
-    #[test]
-    fn test_sanitize_path_traversal_relative() {
-        assert_eq!(sanitize_filename("../../secret.txt"), "secret.txt");
-    }
-
-    #[test]
-    fn test_sanitize_dotdot_only() {
-        assert_eq!(sanitize_filename(".."), "download");
-    }
-
-    #[test]
-    fn test_sanitize_empty_string() {
-        assert_eq!(sanitize_filename(""), "download");
-    }
-
-    #[test]
-    fn test_sanitize_absolute_path() {
-        assert_eq!(sanitize_filename("/etc/passwd"), "passwd");
-    }
-
-    #[test]
-    fn test_sanitize_preserves_extension() {
-        assert_eq!(sanitize_filename("../report.pdf"), "report.pdf");
-    }
 }

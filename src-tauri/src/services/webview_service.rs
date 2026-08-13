@@ -113,41 +113,58 @@ fn create_rendered_webview(
     let window = tauri::WebviewWindowBuilder::new(
         app,
         config::RENDERED_WEBVIEW_LABEL,
-        rendered_webview_url,
+        webview_url,
     )
     .use_https_scheme(cfg!(target_os = "windows"))
     .title("Passbolt")
     .inner_size(1024.0, 768.0)
-    .visible(false) // Hidden until hardened
-    // DevTools: only in debug builds. Prevents opening inspector in release.
+    .visible(false)
     .devtools(cfg!(debug_assertions))
-    // Navigation guard — equivalent of MainPage.Rendered_NavigationStarting in C#.
     .on_navigation(move |url| {
-        super::navigation_service::rendered_navigation_starting(&app_for_rv_nav, url)
+        super::navigation_service::rendered_navigation_starting(&app_for_nav, url)
     })
-    // New window handler — equivalent of NewWindowRequested + CanOpenBrowser in C#.
-    // Whitelisted URLs open in system browser; everything else is blocked.
-    // The JS externalLinkPolyfill intercepts window.open() before this fires,
-    // so this primarily catches <a target="_blank"> clicks.
     .on_new_window(move |url, _features| {
-        if cfg!(debug_assertions) {
-            eprintln!("[on_new_window] Rendered: {}", url.as_str());
-        }
-        super::navigation_service::handle_new_window_requested(&app_for_rv_new_window, url.as_str());
+        trace_debug(&format!("[on_new_window] Rendered: {}", url.as_str()));
+        super::navigation_service::handle_new_window_requested(&app_for_new_window, url.as_str());
         tauri::webview::NewWindowResponse::Deny
     })
-    .on_page_load(move |_wv, payload| {
-        let state = app_for_rv.state::<AppState>();
-        match payload.event() {
-            tauri::webview::PageLoadEvent::Started => {
-                if cfg!(debug_assertions) {
-                    eprintln!("[PL_LOCK] >>> set_rv_page_loaded(false) thread={:?}", std::thread::current().id());
-                }
-                log::info!("[PAGE] Rendered started: {}", payload.url());
-                state.navigation.set_rendered_page_loaded(false);
-                if cfg!(debug_assertions) {
-                    eprintln!("[PL_LOCK] <<< set_rv_page_loaded(false) thread={:?}", std::thread::current().id());
-                }
+    .on_page_load(move |_webview, payload| {
+        handle_rendered_page_load(&app_for_page_load, &payload);
+    })
+    .build()?;
+
+    if let Err(error) = super::webview_security::harden(&window) {
+        error!("[Webview] Failed to harden rendered webview: {}", error);
+    }
+
+    // IPC listener is registered globally at setup; no per-webview listener.
+
+    let window_for_event = window.clone();
+    window.on_window_event(move |event| {
+        handle_rendered_window_event(&window_for_event, event);
+    });
+
+    #[cfg(debug_assertions)]
+    window.open_devtools();
+    let _ = window.show();
+
+    info!("Rendered webview created (uuid: {})", uuid);
+    Ok(())
+}
+
+/// Intercept close and (on Windows) minimize so the main window hides into the
+/// system tray instead of either quitting or being suspended by the OS.
+///
+/// `window.minimize()` on Windows is what triggers the parent process to be
+/// suspended after a few seconds — see `tauri/features/14 - System Tray.md`.
+/// Hiding keeps the process OS-active without consuming a taskbar slot.
+fn handle_rendered_window_event(window: &WebviewWindow, event: &WindowEvent) {
+    match event {
+        WindowEvent::CloseRequested { api, .. } => {
+            debug!("[Webview] CloseRequested intercepted — hiding to tray");
+            api.prevent_close();
+            if let Err(error) = window.hide() {
+                warn!("[Webview] hide on close failed: {}", error);
             }
             tauri::webview::PageLoadEvent::Finished => {
                 if cfg!(debug_assertions) {

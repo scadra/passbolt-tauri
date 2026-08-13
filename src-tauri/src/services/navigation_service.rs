@@ -81,8 +81,8 @@ pub fn rendered_navigation_starting(app: &AppHandle, url: &tauri::Url) -> bool {
     if !allow_rendered_navigation(&url_str, &state) {
         // Session expiry: API redirects to /auth/login → delegate to auth service
         if url.path().ends_with("/auth/login") {
-            info!("[NavigationService] Session expired — triggering logout");
-            crate::services::auth_service::logout(app, &state);
+            info!("[NavigationService] Session expired — delegating to auth service");
+            crate::services::auth_service::handle_session_expiry(app, &state);
         }
         return false;
     }
@@ -94,7 +94,7 @@ pub fn rendered_navigation_starting(app: &AppHandle, url: &tauri::Url) -> bool {
         if let Some(domain) = state.navigation.get_trusted_domain() {
             if crate::services::mfa_service::has_mfa_completed(&url_str, &domain) {
                 log::info!("[NavigationService] MFA completed (detected in on_navigation)");
-                handle_mfa_completed_from_page_load(app, &state);
+                crate::services::auth_service::handle_mfa_completed(app, &state);
                 return false; // Block the redirect — stay on MFA page until workspace is ready
             }
         }
@@ -104,7 +104,6 @@ pub fn rendered_navigation_starting(app: &AppHandle, url: &tauri::Url) -> bool {
 }
 
 /// Check if a URL is allowed for the Rendered webview.
-/// Equivalent of `RenderedNavigationService.canNavigate()`.
 fn allow_rendered_navigation(url: &str, state: &AppState) -> bool {
     // During MFA: allow MFA URLs on the trusted domain
     if state.navigation.is_mfa_active() {
@@ -117,51 +116,16 @@ fn allow_rendered_navigation(url: &str, state: &AppState) -> bool {
     false
 }
 
-/// Post-MFA completion handler, called from `on_page_load(Finished)` in
-/// `webview_service.rs` when the Rendered webview finishes loading the
-/// terminal redirect URL (`{domain}/`).
-///
-/// Called from the same execution context as on_page_load (main thread),
-/// which is the same context as the normal login flow. This avoids the
-/// WKWebView limitation where navigating from on_navigation's async
-/// dispatch prevents subsequent JS execution.
-///
-/// Equivalent of C# `DisallowMfaUrls()` + cookie extraction + `RedirectToWorkspace()`.
+/// Trigger workspace transition after MFA completion (from page load).
 pub fn handle_mfa_completed_from_page_load(app: &AppHandle, _state: &AppState) {
     let state = app.state::<AppState>();
-
-    // DisallowMfaUrls equivalent
-    state.navigation.set_mfa_active(false);
-
-    // Extract cookies, then navigate Background to workspace. Rendered navigation
-    // is handled by deliver_cached_passphrase() when Background signals ready.
-    let app_handle = app.clone();
-    let cookie_state = state.cookies.clone();
-    let trusted_domain = state.navigation.get_trusted_domain();
-
-    // Navigate Background to workspace
-    crate::services::auth_service::redirect_to_workspace(app, &state);
-
-    // Extract MFA cookies off the main thread (cookies_for_url deadlocks on
-    // Windows main thread).
-    tauri::async_runtime::spawn(async move {
-        if let Some(webview) = app_handle.get_webview_window(config::RENDERED_WEBVIEW_LABEL) {
-            if let Some(domain) = &trusted_domain {
-                crate::services::cookie_service::extract_cookies_from_webview(
-                    &webview, &cookie_state, domain,
-                );
-            }
-        }
-    });
+    crate::services::auth_service::handle_mfa_completed(app, &state);
 }
 
 // ── New Window Requests ────────────────────────────────────────
 
 /// Handle a new window request from the Rendered webview.
 /// Opens whitelisted URLs in the system browser, blocks everything else.
-///
-/// Equivalent of C# `MainController.NewWindowRequested()` +
-/// `RenderedNavigationService.CanOpenBrowser()`.
 pub fn handle_new_window_requested(app: &AppHandle, url: &str) {
     if cfg!(debug_assertions) {
         eprintln!("[NavigationService] handle_new_window_requested: url={}", url);
@@ -199,12 +163,7 @@ pub fn handle_new_window_requested(app: &AppHandle, url: &str) {
 
 // ── Background WebView ─────────────────────────────────────────
 
-/// Background webview navigation guard.
-/// Equivalent of `MainController.BackgroundNavigationStarting()` + `AllowNavigation()`.
-///
-/// The Background webview should only ever navigate to its own origin
-/// (`passbolt://{background_uuid}.passbolt.local/...`). Block everything
-/// else as defense in depth — the private key lives in this webview.
+/// Background webview navigation guard (origin-locked, private key defense in depth).
 pub fn background_navigation_starting(app: &AppHandle, url: &tauri::Url) -> bool {
     let state = app.state::<AppState>();
     let background_origin = webview_service::build_origin(&state.navigation.get_background_uuid());

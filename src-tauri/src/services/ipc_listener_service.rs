@@ -37,30 +37,33 @@
 //! second POST stage2 returned 409. The fix is the 3-channel split.
 
 use log::{debug, error};
-use tauri::{Listener, Manager, WebviewWindow};
+use tauri::{AppHandle, Listener, Manager};
 
 use crate::config;
 use crate::models::ipc_message::IpcMessage;
 use crate::services::background_topic_service::BackgroundTopicService;
 use crate::services::rendered_topic_service::RenderedTopicService;
 use crate::state::AppState;
+use crate::state::ipc_state::WebviewOrigin;
 
-/// Register the IPC listener on the Rendered webview.
-///
-/// Uses `webview.listen()` so this listener ONLY receives events emitted
-/// by JS running inside the Rendered webview. A compromised Background
-/// webview cannot emit on `rendered-ipc-message` and have it processed here.
-pub fn register_rendered_listener(webview: &WebviewWindow) {
+/// Register the three IPC channel listeners once, at app setup.
+pub fn register_listeners(app: &AppHandle) {
+    register_rendered_listener(app);
+    register_tray_listener(app);
+    register_background_listener(app);
+}
+
+fn register_rendered_listener(app: &AppHandle) {
     let rendered_service = RenderedTopicService::default();
-    let app_handle = webview.app_handle().clone();
+    let app_handle = app.clone();
 
-    webview.listen(config::RENDERED_IPC_MESSAGE, move |event| {
+    app.listen(config::RENDERED_IPC_MESSAGE, move |event| {
         let payload_str = event.payload();
         if let Some(result) = parse_ipc_payload(payload_str) {
             match result {
                 Ok(ipc) => {
                     let state = app_handle.state::<AppState>();
-                    rendered_service.handle(&app_handle, &state, ipc);
+                    rendered_service.handle(&app_handle, &state, ipc, WebviewOrigin::Rendered);
                 }
                 Err(parse_error) => {
                     error!("[IPC] Failed to parse rendered message: {} — payload: {}", parse_error, payload_str);
@@ -69,19 +72,43 @@ pub fn register_rendered_listener(webview: &WebviewWindow) {
         }
     });
 
-    debug!("[IPC] Rendered listener registered (scoped to webview)");
+    debug!("[IPC] Rendered listener registered ({})", config::RENDERED_IPC_MESSAGE);
 }
 
-/// Register the IPC listener on the Background webview.
-///
-/// Uses `webview.listen()` so this listener ONLY receives events emitted
-/// by JS running inside the Background webview. A compromised Rendered
-/// webview cannot emit on `background-ipc-message` and have it processed here.
-pub fn register_background_listener(webview: &WebviewWindow) {
-    let background_service = BackgroundTopicService;
-    let app_handle = webview.app_handle().clone();
+fn register_tray_listener(app: &AppHandle) {
+    let tray_service = RenderedTopicService::default();
+    let app_handle = app.clone();
 
-    webview.listen(config::BACKGROUND_IPC_MESSAGE, move |event| {
+    app.listen(config::TRAY_IPC_MESSAGE, move |event| {
+        let payload_str = event.payload();
+        debug!("[IPC tray] >>> raw payload: {}", payload_str);
+        if let Some(result) = parse_ipc_payload(payload_str) {
+            match result {
+                Ok(ipc) => {
+                    debug!(
+                        "[IPC tray] >>> parsed: topic={} requestId={:?} status={:?}",
+                        ipc.topic, ipc.request_id, ipc.status
+                    );
+                    let state = app_handle.state::<AppState>();
+                    tray_service.handle(&app_handle, &state, ipc, WebviewOrigin::Tray);
+                }
+                Err(parse_error) => {
+                    error!("[IPC tray] parse error: {} — payload: {}", parse_error, payload_str);
+                }
+            }
+        } else {
+            debug!("[IPC tray] >>> empty/null payload, skipping");
+        }
+    });
+
+    debug!("[IPC] Tray listener registered ({})", config::TRAY_IPC_MESSAGE);
+}
+
+fn register_background_listener(app: &AppHandle) {
+    let background_service = BackgroundTopicService;
+    let app_handle = app.clone();
+
+    app.listen(config::BACKGROUND_IPC_MESSAGE, move |event| {
         let payload_str = event.payload();
         if let Some(result) = parse_ipc_payload(payload_str) {
             match result {
@@ -96,11 +123,10 @@ pub fn register_background_listener(webview: &WebviewWindow) {
         }
     });
 
-    debug!("[IPC] Background listener registered (scoped to webview)");
+    debug!("[IPC] Background listener registered ({})", config::BACKGROUND_IPC_MESSAGE);
 }
 
-/// Parse a raw JSON string into an IpcMessage.
-/// Returns `None` for null/empty payloads (JS emits without data), `Some(Result)` otherwise.
+/// Parse IPC payload. Returns `None` for null/empty payloads.
 pub fn parse_ipc_payload(payload: &str) -> Option<Result<IpcMessage, serde_json::Error>> {
     let trimmed = payload.trim();
     if trimmed.is_empty() || trimmed == "null" {

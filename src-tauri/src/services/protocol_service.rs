@@ -28,9 +28,6 @@ pub struct RenderedImgAssets;
 pub struct BackgroundDistAssets;
 
 /// Stateful protocol handler for `passbolt://` URLs.
-///
-/// Constructed once at startup with the isolation schema, then captured
-/// by the `register_uri_scheme_protocol` closure.
 pub struct ProtocolService {
     isolation_schema: Option<String>,
 }
@@ -41,8 +38,6 @@ impl ProtocolService {
     }
 
     /// Handle a `passbolt://` request.
-    ///
-    /// Reads dynamic state (trusted_domain, UUIDs) from `AppState` at request time.
     pub fn handle_request(&self, url: &str, state: &AppState) -> Response<Vec<u8>> {
         if cfg!(debug_assertions) {
             // Use the same diag infra as handlers.rs
@@ -85,14 +80,19 @@ impl ProtocolService {
         }
         let bg_uuid = state.navigation.get_background_uuid();
         let rv_uuid = state.navigation.get_rendered_uuid();
+        let tray_uuid = state.navigation.get_tray_uuid();
         let trusted_domain = state.navigation.get_trusted_domain();
         if cfg!(debug_assertions) {
             eprintln!("[LOCK] <<< get_uuids done");
         }
 
-        // Identify which webview by UUID prefix in the host
+        // Identify which webview by UUID prefix in the host. The tray popup
+        // shares the rendered-webview asset directory (same `WebviewTarget`)
+        // but has its own origin and bundle (mode `Tray`).
         let (target, uuid) = if host.starts_with(&rv_uuid) {
             (WebviewTarget::Rendered, rv_uuid)
+        } else if host.starts_with(&tray_uuid) {
+            (WebviewTarget::Rendered, tray_uuid)
         } else if host.starts_with(&bg_uuid) {
             (WebviewTarget::Background, bg_uuid)
         } else {
@@ -108,7 +108,6 @@ impl ProtocolService {
         response
     }
 
-    /// Handle a request for a specific webview.
     fn handle_webview_request(
         &self,
         path: &str,
@@ -134,10 +133,7 @@ impl ProtocolService {
                 trusted_domain,
                 isolation_schema: self.isolation_schema.as_deref(),
             };
-            // Generate CSP for both the HTTP header and the meta tag.
-            // The HTTP header is authoritative and applies before any DOM parsing,
-            // closing the timing window where scripts before the <meta> tag would
-            // execute without CSP protection.
+            // CSP in both HTTP header (authoritative) and meta tag
             let csp = local_folder_service::generate_csp(&ctx);
             let html = local_folder_service::generate_index_html(&ctx);
             return Response::builder()
@@ -173,7 +169,7 @@ impl ProtocolService {
     }
 }
 
-/// Standalone handle function for tests that don't need the full struct.
+/// Testable version without `AppState`.
 pub fn handle_protocol_request(
     url: &str,
     _mode: &AppMode,
@@ -220,11 +216,11 @@ fn parse_index_mode(path: &str) -> Option<AppMode> {
         "index-import.html" => Some(AppMode::Import),
         "index-auth.html" => Some(AppMode::Auth),
         "index-workspace.html" => Some(AppMode::Workspace),
+        "index-tray.html" => Some(AppMode::Tray),
         _ => None,
     }
 }
 
-/// Serve a file from the dist/ embedded assets.
 fn serve_dist_asset(target: &WebviewTarget, asset_path: &str) -> Response<Vec<u8>> {
     let data = match target {
         WebviewTarget::Rendered => RenderedDistAssets::get(asset_path),
@@ -247,7 +243,6 @@ fn serve_dist_asset(target: &WebviewTarget, asset_path: &str) -> Response<Vec<u8
     serve_embedded_file(data, asset_path)
 }
 
-/// Serve a file from the Rendered src/ embedded assets (e.g. Stylesheet.js).
 fn serve_src_asset(asset_path: &str) -> Response<Vec<u8>> {
     let data = RenderedSrcAssets::get(asset_path);
     serve_embedded_file(data, asset_path)

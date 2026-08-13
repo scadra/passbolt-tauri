@@ -1,17 +1,37 @@
 //! File download service — decodes a Data URL and saves to ~/Downloads.
 //!
-//! Mirrors the Windows UWP `DownloadService` behavior:
 //! - No "Save As" dialog — writes directly to the Downloads folder.
-//! - `GenerateUniqueName` collision handling: `file (1).csv`, `file (2).csv`, etc.
+//! - Collision handling: `file (1).csv`, `file (2).csv`, etc.
 
 use base64::Engine;
 use log::{info, warn};
 use std::path::{Path, PathBuf};
 
-/// Decode a Data URL and save the resulting bytes to ~/Downloads.
-///
-/// `content` is a Data URL: `data:mime;base64,XXXX`.
-/// `filename` is the suggested file name (e.g. `passbolt-export-2026-04-22.csv`).
+use crate::models::download_request::DownloadRequest;
+use crate::models::ipc_message::{IpcMessage, unwrap_ipc_array};
+
+/// Handle file download IPC request.
+pub fn download_from_ipc(ipc: &IpcMessage) {
+    let payload = match ipc.message.as_ref() {
+        Some(message) => unwrap_ipc_array(message).clone(),
+        None => {
+            warn!("[DownloadService] Missing payload");
+            return;
+        }
+    };
+
+    let request: DownloadRequest = match serde_json::from_value(payload) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            warn!("[DownloadService] Invalid payload: {}", error);
+            return;
+        }
+    };
+
+    download(&request.content, &request.filename);
+}
+
+/// Decode a Data URL (`data:mime;base64,XXXX`) and save to ~/Downloads.
 pub fn download(content: &str, filename: &str) {
     // Parse data URL: split on first comma to separate header from base64 payload
     let base64_data = match content.split_once(',') {

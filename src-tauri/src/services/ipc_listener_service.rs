@@ -1,18 +1,40 @@
-//! Registers IPC event listeners that route messages between the two webviews.
+//! Registers IPC event listeners that route messages from the JS webviews
+//! into the Rust topic services.
 //!
-//! Each listener is scoped to a specific webview using `webview.listen()` rather
-//! than `app.listen()`. This ensures the Rendered webview can only emit on
-//! `rendered-ipc-message` and the Background webview can only emit on
-//! `background-ipc-message` — preventing cross-webview impersonation.
+//! ## Three apps, three channels
 //!
-//! This is the Tauri v2 equivalent of the C# pattern where `WebMessageReceived`
-//! identifies the sender via `webviewSender.Source` and routes accordingly:
-//! ```csharp
-//! if (backgroundNavigationService.canNavigate(webviewSender.Source))
-//!     backgroundTopic.ProceedMessage(ipc);
-//! else if (renderedNavigationService.canNavigate(webviewSender.Source))
-//!     renderedTopic.ProceedMessage(ipc);
-//! ```
+//! Three independent webview-side "apps" each get their own dedicated event
+//! channel pair (incoming + outgoing forward):
+//!
+//! - Main Rendered:    `rendered-ipc-message`  / `rendered-ipc-forward`
+//! - Tray quick-access: `tray-ipc-message`     / `tray-ipc-forward`
+//! - Background:       `background-ipc-message` / `background-ipc-forward`
+//!
+//! Each channel name has exactly **one** Rust listener registered via
+//! `app.listen()`. With distinct channel names, the listener that fires
+//! already knows which webview the event came from — channel name = source
+//! identity. No need for `webview.listen()` per-window scoping (which is a
+//! filter on event *targets*, not sources, and so does not deliver per-source
+//! isolation under JS broadcast `emit()`).
+//!
+//! ## Origin tracking on responses
+//!
+//! When the popup or main rendered emit a `port.request()`, Rust forwards to
+//! Background, Background eventually replies on `background-ipc-message` with
+//! `topic=requestId`. The reply listener (Background) has no idea which
+//! `*-ipc-message` channel originated the request. To route the response
+//! correctly we tag the `requestId` with its `WebviewOrigin` at registration
+//! time (see `state/ipc_state.rs`) and look it up on reply.
+//!
+//! ## History note
+//!
+//! Earlier versions registered listeners via `webview.listen()` and assumed
+//! the call scoped events to that webview. In Tauri 2 this is wrong — JS
+//! `@tauri-apps/api/event::emit()` broadcasts to *every* listener of the same
+//! event name. When both the main rendered and the tray popup registered
+//! `rendered-ipc-message`, every emit triggered both handlers, and any
+//! request/response controller (`desktopAuthenticate`, …) ran twice → the
+//! second POST stage2 returned 409. The fix is the 3-channel split.
 
 use log::{debug, error};
 use tauri::{Listener, Manager, WebviewWindow};

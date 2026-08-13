@@ -1,33 +1,7 @@
-//! Webview security hardening — equivalent of C# `MainController.SetWebviewSettings()`.
+//! Platform-specific browser feature hardening (devtools, context menu, autofill, gestures).
 //!
-//! # Why
-//!
-//! Both webviews host JS code the app didn't write (React bundle, passbolt-browser-extension,
-//! openpgp). If any of that JS — or a compromised dependency — tries to abuse browser features
-//! (devtools, context menu inspection, new windows, password autofill), the native layer must
-//! block it. CSP covers sub-resource loads; this module covers browser-level features.
-//!
-//! # How
-//!
-//! Called from `webview_service::create_webviews` after each webview is built, using the
-//! pattern: `visible(false) → build → harden() → show()`. This ensures no frame loads
-//! with default (insecure) settings before hardening completes.
-//!
-//! Each platform has its own function because WKWebView (macOS), WebView2 (Windows), and
-//! WebKitGTK (Linux) expose different APIs with different security surfaces.
-//!
-//! # Mapping C# → Rust
-//!
-//! | C# (`SetWebviewSettings`)                | macOS (WKWebView)                                | Windows (WebView2)                            |
-//! |-------------------------------------------|--------------------------------------------------|-----------------------------------------------|
-//! | `AreDevToolsEnabled = false`              | `.devtools(false)` on builder                    | `SetAreDevToolsEnabled(false)`                |
-//! | `IsSwipeNavigationEnabled = false`        | `setAllowsBackForwardNavigationGestures(false)`  | `SetIsSwipeNavigationEnabled(false)`          |
-//! | `IsPasswordAutosaveEnabled = false`       | N/A (WKWebView has no autofill)                  | `SetIsPasswordAutosaveEnabled(false)`         |
-//! | `AreHostObjectsAllowed = false`           | N/A (WebView2-specific COM interop)              | `SetAreHostObjectsAllowed(false)`             |
-//! | `AreDefaultScriptDialogsEnabled = false`  | N/A (alert/confirm go to WKUIDelegate)           | `SetAreDefaultScriptDialogsEnabled(false)`    |
-//! | `AreDefaultContextMenusEnabled = false`   | `class_replaceMethod` on `WKContentView`         | `SetAreDefaultContextMenusEnabled(false)`     |
-//! | `AreBrowserAcceleratorKeysEnabled = false` | JS polyfill (`keyboardSecurityPolyfill.js`)      | `SetAreBrowserAcceleratorKeysEnabled(false)`  |
-//! | `NewWindowRequested` handler              | `on_new_window(Deny)` on builder                 | `add_NewWindowRequested` event handler        |
+//! Called from `webview_service::create_webviews` using the
+//! `visible(false) -> build -> harden() -> show()` pattern.
 
 use log::debug;
 use tauri::WebviewWindow;

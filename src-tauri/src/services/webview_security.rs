@@ -38,45 +38,15 @@ fn apply_macos_settings(webview: &tauri::webview::PlatformWebview, label: &str) 
         let wkwebview: &objc2_web_kit::WKWebView = &*webview.inner().cast();
 
         wkwebview.setAllowsBackForwardNavigationGestures(false);
-
-        // Disable pinch-to-zoom. The app has fixed layout — zooming breaks the UI
-        // and could reveal hidden elements or cause layout issues.
         wkwebview.setAllowsMagnification(false);
-
-        // Disable link preview on force-touch. Prevents macOS from showing a
-        // popup preview of links, which would bypass the app's navigation guard.
         wkwebview.setAllowsLinkPreview(false);
-
-        // Disable native context menu (Copy/Paste/Inspect Element).
-        // Equivalent of C# AreDefaultContextMenusEnabled = false.
         disable_wkcontent_view_context_menu();
 
         debug!("[Security/{}] macOS WKWebView settings applied", label);
     }
 }
 
-/// Disable the native context menu by replacing `menuForEvent:` and
-/// `willOpenMenu:withEvent:` directly on the private `WKContentView` class.
-///
-/// # Why target the class by name instead of traversing subviews?
-///
-/// WKWebView's context menu ("Reload", "Inspect Element") originates from
-/// `WKContentView`, a private Apple class created lazily when content loads.
-/// At `harden()` time the subview doesn't exist yet, so traversing the view
-/// hierarchy would miss it. By targeting the class itself via `objc_getClass`,
-/// the replacement applies to all current and future instances — including
-/// those created after `harden()` returns.
-///
-/// # Why the JS contextmenu event still works
-///
-/// The JS `contextmenu` event and the native NSMenu are independent systems.
-/// `menuForEvent:` controls the Cocoa NSMenu popup. The JS event fires from
-/// WebKit's event dispatch before the NSMenu step.
-///
-/// # Safety
-///
-/// `class_replaceMethod` on a private class is standard ObjC runtime usage.
-/// Called once via `OnceLock` — idempotent and thread-safe.
+/// Disable WKContentView context menu via class-level swizzle.
 #[cfg(target_os = "macos")]
 unsafe fn disable_wkcontent_view_context_menu() {
     use objc2::runtime::{AnyObject, Sel};

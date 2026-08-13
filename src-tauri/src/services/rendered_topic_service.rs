@@ -56,16 +56,38 @@ impl RenderedTopicService {
             state.ipc.add_request_id(id, origin);
         }
 
-        debug!("[RenderedTopic] Processing: {}", ipc.topic);
+        debug!("[RenderedTopic] Processing: {} (origin={:?})", ipc.topic, origin);
 
         match ipc.topic.as_str() {
-            config::RENDERED_READY => rv::handle_rendered_ready(app, state),
+            config::RENDERED_READY => {
+                debug!("[RenderedTopic] route=rendered_ready");
+                rv::handle_rendered_ready(app, state);
+            }
 
-            config::RENDERED_ASSET_FETCH => rv::handle_asset_fetch(app, &ipc),
+            t if t == TrayTopics::IS_READY => {
+                debug!("[RenderedTopic] route=tray_ready");
+                tr::handle_tray_ready(app, state);
+            }
 
-            config::RENDERED_RELOAD => rv::handle_reload(app, state),
+            t if t == QuickAccessTopics::UPDATE_WINDOW_HEIGHT => {
+                debug!("[RenderedTopic] route=quickaccess_update_height");
+                tr::handle_update_window_height(app, &ipc);
+            }
 
-            t if t == RbacTopics::FIND_ME => rv::handle_rbac_request(app, state, ipc),
+            config::RENDERED_ASSET_FETCH => {
+                debug!("[RenderedTopic] route=asset_fetch");
+                rv::handle_asset_fetch(app, &ipc, origin);
+            }
+
+            config::RENDERED_RELOAD => {
+                debug!("[RenderedTopic] route=reload");
+                rv::handle_reload(app, state);
+            }
+
+            t if t == RbacTopics::FIND_ME => {
+                debug!("[RenderedTopic] route=rbac_find_me");
+                rv::handle_rbac_request(app, state, ipc);
+            }
 
             t if t == FolderTopics::MOVE_STRATEGY_REQUEST
                 || t == SecretTopics::PASSPHRASE_REQUEST

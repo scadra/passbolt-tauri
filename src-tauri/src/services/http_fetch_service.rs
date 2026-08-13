@@ -78,14 +78,18 @@ pub async fn handle_fetch(
         eprintln!("[HTTP] >>> {} {} headers={}", request.method, request.url, request.headers.len());
     }
 
-    // Origin check — compare parsed host+scheme, not string prefix.
-    // Prevents SSRF where "https://trusted.com.attacker.com" passes a starts_with check.
-    let Some(origin) = classify_origin(&request.url, trusted_domain) else {
+    // SSRF prevention: compare parsed host+scheme, not string prefix.
+    let is_trusted = trusted_domain
+        .map(|domain| super::url_validation::is_trusted_origin(&request.url, domain))
+        .unwrap_or(false);
+    let is_pwnedpasswords = super::url_validation::is_trusted_origin(&request.url, PWNEDPASSWORDS_URL);
+
+    if !is_trusted && !is_pwnedpasswords {
         if cfg!(debug_assertions) {
             eprintln!("[HTTP] !!! BLOCKED untrusted domain: {} (trusted={:?})", request.url, trusted_domain);
         }
         return FetchResponse::error(403, &format!("Unauthorized domain: {}", request.url));
-    };
+    }
 
     // Parse method
     let method: reqwest::Method = match request.method.parse() {
@@ -101,15 +105,15 @@ pub async fn handle_fetch(
         return FetchResponse::preflight();
     }
 
-    // Reuse the shared client — connection pooling (TLS session, TCP socket)
+    // Shared client for connection pooling
     let mut req_builder = client.request(method.clone(), &request.url);
 
-    for (key, value) in forwardable_headers(origin, &request.headers) {
+    for (key, value) in &request.headers {
         req_builder = req_builder.header(key, value);
     }
 
-    // Inject stored cookies (session, CSRF token, etc.) for the Passbolt server only.
-    if let Some(cookie_header) = session_cookie_header(origin, cookies) {
+    // Inject stored cookies (session, CSRF token, etc.)
+    if let Some(cookie_header) = cookies.to_cookie_header() {
         req_builder = req_builder.header("cookie", &cookie_header);
     }
 
@@ -132,13 +136,19 @@ pub async fn handle_fetch(
 
     let status = response.status().as_u16();
 
-    // Harvest Set-Cookie headers
-    let set_cookie_values = response
-        .headers()
-        .get_all("set-cookie")
-        .iter()
-        .filter_map(|header_value| header_value.to_str().ok());
-    harvest_cookies(origin, set_cookie_values, cookies);
+    // Extract Set-Cookie headers
+    for header_value in response.headers().get_all("set-cookie").iter() {
+        if let Ok(cookie_str) = header_value.to_str() {
+            if let Some(name_value) = cookie_str.split(';').next() {
+                if let Some((name, val)) = name_value.split_once('=') {
+                    cookies.set_cookie(name.trim(), val.trim());
+                    if cfg!(debug_assertions) {
+                        eprintln!("[HTTP] Cookie harvested: {}={}", name.trim(), &val.trim()[..val.len().min(20)]);
+                    }
+                }
+            }
+        }
+    }
 
     // Collect response headers
     let mut resp_headers = HashMap::new();

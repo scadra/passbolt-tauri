@@ -166,31 +166,95 @@ fn handle_rendered_window_event(window: &WebviewWindow, event: &WindowEvent) {
             if let Err(error) = window.hide() {
                 warn!("[Webview] hide on close failed: {}", error);
             }
-            tauri::webview::PageLoadEvent::Finished => {
-                if cfg!(debug_assertions) {
-                    eprintln!("[PL_LOCK] >>> set_rv_page_loaded(true) thread={:?}", std::thread::current().id());
-                }
-                log::info!("[PAGE] Rendered finished: {}", payload.url());
-                state.navigation.set_rendered_page_loaded(true);
-                if cfg!(debug_assertions) {
-                    eprintln!("[PL_LOCK] <<< set_rv_page_loaded(true) thread={:?}", std::thread::current().id());
-                }
-
-                // MFA completion detection — equivalent of C# RenderedNavigationStarting
-                // HasMfaCompleted check, but triggered from on_page_load instead of
-                // on_navigation to ensure the workspace transition runs in the same
-                // execution context as the normal login flow.
-                if state.navigation.is_mfa_active() {
-                    if let Some(domain) = state.navigation.get_trusted_domain() {
-                        let url_str = payload.url().to_string();
-                        if crate::services::mfa_service::has_mfa_completed(&url_str, &domain) {
-                            log::info!("[PAGE] MFA terminal redirect detected — triggering workspace transition");
-                            super::navigation_service::handle_mfa_completed_from_page_load(&app_for_rv, &state);
-                        }
-                    }
+        }
+        #[cfg(target_os = "windows")]
+        WindowEvent::Resized(_) => {
+            if let Ok(true) = window.is_minimized() {
+                debug!("[Webview] Minimize intercepted on Windows — hiding to tray");
+                if let Err(error) = window.hide() {
+                    warn!("[Webview] hide on minimize failed: {}", error);
                 }
             }
         }
+        _ => {}
+    }
+}
+
+fn handle_rendered_page_load(
+    app: &AppHandle,
+    payload: &tauri::webview::PageLoadPayload<'_>,
+) {
+    let state = app.state::<AppState>();
+    match payload.event() {
+        tauri::webview::PageLoadEvent::Started => {
+            trace_page_lock(">>> set_rv_page_loaded(false)");
+            log::info!("[PAGE] Rendered started: {}", payload.url());
+            state.navigation.set_rendered_page_loaded(false);
+            trace_page_lock("<<< set_rv_page_loaded(false)");
+        }
+        tauri::webview::PageLoadEvent::Finished => {
+            trace_page_lock(">>> set_rv_page_loaded(true)");
+            log::info!("[PAGE] Rendered finished: {}", payload.url());
+            state.navigation.set_rendered_page_loaded(true);
+            trace_page_lock("<<< set_rv_page_loaded(true)");
+
+            check_mfa_completion(app, &state, payload);
+        }
+    }
+}
+
+/// MFA completion is detected on `page_load` (not `on_navigation`) because the
+/// terminal redirect after MFA fires after the page commits, not before.
+fn check_mfa_completion(
+    app: &AppHandle,
+    state: &AppState,
+    payload: &tauri::webview::PageLoadPayload<'_>,
+) {
+    if !state.navigation.is_mfa_active() {
+        return;
+    }
+    let Some(domain) = state.navigation.get_trusted_domain() else {
+        return;
+    };
+    let url_string = payload.url().to_string();
+    if !crate::services::mfa_service::has_mfa_completed(&url_string, &domain) {
+        return;
+    }
+    log::info!("[PAGE] MFA terminal redirect detected — triggering workspace transition");
+    super::navigation_service::handle_mfa_completed_from_page_load(app, state);
+}
+
+// ── Background webview ────────────────────────────────────────
+
+fn create_background_webview(
+    app: &AppHandle,
+    mode: &AppMode,
+    uuid: &str,
+) -> Result<(), tauri::Error> {
+    let url = build_webview_url("background-webview", uuid, mode);
+    let webview_url = to_webview_url(&url);
+    let app_for_nav = app.clone();
+    let app_for_page_load = app.clone();
+
+    let window = tauri::WebviewWindowBuilder::new(
+        app,
+        config::BACKGROUND_WEBVIEW_LABEL,
+        webview_url,
+    )
+    .use_https_scheme(cfg!(target_os = "windows"))
+    .title("Passbolt Background")
+    .visible(false)
+    .skip_taskbar(true)
+    .devtools(cfg!(debug_assertions))
+    .on_navigation(move |url| {
+        super::navigation_service::background_navigation_starting(&app_for_nav, url)
+    })
+    .on_new_window(|url, _features| {
+        trace_debug(&format!("[on_new_window] Background: {}", url.as_str()));
+        tauri::webview::NewWindowResponse::Deny
+    })
+    .on_page_load(move |_webview, payload| {
+        handle_background_page_load(&app_for_page_load, &payload);
     })
     .build()?;
 

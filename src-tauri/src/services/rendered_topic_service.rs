@@ -96,10 +96,40 @@ impl RenderedTopicService {
                 || t == ProgressTopics::PROGRESSCLOSEDIALOG
                 || t == ProgressTopics::PROGRESSUPDATE =>
             {
+                debug!("[RenderedTopic] route=forward_to_background topic={} (special)", ipc.topic);
                 handlers::forward_to_background(app, &ipc);
             }
 
-            _ => handlers::forward_to_background(app, &ipc),
+            // Tray popup → Rust direct (don't forward to Background).
+            t if t == TrayTopics::SHOW_MAIN_WINDOW => {
+                debug!("[RenderedTopic] route=tray_show_main_window");
+                rv::handle_tray_show_main_window(app);
+            }
+            t if t == TrayTopics::HIDE_POPUP => {
+                debug!("[RenderedTopic] route=tray_hide_popup");
+                rv::handle_tray_hide_popup(app);
+            }
+
+            // Browser-extension compat: ExtQuickAccess emits these to open
+            // tabs / dismiss the popup. We answer on the originator's forward
+            // channel so its `port.request()` promise resolves.
+            t if t == TrayTopics::OPEN_GETTING_STARTED => {
+                debug!("[RenderedTopic] route=open_getting_started");
+                rv::handle_open_getting_started(app, &ipc, origin);
+            }
+            t if t == TrayTopics::OPEN_TRUSTED_DOMAIN => {
+                debug!("[RenderedTopic] route=open_trusted_domain");
+                rv::handle_open_trusted_domain(app, state, &ipc, origin);
+            }
+            t if t == TrayTopics::ACTIVE_TAB_CLOSE => {
+                debug!("[RenderedTopic] route=active_tab_close");
+                rv::handle_active_tab_close(app, &ipc, origin);
+            }
+
+            _ => {
+                debug!("[RenderedTopic] route=forward_to_background topic={} (default)", ipc.topic);
+                handlers::forward_to_background(app, &ipc);
+            }
         }
     }
 }

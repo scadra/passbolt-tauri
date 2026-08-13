@@ -6,15 +6,7 @@
 use log::debug;
 use tauri::WebviewWindow;
 
-/// Apply security-hardened settings to a webview after creation.
-///
-/// Must be called before `show()` — the webview should be created with
-/// `visible(false)` to prevent a brief window where default settings are active.
-///
-/// # Errors
-///
-/// Returns an error string if `with_webview` fails (e.g., webview not yet
-/// initialized). The caller should decide whether to fail hard or log a warning.
+/// Apply platform-specific security hardening.
 pub fn harden(window: &WebviewWindow) -> Result<(), String> {
     let label = window.label().to_string();
     debug!("[Security] Hardening webview '{}'", label);
@@ -36,21 +28,6 @@ pub fn harden(window: &WebviewWindow) -> Result<(), String> {
 }
 
 // ── macOS (WKWebView) ──────────────────────────────────────────
-//
-// WKWebView has a smaller security surface than WebView2:
-// - No password autofill (WKWebView doesn't offer it for custom schemes)
-// - No host objects (WebView2 COM concept, doesn't exist on Apple)
-// - No browser accelerator keys (F12/Ctrl+U don't open devtools on macOS)
-// - Script dialogs (alert/confirm) are handled by WKUIDelegate, not a setting
-//
-// What we CAN control natively:
-// - Back/forward swipe gestures (touchpad two-finger swipe)
-// - Magnification (pinch-to-zoom)
-// - Link preview (force-touch popup)
-// - Context menu (via class_replaceMethod on WKContentView)
-//
-// DevTools are controlled via `.devtools()` on the builder (not here).
-// Keyboard shortcuts are blocked by keyboardSecurityPolyfill.js (cross-platform).
 
 #[cfg(target_os = "macos")]
 fn apply_macos_settings(webview: &tauri::webview::PlatformWebview, label: &str) {
@@ -60,10 +37,6 @@ fn apply_macos_settings(webview: &tauri::webview::PlatformWebview, label: &str) 
         // https://docs.rs/tauri/2.0.0/tauri/webview/struct.WebviewWindow.html#method.with_webview
         let wkwebview: &objc2_web_kit::WKWebView = &*webview.inner().cast();
 
-        // Disable back/forward navigation gestures (two-finger swipe on trackpad).
-        // Without this, a user could accidentally swipe back during the MFA flow
-        // or navigate away from the current page in the workspace.
-        // Equivalent of C# IsSwipeNavigationEnabled = false.
         wkwebview.setAllowsBackForwardNavigationGestures(false);
 
         // Disable pinch-to-zoom. The app has fixed layout — zooming breaks the UI

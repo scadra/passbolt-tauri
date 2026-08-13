@@ -262,37 +262,44 @@ fn create_background_webview(
         error!("[Webview] Failed to harden background webview: {}", error);
     }
 
-    // Register IPC listener scoped to this webview (source filtering).
-    // This ensures only events emitted by the Background webview's JS are processed
-    // by BackgroundTopicService — preventing cross-webview impersonation.
-    super::ipc_listener_service::register_background_listener(&background_window);
+    // IPC listener is registered globally at setup; no per-webview listener.
 
     #[cfg(debug_assertions)]
-    background_window.open_devtools();
+    window.open_devtools();
 
-    info!("Background webview created (uuid: {})", background_uuid);
-
+    info!("Background webview created (uuid: {})", uuid);
     Ok(())
 }
 
-/// Build the browser-visible origin prefix for a webview.
-///
-/// Uses the trusted domain for cookie sharing on Windows (auth/workspace).
-/// Used by `navigation_service` to validate that a webview only navigates
-/// to URLs on its own origin.
+fn handle_background_page_load(
+    app: &AppHandle,
+    payload: &tauri::webview::PageLoadPayload<'_>,
+) {
+    let state = app.state::<AppState>();
+    match payload.event() {
+        tauri::webview::PageLoadEvent::Started => {
+            log::info!("[PAGE] Background started: {}", payload.url());
+            state.navigation.set_background_page_loaded(false);
+        }
+        tauri::webview::PageLoadEvent::Finished => {
+            log::info!("[PAGE] Background finished: {}", payload.url());
+            state.navigation.set_background_page_loaded(true);
+        }
+    }
+}
+
+// ── URL construction (public — used by other services) ────────
+
 pub fn build_origin(uuid: &str) -> String {
     config::browser_origin(uuid)
 }
 
-/// Build the `passbolt://{uuid}.passbolt.localhost/apps/{webview}/index-{mode}.html` URL.
-///
-/// This is the internal URL format (Tauri normalises it). On Windows,
-/// `to_navigation_url()` converts it to the browser format for navigation.
 pub fn build_webview_url(webview_dir: &str, uuid: &str, mode: &AppMode) -> String {
     let mode_suffix = match mode {
         AppMode::Import => "import",
         AppMode::Auth => "auth",
         AppMode::Workspace => "workspace",
+        AppMode::Tray => "tray",
     };
     format!(
         "{}://{}{}/apps/{}/index-{}.html",

@@ -1,45 +1,26 @@
-//! Webview creation and lifecycle management.
-//!
-//! Creates both webviews (Rendered + Background) and wires up:
-//! - Navigation guards (`on_navigation` → `navigation_service`)
-//! - New window blocking (`on_new_window` → `Deny`)
-//! - Page load tracking (`on_page_load` → ready flags)
-//! - Security hardening (`webview_security::harden`)
-//! - DevTools (debug builds only)
+//! Webview creation and lifecycle (navigation guards, security hardening, page load tracking).
 
-use log::{info, error};
-use tauri::{AppHandle, Manager};
+use log::{debug, info, error, warn};
+use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
 
 use crate::config;
 use crate::state::{AppMode, AppState};
+use crate::utils::url::to_webview_url;
+use super::debug_service::{trace_debug, trace_page_lock};
 
-/// Create both webviews with URLs matching the given mode.
-///
-/// Each webview is created hidden (`visible(false)`), hardened via
-/// `webview_security::harden()`, then shown. This ensures no frame
-/// loads with default (insecure) settings before hardening completes.
-///
-/// Equivalent of C# `MainController.LoadWebviews()` + `SetWebviewSettings()`.
+/// Create both webviews with security hardening.
 pub fn create_webviews(
     app: &AppHandle,
     mode: &AppMode,
     rendered_uuid: &str,
     background_uuid: &str,
 ) -> Result<(), tauri::Error> {
-    let rendered_url = build_webview_url("rendered-webview", rendered_uuid, mode);
-    let background_url = build_webview_url("background-webview", background_uuid, mode);
+    create_rendered_webview(app, mode, rendered_uuid)?;
+    create_background_webview(app, mode, background_uuid)?;
+    Ok(())
+}
 
-    // --- Rendered webview ---
-    let app_for_rv_nav = app.clone();
-    let app_for_rv_new_window = app.clone();
-    let app_for_rv = app.clone();
-    // On Windows, navigate via the HTTPS-mapped URL instead of the custom scheme.
-    // The custom protocol handler is still registered and intercepts these requests.
-    // This avoids WebView2's problematic custom-scheme-to-HTTP origin mapping.
-    #[cfg(target_os = "windows")]
-    let rendered_webview_url = tauri::WebviewUrl::External(config::to_navigation_url(&rendered_url).parse().unwrap());
-    #[cfg(not(target_os = "windows"))]
-    let rendered_webview_url = tauri::WebviewUrl::CustomProtocol(rendered_url.parse().unwrap());
+// ── Tray popup webview ─────────────────────────────────────────
 
     let rendered_window = tauri::WebviewWindowBuilder::new(
         app,

@@ -5,13 +5,23 @@ use crate::config;
 use crate::models::ipc_message::IpcMessage;
 use crate::models::messaging::AllowedTopics;
 use crate::state::AppState;
+use crate::state::ipc_state::WebviewOrigin;
 use crate::topics::rbac_topics::RbacTopics;
 use crate::topics::folder_topics::FolderTopics;
 use crate::topics::secret_topics::SecretTopics;
 use crate::topics::progress_topics::ProgressTopics;
-use super::topics::{handlers, rendered_handlers as rv};
+use crate::topics::tray_topics::TrayTopics;
+use crate::topics::quickaccess_topics::QuickAccessTopics;
+use super::topics::{handlers, rendered_handlers as rv, tray_handlers as tr};
 
-/// Validates and routes messages coming **from** the Rendered webview.
+/// Validates and routes messages coming **from** the Rendered or Tray
+/// webview. The same service is reused for both — they speak the same topic
+/// vocabulary. The `origin` parameter on `handle` distinguishes them so that:
+///
+/// - The `requestId` registry is tagged with the originator (so Background's
+///   eventual response routes back to the right webview).
+/// - Tray-only intercepts (`tabs.open-*`, `active-tab.close`) reply on the
+///   originator's forward channel.
 #[derive(Default)]
 pub struct RenderedTopicService {
     allowed_topics: AllowedTopics,
@@ -19,18 +29,18 @@ pub struct RenderedTopicService {
 
 impl RenderedTopicService {
 
-    pub fn handle(&self, app: &AppHandle, state: &AppState, ipc: IpcMessage) {
-        // The answer of Rendered to a request of Background (a passphrase prompt,
-        // a move strategy): its topic is the request ID. It goes back to
-        // Background only if Background is waiting for that answer.
-        if is_valid_uuid(&ipc.topic) && state.ipc.proceed_background_request_id(&ipc.topic) {
-            debug!("[RenderedTopic] Answer to a Background request: {}", ipc.topic);
-            handlers::forward_to_background(app, &ipc);
-            return;
-        }
-
-        if !self.allowed_topics.is_allowed_from_rendered(&ipc.topic) {
-            warn!("[RenderedTopic] Topic not allowed from Rendered, dropping: {}", ipc.topic);
+    pub fn handle(
+        &self,
+        app: &AppHandle,
+        state: &AppState,
+        ipc: IpcMessage,
+        origin: WebviewOrigin,
+    ) {
+        if !self.allowed_topics.is_allowed(&ipc.topic) {
+            warn!(
+                "[RenderedTopic] DROP unknown topic={} origin={:?} requestId={:?}",
+                ipc.topic, origin, ipc.request_id
+            );
             return;
         }
 
@@ -39,7 +49,11 @@ impl RenderedTopicService {
                 warn!("[RenderedTopic] Invalid requestId: {}", id);
                 return;
             }
-            state.ipc.add_request_id(id);
+            debug!(
+                "[RenderedTopic] register requestId={} origin={:?} (topic={})",
+                id, origin, ipc.topic
+            );
+            state.ipc.add_request_id(id, origin);
         }
 
         debug!("[RenderedTopic] Processing: {}", ipc.topic);

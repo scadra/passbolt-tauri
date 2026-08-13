@@ -22,7 +22,95 @@ pub fn create_webviews(
 
 // ── Tray popup webview ─────────────────────────────────────────
 
-    let rendered_window = tauri::WebviewWindowBuilder::new(
+/// Create the borderless tray quick-access popup (hidden by default). Mode is
+/// always `AppMode::Tray`. See `tauri/features/14 - System Tray.md`.
+///
+/// Note on multi-screen positioning: tao 0.34.8 has a bug in
+/// `platform_impl/macos/util/mod.rs::window_position` that mixes physical
+/// pixels with logical points, breaking cross-screen popup placement on
+/// macOS. We do not attempt to position the popup near the tray click — it
+/// appears at Tauri's default location (typically primary screen). To be
+/// addressed once tao is patched upstream.
+pub fn create_tray_popup(app: &AppHandle, uuid: &str) -> Result<(), tauri::Error> {
+    let url = build_webview_url("rendered-webview", uuid, &AppMode::Tray);
+    let webview_url = to_webview_url(&url);
+
+    // Force creation at primary's top-left so the WKWebView's CALayer
+    // surface is bound to primary's CGDisplay from birth. macOS does not
+    // migrate the surface when the NSWindow later moves across screens, so
+    // we accept the multi-screen limitation: popup always lives on primary.
+    let window = tauri::WebviewWindowBuilder::new(
+        app,
+        config::TRAY_WEBVIEW_LABEL,
+        webview_url,
+    )
+    .use_https_scheme(cfg!(target_os = "windows"))
+    .title("Passbolt Quick Access")
+    // Width matches `.quickaccess { width: 38rem }` in the styleguide CSS
+    // (10px root font-size → 380px). Height is a generous initial size
+    // covering both the auth-mode login form (~500-550px) and the
+    // workspace-mode home page (~600px) until the popup emits
+    // `passbolt.quickaccess.update-window-height` via a ResizeObserver to
+    // adjust precisely.
+    .inner_size(380.0, 600.0)
+    .position(0.0, 0.0)
+    .resizable(false)
+    .decorations(false)
+    .skip_taskbar(true)
+    .always_on_top(true)
+    .visible(false)
+    .focused(false)
+    .devtools(cfg!(debug_assertions))
+    .build()?;
+
+    if let Err(error) = super::webview_security::harden(&window) {
+        error!("[Webview] Failed to harden tray popup: {}", error);
+    }
+
+    // Debug builds: pre-open DevTools so it's available the moment the popup
+    // first becomes visible — saves having to right-click before the
+    // focus-loss auto-hide triggers.
+    #[cfg(debug_assertions)]
+    window.open_devtools();
+
+    let window_for_event = window.clone();
+    window.on_window_event(move |event| {
+        handle_tray_popup_window_event(&window_for_event, event);
+    });
+
+    info!("Tray popup created (uuid: {})", uuid);
+    Ok(())
+}
+
+/// Auto-dismiss the popup when it loses focus — standard quick-access UX.
+/// Disabled in debug builds so DevTools doesn't yank the popup shut on focus
+/// switch.
+fn handle_tray_popup_window_event(window: &WebviewWindow, event: &WindowEvent) {
+    #[cfg(debug_assertions)]
+    let _ = (window, event);
+
+    #[cfg(not(debug_assertions))]
+    if let WindowEvent::Focused(false) = event {
+        if let Err(error) = window.hide() {
+            warn!("[Webview] tray popup hide on blur failed: {}", error);
+        }
+    }
+}
+
+// ── Rendered webview ──────────────────────────────────────────
+
+fn create_rendered_webview(
+    app: &AppHandle,
+    mode: &AppMode,
+    uuid: &str,
+) -> Result<(), tauri::Error> {
+    let url = build_webview_url("rendered-webview", uuid, mode);
+    let webview_url = to_webview_url(&url);
+    let app_for_nav = app.clone();
+    let app_for_new_window = app.clone();
+    let app_for_page_load = app.clone();
+
+    let window = tauri::WebviewWindowBuilder::new(
         app,
         config::RENDERED_WEBVIEW_LABEL,
         rendered_webview_url,

@@ -32,3 +32,36 @@ fn deserializes_valid_json() {
     assert_eq!(metadata.server_public_armored_key, "-----BEGIN PGP PUBLIC KEY BLOCK-----server");
     assert_eq!(metadata.user_public_armored_key, "-----BEGIN PGP PUBLIC KEY BLOCK-----user");
 }
+
+#[test]
+fn optional_fields_default_to_none() {
+    let metadata: AccountMetadata = serde_json::from_str(&valid_metadata_json()).unwrap();
+
+    assert!(metadata.theme.is_none());
+    assert!(metadata.locale.is_none());
+}
+
+#[test]
+fn deserializes_with_optional_fields_present() {
+    let json_with_optionals = r##"{
+        "domain": "https://cloud.passbolt.com",
+        "user_id": "550e8400-e29b-41d4-a716-446655440000",
+        "username": "ada@passbolt.com",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "security_token": {
+            "code": "ABC",
+            "color": "#ff0000",
+            "textcolor": "#ffffff"
+        },
+        "server_public_armored_key": "-----BEGIN PGP PUBLIC KEY BLOCK-----server",
+        "user_public_armored_key": "-----BEGIN PGP PUBLIC KEY BLOCK-----user",
+        "theme": "midgar",
+        "locale": "en-UK"
+    }"##;
+
+    let metadata: AccountMetadata = serde_json::from_str(json_with_optionals).unwrap();
+
+    assert_eq!(metadata.theme, Some("midgar".to_string()));
+    assert_eq!(metadata.locale, Some("en-UK".to_string()));
+}

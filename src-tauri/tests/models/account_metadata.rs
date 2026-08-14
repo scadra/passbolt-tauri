@@ -97,3 +97,38 @@ fn missing_security_token_fails() {
     let result = serde_json::from_str::<AccountMetadata>(invalid_json);
     assert!(result.is_err());
 }
+
+#[test]
+fn missing_user_id_fails() {
+    let invalid_json = r##"{
+        "domain": "https://cloud.passbolt.com",
+        "username": "ada@passbolt.com",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "security_token": {"code": "ABC", "color": "#ff0000", "textcolor": "#ffffff"},
+        "server_public_armored_key": "key",
+        "user_public_armored_key": "key"
+    }"##;
+
+    let result = serde_json::from_str::<AccountMetadata>(invalid_json);
+    assert!(result.is_err());
+}
+
+#[test]
+fn extra_fields_are_ignored() {
+    let json_with_extras = r##"{
+        "domain": "https://cloud.passbolt.com",
+        "user_id": "550e8400-e29b-41d4-a716-446655440000",
+        "username": "ada@passbolt.com",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "security_token": {"code": "ABC", "color": "#ff0000", "textcolor": "#ffffff"},
+        "server_public_armored_key": "key",
+        "user_public_armored_key": "key",
+        "unexpected_field": "should be ignored",
+        "another_extra": 42
+    }"##;
+
+    let result = serde_json::from_str::<AccountMetadata>(json_with_extras);
+    assert!(result.is_ok());
+}

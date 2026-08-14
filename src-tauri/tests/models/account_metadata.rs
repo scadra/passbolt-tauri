@@ -132,3 +132,33 @@ fn extra_fields_are_ignored() {
     let result = serde_json::from_str::<AccountMetadata>(json_with_extras);
     assert!(result.is_ok());
 }
+
+#[test]
+fn serialization_round_trip_preserves_data() {
+    let metadata: AccountMetadata = serde_json::from_str(&valid_metadata_json()).unwrap();
+    let serialized = serde_json::to_string(&metadata).unwrap();
+    let deserialized: AccountMetadata = serde_json::from_str(&serialized).unwrap();
+
+    assert_eq!(metadata, deserialized);
+}
+
+#[test]
+fn security_token_text_color_alias() {
+    let json_with_camel_case = r##"{
+        "domain": "https://cloud.passbolt.com",
+        "user_id": "550e8400-e29b-41d4-a716-446655440000",
+        "username": "ada@passbolt.com",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "security_token": {
+            "code": "ABC",
+            "color": "#ff0000",
+            "textColor": "#ffffff"
+        },
+        "server_public_armored_key": "key",
+        "user_public_armored_key": "key"
+    }"##;
+
+    let metadata: AccountMetadata = serde_json::from_str(json_with_camel_case).unwrap();
+    assert_eq!(metadata.security_token.text_color, "#ffffff");
+}

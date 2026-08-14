@@ -138,52 +138,14 @@ pub fn handle_clipboard(ipc: &IpcMessage) {
 
 // ── Download ───────────────────────────────────────────────────
 
-/// Download a file to ~/Downloads.
 pub fn handle_download_file(ipc: &IpcMessage) {
-    use crate::models::download_request::DownloadRequest;
-    use crate::models::ipc_message::unwrap_ipc_array;
-
-    let payload = match ipc.message.as_ref() {
-        Some(msg) => unwrap_ipc_array(msg).clone(),
-        None => {
-            warn!("[BackgroundTopic] download-file: missing payload");
-            return;
-        }
-    };
-
-    let request: DownloadRequest = match serde_json::from_value(payload) {
-        Ok(parsed) => parsed,
-        Err(error) => {
-            warn!("[BackgroundTopic] download-file: invalid payload: {}", error);
-            return;
-        }
-    };
-
-    crate::services::download_service::download(&request.content, &request.filename);
+    crate::services::download_service::download_from_ipc(ipc);
 }
 
 // ── Cookie ─────────────────────────────────────────────────────
 
-/// Read a cookie value by name and respond to Background.
 pub fn handle_get_cookie(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
-    use crate::models::ipc_message::unwrap_ipc_array;
-    use crate::services::cookie_service;
-
-    let cookie_name = ipc.message.as_ref()
-        .map(unwrap_ipc_array)
-        .and_then(|value| value.as_str())
-        .unwrap_or("");
-
-    let cookie_value = cookie_service::get_cookie(&state.cookies, cookie_name);
-
-    if let Some(ref request_id) = ipc.request_id {
-        let value = match cookie_value {
-            Some(found) => serde_json::Value::String(found),
-            None => serde_json::Value::Null,
-        };
-        let response = IpcMessage::success(request_id, Some(value));
-        handlers::forward_to_background(app, &response);
-    }
+    crate::services::cookie_service::handle_get_cookie_ipc(app, state, ipc);
 }
 
 // ── HTTP fetch proxy ───────────────────────────────────────────

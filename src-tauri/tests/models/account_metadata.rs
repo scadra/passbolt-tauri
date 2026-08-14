@@ -162,3 +162,15 @@ fn security_token_text_color_alias() {
     let metadata: AccountMetadata = serde_json::from_str(json_with_camel_case).unwrap();
     assert_eq!(metadata.security_token.text_color, "#ffffff");
 }
+
+#[test]
+fn empty_json_object_fails() {
+    let result = serde_json::from_str::<AccountMetadata>("{}");
+    assert!(result.is_err());
+}
+
+#[test]
+fn completely_invalid_json_fails() {
+    let result = serde_json::from_str::<AccountMetadata>("not json at all");
+    assert!(result.is_err());
+}

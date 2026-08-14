@@ -65,3 +65,35 @@ fn deserializes_with_optional_fields_present() {
     assert_eq!(metadata.theme, Some("midgar".to_string()));
     assert_eq!(metadata.locale, Some("en-UK".to_string()));
 }
+
+#[test]
+fn missing_domain_fails() {
+    let invalid_json = r##"{
+        "user_id": "550e8400-e29b-41d4-a716-446655440000",
+        "username": "ada@passbolt.com",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "security_token": {"code": "ABC", "color": "#ff0000", "textcolor": "#ffffff"},
+        "server_public_armored_key": "key",
+        "user_public_armored_key": "key"
+    }"##;
+
+    let result = serde_json::from_str::<AccountMetadata>(invalid_json);
+    assert!(result.is_err());
+}
+
+#[test]
+fn missing_security_token_fails() {
+    let invalid_json = r##"{
+        "domain": "https://cloud.passbolt.com",
+        "user_id": "550e8400-e29b-41d4-a716-446655440000",
+        "username": "ada@passbolt.com",
+        "first_name": "Ada",
+        "last_name": "Lovelace",
+        "server_public_armored_key": "key",
+        "user_public_armored_key": "key"
+    }"##;
+
+    let result = serde_json::from_str::<AccountMetadata>(invalid_json);
+    assert!(result.is_err());
+}

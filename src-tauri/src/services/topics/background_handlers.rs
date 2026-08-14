@@ -125,48 +125,15 @@ pub fn handle_vault_write(app: &AppHandle, state: &AppState, ipc: IpcMessage) {
 
 pub fn handle_rotate_key(ipc: &IpcMessage) {
     debug!("[BackgroundTopic] Key rotation");
-    let Some(armored_key) = ipc.message.as_ref().and_then(|msg| msg.as_str()) else {
-        warn!("[BackgroundTopic] rotate-private-key: missing key");
-        return;
-    };
-    if crate::services::settings_service::rotate_private_key(armored_key) {
-        state.credentials.replace_private_key(armored_key);
+    if let Some(armored_key) = ipc.message.as_ref().and_then(|msg| msg.as_str()) {
+        crate::services::settings_service::rotate_private_key(armored_key);
     }
 }
 
 // ── Clipboard ──────────────────────────────────────────────────
 
-/// Write text to the system clipboard.
 pub fn handle_clipboard(ipc: &IpcMessage) {
-    use crate::models::clipboard_request::ClipboardRequest;
-    use crate::models::ipc_message::unwrap_ipc_array;
-
-    let payload = match ipc.message.as_ref() {
-        Some(msg) => unwrap_ipc_array(msg),
-        None => {
-            warn!("[BackgroundTopic] Clipboard: missing payload");
-            return;
-        }
-    };
-
-    let request: ClipboardRequest = match serde_json::from_value(payload.clone()) {
-        Ok(parsed) => parsed,
-        Err(_) => {
-            warn!("[BackgroundTopic] Clipboard: invalid payload");
-            return;
-        }
-    };
-
-    let text = request.text();
-    if text.is_empty() {
-        warn!("[BackgroundTopic] Clipboard: empty text");
-        return;
-    }
-
-    match crate::services::clipboard_service::write_to_clipboard(text) {
-        Ok(()) => info!("[BackgroundTopic] Clipboard updated ({} chars)", text.len()),
-        Err(error) => warn!("[BackgroundTopic] {}", error),
-    }
+    crate::services::clipboard_service::write_from_ipc(ipc);
 }
 
 // ── Download ───────────────────────────────────────────────────

@@ -1,11 +1,7 @@
 //! Shared helper functions used by both topic services.
 //!
-//! Two levels of protection before calling `emit_to`:
-//! 1. `page_loaded` — WKWebView has finished loading (safe for evaluateJavaScript)
-//! 2. `*_ready` — the JS app has mounted its listeners (safe for IPC messages)
-//!
-//! If either check fails, the message is buffered in `pending_messages` and
-//! replayed when `RENDERED_READY` fires.
+//! Messages are only emitted after page load AND JS listener init complete,
+//! otherwise buffered and replayed on `RENDERED_READY`.
 
 use log::{info, warn, debug};
 use tauri::{AppHandle, Emitter, Manager};
@@ -30,10 +26,7 @@ mod diag {
     pub fn tid() -> std::thread::ThreadId { std::thread::current().id() }
 }
 
-/// Debug-only logging macro. Compiles to nothing in release.
-///
-/// Uses a nested function trick to avoid `#[cfg]` on expressions
-/// (which requires unstable `stmt_expr_attributes` on MSRV 1.77.2).
+/// Debug-only logging (compiled out in release).
 #[cfg(debug_assertions)]
 macro_rules! diag_log {
     ($($arg:tt)*) => { eprintln!($($arg)*) };
@@ -46,10 +39,63 @@ macro_rules! diag_log {
 
 // --- Public API ---
 
-/// Send an IPC message to the Rendered webview.
-///
-/// Checks `rendered_page_loaded` first — if the webview is navigating,
-/// the message is buffered to avoid deadlocking the macOS main thread.
+/// Emit a response/forward to whichever webview originated a request.
+/// See `WebviewOrigin` in `state/ipc_state.rs` and the IPC architecture doc.
+pub fn forward_to_origin(
+    app: &AppHandle,
+    ipc: &IpcMessage,
+    origin: crate::state::ipc_state::WebviewOrigin,
+) {
+    use crate::state::ipc_state::WebviewOrigin;
+    match origin {
+        WebviewOrigin::Rendered => forward_to_rendered(app, ipc),
+        WebviewOrigin::Tray => forward_to_tray(app, ipc),
+    }
+}
+
+/// Emit to the tray popup webview. Mirrors `forward_to_rendered` but uses the
+/// tray channel and label. The tray popup is hidden by default and only shown
+/// on tray click — its "page loaded" state is the same readiness signal as
+/// the rendered webview (the popup is built on the same React stack), so we
+/// piggy-back on `is_rendered_page_loaded()` for buffering.
+pub fn forward_to_tray(app: &AppHandle, ipc: &IpcMessage) {
+    let _state = app.state::<AppState>();
+
+    debug!(
+        "[forward_to_tray] topic={} status={:?} requestId={:?} → label={} event={}",
+        ipc.topic, ipc.status, ipc.request_id,
+        config::TRAY_WEBVIEW_LABEL, config::TRAY_IPC_FORWARD,
+    );
+
+    #[cfg(debug_assertions)]
+    let diag_seq = diag::seq();
+
+    diag_log!("[EMIT] #{} >>> tray topic={} thread={:?} t={}ms",
+        diag_seq, ipc.topic, diag::tid(), diag::ms());
+
+    let app = app.clone();
+    let ipc = ipc.clone();
+    tauri::async_runtime::spawn(async move {
+        #[cfg(debug_assertions)]
+        let t0 = std::time::Instant::now();
+
+        let result = app.emit_to(config::TRAY_WEBVIEW_LABEL, config::TRAY_IPC_FORWARD, &ipc);
+
+        #[cfg(debug_assertions)]
+        {
+            let dt = t0.elapsed();
+            match &result {
+                Ok(_) => diag_log!("[EMIT] #{} <<< tray topic={} dt={:?} thread={:?} t={}ms",
+                    diag_seq, ipc.topic, dt, diag::tid(), diag::ms()),
+                Err(e) => diag_log!("[EMIT] #{} !!! tray topic={} err={} thread={:?} t={}ms",
+                    diag_seq, ipc.topic, e, diag::tid(), diag::ms()),
+            }
+        }
+        let _ = result;
+    });
+}
+
+/// Emit to Rendered (buffers if page not loaded).
 pub fn forward_to_rendered(app: &AppHandle, ipc: &IpcMessage) {
     let state = app.state::<AppState>();
 

@@ -213,7 +213,13 @@ pub fn buffer_or_forward_to_rendered(app: &AppHandle, state: &AppState, ipc: Ipc
     }
 }
 
-/// Remap Background→Rendered topic names.
+pub fn is_localstorage_sync_topic(topic: &str) -> bool {
+    use crate::topics::locale_storage_topics::LocalStorageTopics;
+    topic == LocalStorageTopics::RENDERED_LOCALSTORAGE_UPDATE
+        || topic == LocalStorageTopics::RENDERED_LOCALSTORAGE_DELETE
+        || topic == LocalStorageTopics::RENDERED_LOCALSTORAGE_CLEAR
+}
+
 fn remap_topic_for_rendered(mut ipc: IpcMessage) -> IpcMessage {
     use crate::topics::locale_storage_topics::LocalStorageTopics;
 
@@ -229,11 +235,6 @@ fn remap_topic_for_rendered(mut ipc: IpcMessage) -> IpcMessage {
     ipc
 }
 
-/// Navigate a webview to a URL.
-///
-/// On Windows, `passbolt://` URLs are converted to the HTTP-mapped format
-/// (`http://passbolt.{host}/`) because webviews use `WebviewUrl::External`
-/// and WebView2 doesn't resolve custom schemes for subsequent navigations.
 pub fn navigate_webview(app: &AppHandle, label: &str, url: &str) {
     let navigation_url = crate::config::to_navigation_url(url);
 

@@ -13,14 +13,13 @@ use super::handlers;
 
 // ── Ready handshake ─────────────────────────────────────────────
 
-/// Bilateral ready handshake (same pattern as WinUI 3):
-/// when both webviews are ready, send signals to both sides.
+/// Handle Background ready; complete bilateral handshake if both ready.
 pub fn handle_background_ready(app: &AppHandle, state: &AppState) {
     eprintln!("[MFA_PERF] handle_background_ready — Background workspace booted");
     state.navigation.set_background_ready(true);
 
     // Resolve pending SAVE_ACCOUNT request — send SUCCESS to Rendered so the
-    // import-account Promise resolves (pendingRequestId pattern from WinUI 3).
+    // import-account Promise resolves.
     if let Some(pending_request_id) = state.ipc.take_pending_request_by_topic(config::SAVE_ACCOUNT) {
         let response = IpcMessage::success(&pending_request_id, None);
         handlers::forward_to_rendered(app, &response);
@@ -29,14 +28,30 @@ pub fn handle_background_ready(app: &AppHandle, state: &AppState) {
     // Deliver cached passphrase if present (login → workspace transition).
     crate::services::auth_service::deliver_cached_passphrase(app, state);
 
-    // Bilateral handshake: if both ready, notify both webviews
+    // Bilateral handshake: if both ready, notify both webviews.
+    // request_id is required by the JS controllers' _exec wrapper, which emits
+    // a SUCCESS reply on it; Rust has no listener for these UUIDs so the reply
+    // is ignored, but emitting without a requestId crashed IPCHandler.emit.
     if state.navigation.is_rendered_ready() {
         info!("[BackgroundTopic] Both ready — sending bilateral handshake");
-        let bg_ready = IpcMessage::new(config::BACKGROUND_READY, None);
+        let mut bg_ready = IpcMessage::new(config::BACKGROUND_READY, None);
+        bg_ready.request_id = Some(uuid::Uuid::new_v4().to_string());
         handlers::forward_to_rendered(app, &bg_ready);
 
-        let rv_ready = IpcMessage::new(config::RENDERED_READY, None);
+        let mut rv_ready = IpcMessage::new(config::RENDERED_READY, None);
+        rv_ready.request_id = Some(uuid::Uuid::new_v4().to_string());
         handlers::forward_to_background(app, &rv_ready);
+    }
+
+    // Notify tray popup of BG ready so it can mount ExtQuickAccess only after
+    // BG has registered all its IPC listeners. Without this, requests emitted
+    // from the popup constructor (e.g. `getAccount`) race the BG `listen()`
+    // call and get silently dropped because the listener didn't exist yet.
+    if state.navigation.is_tray_ready() {
+        info!("[BackgroundTopic] Tray also ready — notifying tray of BG ready");
+        let mut bg_ready_tray = IpcMessage::new(config::BACKGROUND_READY, None);
+        bg_ready_tray.request_id = Some(uuid::Uuid::new_v4().to_string());
+        handlers::forward_to_tray(app, &bg_ready_tray);
     }
 }
 
@@ -66,7 +81,7 @@ pub fn handle_logout(app: &AppHandle, state: &AppState) {
     crate::services::auth_service::logout(app, state);
 }
 
-/// Session expired — set mode to Auth, then forward the event to Rendered.
+/// Handle session expiry.
 pub fn handle_after_logout(app: &AppHandle, state: &AppState, ipc: IpcMessage) {
     crate::services::auth_service::after_logout(state);
     handlers::buffer_or_forward_to_rendered(app, state, ipc);
@@ -108,9 +123,7 @@ pub fn handle_vault_write(app: &AppHandle, state: &AppState, ipc: IpcMessage) {
     handlers::buffer_or_forward_to_rendered(app, state, ipc);
 }
 
-/// Store the private key Background rotated, then refresh the cached copy:
-/// signing in again in the same run must use the key with its new passphrase.
-pub fn handle_rotate_key(state: &AppState, ipc: &IpcMessage) {
+pub fn handle_rotate_key(ipc: &IpcMessage) {
     debug!("[BackgroundTopic] Key rotation");
     let Some(armored_key) = ipc.message.as_ref().and_then(|msg| msg.as_str()) else {
         warn!("[BackgroundTopic] rotate-private-key: missing key");

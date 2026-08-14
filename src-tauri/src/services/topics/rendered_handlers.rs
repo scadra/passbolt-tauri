@@ -1,19 +1,19 @@
 //! Handler functions for Rendered webview special topics.
 
 use log::{debug, info, warn};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::config;
 use crate::models::ipc_message::IpcMessage;
 use crate::state::AppState;
+use crate::state::ipc_state::WebviewOrigin;
 use super::handlers;
 
-/// Rendered has mounted its listeners and is ready to receive messages.
-///
-/// Implements the bilateral ready handshake (same as WinUI 3):
-/// when both webviews are ready, send `BACKGROUND_READY` to Rendered
-/// and `RENDERED_READY` to Background. This ensures `AppAuthentication`
-/// receives the signal even if Background was ready first.
+/// Public passbolt website used by the styleguide's getting-started link.
+const PASSBOLT_GETTING_STARTED_URL: &str = "https://www.passbolt.com/start";
+
+/// Handle Rendered ready; complete bilateral handshake if both ready.
 pub fn handle_rendered_ready(app: &AppHandle, state: &AppState) {
     info!("[RenderedTopic] Rendered is ready");
     state.navigation.set_rendered_ready(true);
@@ -25,19 +25,23 @@ pub fn handle_rendered_ready(app: &AppHandle, state: &AppState) {
         handlers::forward_to_rendered(app, &msg);
     }
 
-    // Bilateral handshake: if both ready, notify both webviews
+    // Bilateral handshake: if both ready, notify both webviews.
+    // request_id is required by the JS controllers' _exec wrapper, which emits
+    // a SUCCESS reply on it; Rust has no listener for these UUIDs so the reply
+    // is ignored, but emitting without a requestId crashed IPCHandler.emit.
     if state.navigation.is_background_ready() {
         info!("[RenderedTopic] Both ready — sending bilateral handshake");
-        let bg_ready = IpcMessage::new(config::BACKGROUND_READY, None);
+        let mut bg_ready = IpcMessage::new(config::BACKGROUND_READY, None);
+        bg_ready.request_id = Some(uuid::Uuid::new_v4().to_string());
         handlers::forward_to_rendered(app, &bg_ready);
 
-        let rv_ready = IpcMessage::new(config::RENDERED_READY, None);
+        let mut rv_ready = IpcMessage::new(config::RENDERED_READY, None);
+        rv_ready.request_id = Some(uuid::Uuid::new_v4().to_string());
         handlers::forward_to_background(app, &rv_ready);
     }
 }
 
-/// Serve an embedded asset to the Rendered webview via IPC.
-pub fn handle_asset_fetch(app: &AppHandle, ipc: &IpcMessage) {
+pub fn handle_asset_fetch(app: &AppHandle, ipc: &IpcMessage, origin: WebviewOrigin) {
     use crate::models::ipc_message::unwrap_ipc_array;
 
     let Some(request_id) = ipc.request_id.clone() else {
@@ -52,15 +56,10 @@ pub fn handle_asset_fetch(app: &AppHandle, ipc: &IpcMessage) {
 
     let result = crate::services::asset_service::resolve_asset(asset_path);
     let response = IpcMessage::success(&request_id, Some(result.into_value()));
-    handlers::forward_to_rendered(app, &response);
+    handlers::forward_to_origin(app, &response, origin);
 }
 
-/// Reload both webviews — equivalent of Windows `rendered.CoreWebView2.Reload()` +
-/// `background.CoreWebView2.Reload()`. Triggered by the "retry" button on the
-/// unexpected error screen (`DisplayUnexpectedError` in passbolt-styleguide).
-///
-/// Cannot use the webview's current URL because React Router paths (e.g.
-/// `/app/passwords`) are not real assets. Navigate to `index-{mode}.html` instead.
+/// Reload both webviews at current mode.
 pub fn handle_reload(app: &AppHandle, state: &AppState) {
     info!("[RenderedTopic] Reloading both webviews");
     crate::services::navigation_service::navigate_to_current_mode(app, state);

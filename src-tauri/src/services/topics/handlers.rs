@@ -137,9 +137,6 @@ pub fn forward_to_rendered(app: &AppHandle, ipc: &IpcMessage) {
     });
 }
 
-/// Send an IPC message to the Background webview.
-///
-/// Checks `background_page_loaded` first.
 pub fn forward_to_background(app: &AppHandle, ipc: &IpcMessage) {
     let state = app.state::<AppState>();
 
@@ -183,25 +180,37 @@ pub fn forward_to_background(app: &AppHandle, ipc: &IpcMessage) {
     });
 }
 
-/// Buffer or forward a Background→Rendered message.
-///
-/// Three checks before forwarding:
-/// 1. `background_ready` — Background JS has finished init
-/// 2. `rendered_ready` — Rendered JS has mounted listeners
-/// 3. `rendered_page_loaded` — WKWebView finished loading (checked in forward_to_rendered)
 pub fn buffer_or_forward_to_rendered(app: &AppHandle, state: &AppState, ipc: IpcMessage) {
     let bg_ready = state.navigation.is_background_ready();
 
     let ipc = remap_topic_for_rendered(ipc);
 
     if !bg_ready {
-        debug!("[IPC] buffer: topic={} bg_ready={}", ipc.topic, bg_ready);
+        debug!("[IPC] buffer rendered: topic={} bg_ready={}", ipc.topic, bg_ready);
+        // localStorage sync must also reach the tray popup — it keeps its own
+        // renderedStore Map and sessionStorage, so it needs the same updates
+        // as the main rendered webview. Other topics routed through this
+        // function (vault writes, after-logout, progress dialogs) stay
+        // rendered-only.
+        if is_localstorage_sync_topic(&ipc.topic) {
+            state.ipc.push_pending_message_tray(ipc.clone());
+        }
         state.ipc.push_pending_message(ipc);
         return;
     }
 
-    debug!("[IPC] forward: topic={}", ipc.topic);
+    debug!("[IPC] forward rendered: topic={}", ipc.topic);
     forward_to_rendered(app, &ipc);
+
+    if is_localstorage_sync_topic(&ipc.topic) {
+        if state.navigation.is_tray_ready() {
+            debug!("[IPC] forward tray: topic={}", ipc.topic);
+            forward_to_tray(app, &ipc);
+        } else {
+            debug!("[IPC] buffer tray: topic={}", ipc.topic);
+            state.ipc.push_pending_message_tray(ipc);
+        }
+    }
 }
 
 /// Remap Background→Rendered topic names.

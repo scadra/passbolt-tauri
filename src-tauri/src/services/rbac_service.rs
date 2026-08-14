@@ -5,7 +5,6 @@
 //! returns the user's RBAC configuration. This service intercepts the
 //! response and force-denies features unsupported on desktop.
 //!
-//! Same list as WinUI 3's `RbacService.AddDesktopRbac`.
 
 use serde_json::Value;
 
@@ -21,7 +20,6 @@ const DESKTOP_DENY_ACTIONS: &[&str] = &[
     "Profil.accountRecovery",
 ];
 
-/// Inject desktop Deny rules into an RBAC response message.
 pub fn inject_desktop_denies(message: &mut Option<Value>) {
     if let Some(ref mut value) = message {
         if let Some(rbacs) = value.as_array_mut() {
@@ -32,8 +30,7 @@ pub fn inject_desktop_denies(message: &mut Option<Value>) {
     }
 }
 
-/// Add or update an RBAC entry. If the ui_action already exists, overwrite
-/// its control_function. Otherwise create a new entry using `RbacEntry`.
+/// Upsert RBAC entry.
 fn add_or_update(rbacs: &mut Vec<Value>, ui_action_name: &str, control: &str) {
     let existing = rbacs.iter_mut().find(|entry| {
         entry.get("ui_action")

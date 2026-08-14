@@ -150,73 +150,8 @@ pub fn handle_get_cookie(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
 
 // ── HTTP fetch proxy ───────────────────────────────────────────
 
-/// Proxy an HTTP fetch request from the Background webview through Rust.
 pub fn handle_http_fetch(app: &AppHandle, state: &AppState, ipc: &IpcMessage) {
-    use crate::models::http_fetch_request::HttpFetchRequest;
-    use crate::models::ipc_message::unwrap_ipc_array;
-
-    let request_id = match &ipc.request_id {
-        Some(id) => id.clone(),
-        None => {
-            warn!("[HTTP] fetch request without requestId — ignoring");
-            return;
-        }
-    };
-
-    let payload = match ipc.message.as_ref() {
-        Some(msg) => unwrap_ipc_array(msg).clone(),
-        None => {
-            let response = IpcMessage::error(&request_id, Some(serde_json::json!("Missing request data")));
-            handlers::forward_to_background(app, &response);
-            return;
-        }
-    };
-
-    let fetch_request: HttpFetchRequest = match serde_json::from_value(payload) {
-        Ok(parsed) => parsed,
-        Err(error) => {
-            warn!("[HTTP] Invalid fetch request payload: {}", error);
-            let response = IpcMessage::error(&request_id, Some(serde_json::json!("Invalid request data")));
-            handlers::forward_to_background(app, &response);
-            return;
-        }
-    };
-
-    info!("[HTTP] {} {}", fetch_request.method, fetch_request.url);
-
-    let trusted_domain = state.navigation.get_trusted_domain();
-    let cookies = state.cookies.clone();
-    let http_client = state.http_client.clone();
-    let app_clone = app.clone();
-
-    tauri::async_runtime::spawn(async move {
-        use crate::services::http_fetch_service;
-
-        let result = http_fetch_service::handle_fetch(
-            &fetch_request,
-            trusted_domain.as_deref(),
-            &cookies,
-            &http_client,
-        ).await;
-
-        let response = IpcMessage::success(&request_id, Some(result.into_value()));
-        handlers::forward_to_background(&app_clone, &response);
-    });
-}
-
-// ── Requests to Rendered ────────────────────────────────────────
-
-/// Forward a request of Background that the user answers in Rendered, such
-/// as a passphrase prompt. Its ID is registered so that the answer of
-/// Rendered, whose topic is that ID, is delivered back to Background once.
-pub fn handle_request_to_rendered(app: &AppHandle, state: &AppState, ipc: IpcMessage) {
-    match ipc.request_id.as_deref() {
-        Some(request_id) if crate::services::rendered_topic_service::is_valid_uuid(request_id) => {
-            state.ipc.add_background_request_id(request_id);
-        }
-        _ => warn!("[BackgroundTopic] {} without a valid requestId, no answer expected", ipc.topic),
-    }
-    handlers::buffer_or_forward_to_rendered(app, state, ipc);
+    crate::services::http_fetch_service::handle_fetch_from_ipc(app, state, ipc);
 }
 
 // ── Response forwarding ─────────────────────────────────────────

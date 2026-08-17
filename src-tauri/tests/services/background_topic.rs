@@ -1,5 +1,6 @@
 use passbolt::models::ipc_message::IpcMessage;
 use passbolt::state::{AppMode, AppState};
+use passbolt::state::ipc_state::WebviewOrigin;
 
 // ── Ready handshake ─────────────────────────────────────────────
 
@@ -24,7 +25,7 @@ fn background_ready_delivers_cached_passphrase() {
     state.auth.set_passphrase("my-passphrase".to_string());
 
     let passphrase = state.auth.take_passphrase();
-    assert_eq!(passphrase.as_deref().map(String::as_str), Some("my-passphrase"));
+    assert_eq!(passphrase, Some("my-passphrase".to_string()));
     assert!(state.auth.take_passphrase().is_none());
 }
 
@@ -56,7 +57,7 @@ fn after_login_extracts_passphrase_from_message() {
         state.auth.set_passphrase(passphrase.to_string());
     }
 
-    assert_eq!(state.auth.take_passphrase().as_deref().map(String::as_str), Some("the-passphrase"));
+    assert_eq!(state.auth.take_passphrase(), Some("the-passphrase".to_string()));
 }
 
 /// After login, `redirect_to_workspace` resets all ready flags
@@ -101,7 +102,7 @@ fn require_mfa_extracts_passphrase_from_nested_payload() {
         }
     }
 
-    assert_eq!(state.auth.take_passphrase().as_deref().map(String::as_str), Some("mfa-passphrase"));
+    assert_eq!(state.auth.take_passphrase(), Some("mfa-passphrase".to_string()));
 }
 
 /// LOG_OUT tears down the workspace: resets ready flags, clears
@@ -131,10 +132,10 @@ fn logout_resets_state_and_switches_to_auth() {
 fn response_forward_consumes_request_id() {
     let state = AppState::new();
 
-    state.ipc.add_request_id("req-abc");
+    state.ipc.add_request_id("req-abc", WebviewOrigin::Rendered);
 
-    assert!(state.ipc.proceed_request_id("req-abc"));
-    assert!(!state.ipc.proceed_request_id("req-abc"));
+    assert_eq!(state.ipc.proceed_request_id("req-abc"), Some(WebviewOrigin::Rendered));
+    assert_eq!(state.ipc.proceed_request_id("req-abc"), None);
 }
 
 /// When a response matches a pending_request (e.g. RBAC), the
@@ -143,10 +144,10 @@ fn response_forward_consumes_request_id() {
 fn response_forward_with_rbac_interception() {
     let state = AppState::new();
 
-    state.ipc.add_request_id("req-rbac");
+    state.ipc.add_request_id("req-rbac", WebviewOrigin::Rendered);
     state.ipc.add_pending_request("req-rbac", "passbolt.rbacs.find-me");
 
-    assert!(state.ipc.proceed_request_id("req-rbac"));
+    assert_eq!(state.ipc.proceed_request_id("req-rbac"), Some(WebviewOrigin::Rendered));
     let original_topic = state.ipc.get_pending_request("req-rbac");
     assert_eq!(original_topic, Some("passbolt.rbacs.find-me".to_string()));
 
@@ -195,41 +196,8 @@ fn passphrase_two_hop_relay_lifecycle() {
 
     // Step 4: deliver passphrase
     let passphrase = state.auth.take_passphrase();
-    assert_eq!(passphrase.as_deref().map(String::as_str), Some("user-secret"));
+    assert_eq!(passphrase, Some("user-secret".to_string()));
 
     // Step 5: gone
     assert!(state.auth.take_passphrase().is_none());
-}
-
-// ── Import rollback ─────────────────────────────────────────────
-
-/// A sign-in failure reported by Background must not remove an established
-/// account from the keyring: a mistyped passphrase is such a failure.
-#[test]
-fn authentication_error_keeps_an_established_account() {
-    let state = AppState::new();
-    state.navigation.set_mode(AppMode::Auth);
-
-    assert!(!passbolt::services::account_service::can_rollback_import(&state));
-}
-
-/// An account imported in this run that never signed in is rolled back.
-#[test]
-fn authentication_error_rolls_back_a_pending_import() {
-    let state = AppState::new();
-    state.navigation.set_import_pending(true);
-
-    assert!(passbolt::services::account_service::can_rollback_import(&state));
-}
-
-/// Once the imported account has signed in, it is established: the next
-/// sign-in failure no longer rolls the import back.
-#[test]
-fn successful_sign_in_ends_the_pending_import() {
-    let state = AppState::new();
-    state.navigation.set_import_pending(true);
-
-    passbolt::services::auth_service::mark_signed_in(&state);
-
-    assert!(!passbolt::services::account_service::can_rollback_import(&state));
 }

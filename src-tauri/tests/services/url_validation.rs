@@ -55,3 +55,34 @@ fn test_malformed_trusted_returns_false() {
         "not-a-valid-url"
     ));
 }
+
+#[test]
+fn test_empty_strings_return_false() {
+    assert!(!is_trusted_origin("", ""));
+    assert!(!is_trusted_origin("https://example.com", ""));
+    assert!(!is_trusted_origin("", "https://example.com"));
+}
+
+#[test]
+fn test_pwnedpasswords_origin() {
+    assert!(is_trusted_origin(
+        "https://api.pwnedpasswords.com/range/5BAA6",
+        "https://api.pwnedpasswords.com"
+    ));
+}
+
+#[test]
+fn test_pwnedpasswords_subdomain_attack_blocked() {
+    assert!(!is_trusted_origin(
+        "https://api.pwnedpasswords.com.evil.com/range/5BAA6",
+        "https://api.pwnedpasswords.com"
+    ));
+}
+
+#[test]
+fn test_port_mismatch_blocked() {
+    assert!(!is_trusted_origin(
+        "https://passbolt.example.com:8443/api/",
+        "https://passbolt.example.com"
+    ));
+}

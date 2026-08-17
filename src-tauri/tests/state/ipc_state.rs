@@ -23,3 +23,35 @@ fn test_proceed_unknown_request_id_returns_none() {
     let state = IpcState::default();
     assert_eq!(state.proceed_request_id("never-registered"), None);
 }
+
+#[test]
+fn test_multiple_request_ids_are_independent() {
+    let state = IpcState::default();
+    state.add_request_id("req-a", WebviewOrigin::Rendered);
+    state.add_request_id("req-b", WebviewOrigin::Tray);
+
+    assert_eq!(state.proceed_request_id("req-a"), Some(WebviewOrigin::Rendered));
+    assert_eq!(state.proceed_request_id("req-b"), Some(WebviewOrigin::Tray));
+}
+
+#[test]
+fn test_origin_is_preserved_per_request() {
+    let state = IpcState::default();
+    state.add_request_id("from-tray", WebviewOrigin::Tray);
+    state.add_request_id("from-rendered", WebviewOrigin::Rendered);
+
+    assert_eq!(state.proceed_request_id("from-tray"), Some(WebviewOrigin::Tray));
+    assert_eq!(state.proceed_request_id("from-rendered"), Some(WebviewOrigin::Rendered));
+}
+
+#[test]
+fn test_add_and_get_pending_request() {
+    let state = IpcState::default();
+    state.add_pending_request("req-100", "passbolt.resources.find-all");
+
+    assert!(state.has_pending_request("req-100"));
+    assert_eq!(
+        state.get_pending_request("req-100"),
+        Some("passbolt.resources.find-all".to_string())
+    );
+}

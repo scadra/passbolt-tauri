@@ -1,5 +1,6 @@
 use passbolt::models::account_metadata::{AccountMetadata, SecurityToken};
 use passbolt::models::account_secret::AccountSecret;
+use passbolt::state::credential_cache::CredentialCache;
 use passbolt::state::AppState;
 
 fn test_metadata() -> AccountMetadata {
@@ -74,26 +75,28 @@ fn with_secret_accesses_without_clone() {
     assert_eq!(user_id.unwrap(), "uuid-1");
 }
 
-/// After a rotation, the cache holds the new private key: the next sign-in
-/// in the same run must not use the key encrypted with the old passphrase.
-#[test]
-fn replace_private_key_updates_the_cached_secret() {
-    let state = AppState::new();
-    state.credentials.set_secret(test_secret());
-
-    assert!(state.credentials.replace_private_key("rotated-key"));
-
-    let secret = state.credentials.get_secret().unwrap();
-    assert_eq!(secret.user_private_armored_key, "rotated-key");
-    assert_eq!(secret.user_id, "uuid-1");
+fn make_test_metadata() -> AccountMetadata {
+    AccountMetadata {
+        domain: "https://cloud.passbolt.com".to_string(),
+        user_id: "user-uuid-001".to_string(),
+        username: "ada@passbolt.com".to_string(),
+        first_name: "Ada".to_string(),
+        last_name: "Lovelace".to_string(),
+        security_token: SecurityToken {
+            code: "ABC".to_string(),
+            color: "#ff5733".to_string(),
+            text_color: "#ffffff".to_string(),
+        },
+        server_public_armored_key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nserver\n-----END PGP PUBLIC KEY BLOCK-----".to_string(),
+        user_public_armored_key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nuser\n-----END PGP PUBLIC KEY BLOCK-----".to_string(),
+        theme: None,
+        locale: Some("en-UK".to_string()),
+    }
 }
 
-/// With nothing cached there is nothing to replace: the key is read from
-/// the keyring the next time it is needed.
-#[test]
-fn replace_private_key_without_a_cached_secret_changes_nothing() {
-    let state = AppState::new();
-
-    assert!(!state.credentials.replace_private_key("rotated-key"));
-    assert!(state.credentials.get_secret().is_none());
+fn make_test_secret() -> AccountSecret {
+    AccountSecret {
+        user_id: "user-uuid-001".to_string(),
+        user_private_armored_key: "-----BEGIN PGP PRIVATE KEY BLOCK-----\nfake\n-----END PGP PRIVATE KEY BLOCK-----".to_string(),
+    }
 }

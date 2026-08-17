@@ -121,3 +121,34 @@ fn test_push_and_drain_pending_messages() {
     assert_eq!(drained[0].topic, "passbolt.auth.login");
     assert_eq!(drained[1].topic, "passbolt.resources.create");
 }
+
+#[test]
+fn test_drain_pending_messages_empties_buffer() {
+    let state = IpcState::default();
+    state.push_pending_message(IpcMessage::new("test.topic", None));
+
+    let first_drain = state.drain_pending_messages();
+    assert_eq!(first_drain.len(), 1);
+
+    let second_drain = state.drain_pending_messages();
+    assert!(second_drain.is_empty());
+}
+
+#[test]
+fn test_drain_empty_pending_messages() {
+    let state = IpcState::default();
+    let drained = state.drain_pending_messages();
+    assert!(drained.is_empty());
+}
+
+#[test]
+fn test_clear_pending_messages() {
+    let state = IpcState::default();
+    state.push_pending_message(IpcMessage::new("topic.one", None));
+    state.push_pending_message(IpcMessage::new("topic.two", None));
+
+    state.clear_pending_messages();
+
+    let drained = state.drain_pending_messages();
+    assert!(drained.is_empty());
+}

@@ -87,3 +87,37 @@ fn test_take_pending_request_by_topic() {
     assert_eq!(taken_id, Some("req-300".to_string()));
     assert!(!state.has_pending_request("req-300"));
 }
+
+#[test]
+fn test_take_pending_request_by_topic_returns_none_for_unknown() {
+    let state = IpcState::default();
+    assert_eq!(state.take_pending_request_by_topic("nonexistent.topic"), None);
+}
+
+#[test]
+fn test_take_pending_request_falls_back_to_rescan_when_candidate_replaced() {
+    let state = IpcState::default();
+    state.add_pending_request("req-stale", "passbolt.shared.topic");
+    state.add_pending_request("req-fresh", "passbolt.shared.topic");
+
+    state.remove_pending_request("req-stale");
+
+    let taken = state.take_pending_request_by_topic("passbolt.shared.topic");
+    assert_eq!(taken, Some("req-fresh".to_string()));
+    assert!(!state.has_pending_request("req-fresh"));
+}
+
+#[test]
+fn test_push_and_drain_pending_messages() {
+    let state = IpcState::default();
+    let message_one = IpcMessage::new("passbolt.auth.login", None);
+    let message_two = IpcMessage::new("passbolt.resources.create", None);
+
+    state.push_pending_message(message_one);
+    state.push_pending_message(message_two);
+
+    let drained = state.drain_pending_messages();
+    assert_eq!(drained.len(), 2);
+    assert_eq!(drained[0].topic, "passbolt.auth.login");
+    assert_eq!(drained[1].topic, "passbolt.resources.create");
+}

@@ -55,3 +55,35 @@ fn test_add_and_get_pending_request() {
         Some("passbolt.resources.find-all".to_string())
     );
 }
+
+#[test]
+fn test_remove_pending_request() {
+    let state = IpcState::default();
+    state.add_pending_request("req-200", "passbolt.auth.verify");
+
+    state.remove_pending_request("req-200");
+    assert!(!state.has_pending_request("req-200"));
+    assert_eq!(state.get_pending_request("req-200"), None);
+}
+
+#[test]
+fn test_has_pending_request_returns_false_for_unknown() {
+    let state = IpcState::default();
+    assert!(!state.has_pending_request("unknown-id"));
+}
+
+#[test]
+fn test_get_pending_request_returns_none_for_unknown() {
+    let state = IpcState::default();
+    assert_eq!(state.get_pending_request("unknown-id"), None);
+}
+
+#[test]
+fn test_take_pending_request_by_topic() {
+    let state = IpcState::default();
+    state.add_pending_request("req-300", "passbolt.folders.open");
+
+    let taken_id = state.take_pending_request_by_topic("passbolt.folders.open");
+    assert_eq!(taken_id, Some("req-300".to_string()));
+    assert!(!state.has_pending_request("req-300"));
+}

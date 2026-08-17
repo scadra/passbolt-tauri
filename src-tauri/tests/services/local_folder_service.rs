@@ -121,9 +121,10 @@ fn rendered_import_csp_has_no_trusted_domain_in_connect_src() {
 }
 
 #[test]
-fn rendered_auth_csp_has_locales_in_connect_src() {
+fn rendered_auth_csp_has_ipc_in_connect_src() {
     let csp = local_folder_service::generate_csp(&ctx(&WebviewTarget::Rendered, &AppMode::Auth, Some(TEST_DOMAIN), None));
-    assert!(csp.contains("locales/"));
+    assert!(csp.contains("connect-src"));
+    assert!(csp.contains("plugin:event|listen"));
 }
 
 #[test]
@@ -170,7 +171,6 @@ fn rendered_csp_has_form_action_none() {
 fn rendered_csp_has_script_src_with_uuid() {
     let csp = local_folder_service::generate_csp(&ctx(&WebviewTarget::Rendered, &AppMode::Import, None, None));
     let expected_base = config::browser_url(
-        config::PROTOCOL_SCHEME,
         &format!("{}{}", TEST_UUID, config::DOMAIN_SUFFIX),
         "/apps/rendered-webview/",
     );
@@ -223,7 +223,6 @@ fn background_csp_has_default_src_none() {
 fn background_csp_has_script_src_with_uuid() {
     let csp = local_folder_service::generate_csp(&ctx(&WebviewTarget::Background, &AppMode::Import, None, None));
     let expected_base = config::browser_url(
-        config::PROTOCOL_SCHEME,
         &format!("{}{}", TEST_UUID, config::DOMAIN_SUFFIX),
         "/apps/background-webview/",
     );
@@ -231,8 +230,8 @@ fn background_csp_has_script_src_with_uuid() {
 }
 
 #[test]
-fn background_csp_has_locales_in_connect_src() {
+fn background_csp_has_ipc_in_connect_src() {
     let csp = local_folder_service::generate_csp(&ctx(&WebviewTarget::Background, &AppMode::Import, None, None));
-    let connect_part = csp.split("; ").find(|p| p.starts_with("connect-src")).unwrap();
-    assert!(connect_part.contains("locales/"));
+    let connect_part = csp.split("; ").find(|part| part.starts_with("connect-src")).unwrap();
+    assert!(connect_part.contains("plugin:event|listen"));
 }

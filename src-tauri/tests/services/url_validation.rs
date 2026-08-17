@@ -23,3 +23,35 @@ fn test_subdomain_attack_blocked() {
         "https://passbolt.example.com"
     ));
 }
+
+#[test]
+fn test_scheme_mismatch_blocked() {
+    assert!(!is_trusted_origin(
+        "http://passbolt.example.com/api/",
+        "https://passbolt.example.com"
+    ));
+}
+
+#[test]
+fn test_different_host_blocked() {
+    assert!(!is_trusted_origin(
+        "https://other-domain.com/api/",
+        "https://passbolt.example.com"
+    ));
+}
+
+#[test]
+fn test_malformed_candidate_returns_false() {
+    assert!(!is_trusted_origin(
+        "not-a-valid-url",
+        "https://passbolt.example.com"
+    ));
+}
+
+#[test]
+fn test_malformed_trusted_returns_false() {
+    assert!(!is_trusted_origin(
+        "https://passbolt.example.com/api/",
+        "not-a-valid-url"
+    ));
+}

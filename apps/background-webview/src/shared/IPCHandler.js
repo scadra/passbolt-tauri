@@ -41,14 +41,16 @@ class IPCHandler {
   }
 
   async initListener() {
-    const unlisten = await listen('background-ipc-forward', (event) => {
+    const unlisten = await listen('background-ipc-forward', event => {
       this._onMessage(event);
     });
     this._globalUnlisten = unlisten;
 
-    // Clean up the Tauri event listener on page unload (mode transitions).
-    // Without this, the old listener leaks when the page reloads for
-    // import→auth→workspace transitions, causing duplicate handlers.
+    /*
+     * Clean up the Tauri event listener on page unload (mode transitions).
+     * Without this, the old listener leaks when the page reloads for
+     * import→auth→workspace transitions, causing duplicate handlers.
+     */
     window.addEventListener('beforeunload', () => {
       this.destroy();
     });
@@ -74,7 +76,7 @@ class IPCHandler {
   _onMessage(event) {
     const eventData = event.payload;
     const eventName = eventData.topic ? eventData.topic : eventData.requestId;
-    console.log('[Background IPC] Received event:', eventName, 'message:', describeMessage(eventData.message), 'hasListeners:', Array.isArray(this._listeners[eventName]));
+    console.log('[Background IPC] Received event:', eventName, 'message:', eventData.message, 'hasListeners:', Array.isArray(this._listeners[eventName]));
 
     if (Array.isArray(this._listeners[eventName])) {
       const listeners = this._listeners[eventName];
@@ -157,9 +159,16 @@ class IPCHandler {
       ipc = requestArgs[0];
     }
 
-    // Flush pending storage updates before sending responses.
-    // The storage polyfill debounces writes (50ms), but the response must
-    // arrive AFTER the storage sync so Rendered has up-to-date data.
+    if (!ipc) {
+      Logger.warn("[IPCHandler]", "emit() called with invalid args, dropping:", requestArgs);
+      return;
+    }
+
+    /*
+     * Flush pending storage updates before sending responses.
+     * The storage polyfill debounces writes (50ms), but the response must
+     * arrive AFTER the storage sync so Rendered has up-to-date data.
+     */
     if (ipc.status) {
       await window.chrome?.storage?.local?._flush?.();
     }
@@ -204,15 +213,6 @@ class IPCHandler {
 
       this.emit.apply(this, requestArgs);
     });
-  }
-
-  destroy() {
-    if (this._globalUnlisten) {
-      this._globalUnlisten();
-    }
-    this._eventListeners.forEach(unlisten => unlisten());
-    this._eventListeners.clear();
-    this._listeners = {};
   }
 }
 

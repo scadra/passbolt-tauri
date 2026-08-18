@@ -1,12 +1,12 @@
 /**
  * Passbolt ~ Open source password manager for teams
- * Copyright (c) 2023 Passbolt SA (https://www.passbolt.com)
+ * Copyright (c) Passbolt SA (https://www.passbolt.com)
  *
  * Licensed under GNU Affero General Public License version 3 of the or any later version.
  * For full copyright and license information, please see the LICENSE.txt
  * Redistributions of files must retain the above copyright notice.
  *
- * @copyright     Copyright (c) 2023 Passbolt SA (https://www.passbolt.com)
+ * @copyright     Copyright (c) Passbolt SA (https://www.passbolt.com)
  * @license       https://opensource.org/licenses/AGPL-3.0 AGPL License
  * @link          https://www.passbolt.com Passbolt(tm)
  * @since         0.0.1
@@ -15,14 +15,22 @@
 import {buildMessage, errorTopic, requestId, successTopic, topic} from './IPCHander.test.data';
 import IPCHandler from './IPCHandler';
 
+/*
+ * The Tauri event API is mocked via window.__TAURI_INTERNALS__ in tauriPolyfill.js.
+ * emit() calls tauriEmit() → invoke('plugin:event|emit', ...)
+ * listen() calls invoke('plugin:event|listen', ...) and returns an unlisten fn.
+ */
 
 describe('IPCHandler', () => {
   let ipcHandler;
   const mockCallback = jest.fn();
 
-  beforeEach(() => {
-    window.chrome.webview.addEventListener = jest.fn();
+  beforeEach(async() => {
+    window.__TAURI_INTERNALS__.invoke.mockClear();
+    window.__TAURI_INTERNALS__.invoke.mockResolvedValue(undefined);
     ipcHandler = new IPCHandler();
+    // Flush the async initListener() triggered by the constructor
+    await new Promise(process.nextTick);
   });
 
   afterEach(() => {
@@ -56,25 +64,40 @@ describe('IPCHandler', () => {
   });
 
   describe("IPCHandler:emit", () => {
-    it('should emit function sends message via postMessage', async() => {
+    // Clear constructor's invoke calls so we only assert on emit-specific calls
+    beforeEach(() => {
+      window.__TAURI_INTERNALS__.invoke.mockClear();
+    });
+
+    it('should emit function sends message via Tauri event system', async() => {
       expect.assertions(1);
 
       await ipcHandler.emit(topic, successTopic.status, successTopic.message);
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify(successTopic));
+      expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+        'plugin:event|emit',
+        expect.objectContaining({event: 'background-ipc-message'}),
+        undefined
+      );
     });
-
 
     it('should correctly form ipc for topic and message', async() => {
       expect.assertions(1);
 
       await ipcHandler.emit(topic, successTopic.message);
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({
-        topic: topic,
-        status: null,
-        message: successTopic.message,
-      }));
+      expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+        'plugin:event|emit',
+        expect.objectContaining({
+          event: 'background-ipc-message',
+          payload: {
+            topic: topic,
+            status: null,
+            message: successTopic.message,
+          }
+        }),
+        undefined
+      );
     });
 
     it('should pass the raw requestArgs if the first argument is not a string', async() => {

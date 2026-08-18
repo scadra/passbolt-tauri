@@ -106,7 +106,14 @@ describe('IPCHandler', () => {
       const data = {some: 'data'};
       await ipcHandler.emit(data);
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify(data));
+      expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+        'plugin:event|emit',
+        expect.objectContaining({
+          event: 'background-ipc-message',
+          payload: data,
+        }),
+        undefined
+      );
     });
 
     it('should correctly form ipc for topic and SUCCESS status', async() => {
@@ -114,11 +121,18 @@ describe('IPCHandler', () => {
 
       await ipcHandler.emit(topic, 'SUCCESS');
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({
-        topic: topic,
-        status: 'SUCCESS',
-        message: null
-      }));
+      expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+        'plugin:event|emit',
+        expect.objectContaining({
+          event: 'background-ipc-message',
+          payload: {
+            topic: topic,
+            status: 'SUCCESS',
+            message: null,
+          }
+        }),
+        undefined
+      );
     });
   });
 
@@ -128,13 +142,14 @@ describe('IPCHandler', () => {
 
       const spy = jest.spyOn(ipcHandler, 'emit');
       ipcHandler.request(topic, mockCallback);
-      const requestId = Object.keys(ipcHandler._listeners)[0];
+      const generatedRequestId = Object.keys(ipcHandler._listeners)[0];
 
-      expect(ipcHandler._listeners[requestId]).toBeDefined();
-      expect(ipcHandler._listeners[requestId]).toHaveLength(1);
-      expect(ipcHandler._listeners[requestId][0].once).toBeTruthy();
+      expect(ipcHandler._listeners[generatedRequestId]).toBeDefined();
+      expect(ipcHandler._listeners[generatedRequestId]).toHaveLength(1);
+      expect(ipcHandler._listeners[generatedRequestId][0].once).toBeTruthy();
       expect(spy).toHaveBeenCalled();
     });
+
     it('should request generates a requestId and adds it to the request parameters', async() => {
       expect.assertions(1);
 

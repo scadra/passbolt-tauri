@@ -12,32 +12,11 @@
  * @since         0.0.1
  */
 
-import { listen, emit as tauriEmit } from '@tauri-apps/api/event';
-import { v4 as uuidv4 } from "uuid";
+import {listen, emit as tauriEmit} from '@tauri-apps/api/event';
+import {v4 as uuidv4} from "uuid";
+import Logger from './Logger';
 
 let _instance = null;
-
-/**
- * Describe an IPC message by its shape and size, never by its content: it
- * may hold a passphrase, a private key or decrypted secrets.
- * @param {*} message
- * @returns {string}
- */
-function describeMessage(message) {
-  if (message === null || typeof message === "undefined") {
-    return String(message);
-  }
-  if (typeof message === "string") {
-    return `string(${message.length})`;
-  }
-  if (Array.isArray(message)) {
-    return `array(${message.length})`;
-  }
-  if (typeof message.body === "string") {
-    return `response(status ${message.status}, body ${message.body.length}B)`;
-  }
-  return `object(${Object.keys(message).length} keys)`;
-}
 
 class IPCHandler {
   /**

@@ -154,3 +154,30 @@ fn test_set_and_get_isolation_schema() {
         Some("isolation-870dae28-abc".to_string())
     );
 }
+
+#[test]
+fn test_uuids_are_populated_by_default() {
+    let state = NavigationState::default();
+    let background_uuid = state.get_background_uuid();
+    let rendered_uuid = state.get_rendered_uuid();
+
+    assert!(!background_uuid.is_empty());
+    assert!(!rendered_uuid.is_empty());
+    assert_ne!(background_uuid, rendered_uuid);
+}
+
+#[test]
+fn test_default_mfa_active_is_false() {
+    let state = NavigationState::default();
+    assert!(!state.is_mfa_active());
+}
+
+#[test]
+fn test_set_mfa_active() {
+    let state = NavigationState::default();
+    state.set_mfa_active(true);
+    assert!(state.is_mfa_active());
+
+    state.set_mfa_active(false);
+    assert!(!state.is_mfa_active());
+}

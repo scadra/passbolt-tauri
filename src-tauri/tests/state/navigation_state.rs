@@ -96,3 +96,30 @@ fn test_mode_transitions() {
     state.set_mode(AppMode::Import);
     assert_eq!(state.get_mode(), AppMode::Import);
 }
+
+#[test]
+fn test_default_trusted_domain_is_none() {
+    let state = NavigationState::default();
+    assert_eq!(state.get_trusted_domain(), None);
+}
+
+#[test]
+fn test_set_and_get_trusted_domain() {
+    let state = NavigationState::default();
+    state.set_trusted_domain("https://cloud.passbolt.com".to_string());
+    assert_eq!(
+        state.get_trusted_domain(),
+        Some("https://cloud.passbolt.com".to_string())
+    );
+}
+
+#[test]
+fn test_overwrite_trusted_domain() {
+    let state = NavigationState::default();
+    state.set_trusted_domain("https://old-domain.com".to_string());
+    state.set_trusted_domain("https://new-domain.com".to_string());
+    assert_eq!(
+        state.get_trusted_domain(),
+        Some("https://new-domain.com".to_string())
+    );
+}

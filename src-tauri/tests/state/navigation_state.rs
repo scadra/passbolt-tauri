@@ -61,3 +61,38 @@ fn test_reset_ready_flags_clears_all() {
     assert!(!state.is_rendered_page_loaded());
     assert!(!state.is_mfa_active());
 }
+
+#[test]
+fn test_default_mode_is_import() {
+    let state = NavigationState::default();
+    assert_eq!(state.get_mode(), AppMode::Import);
+}
+
+#[test]
+fn test_set_mode_to_auth() {
+    let state = NavigationState::default();
+    state.set_mode(AppMode::Auth);
+    assert_eq!(state.get_mode(), AppMode::Auth);
+}
+
+#[test]
+fn test_set_mode_to_workspace() {
+    let state = NavigationState::default();
+    state.set_mode(AppMode::Workspace);
+    assert_eq!(state.get_mode(), AppMode::Workspace);
+}
+
+#[test]
+fn test_mode_transitions() {
+    let state = NavigationState::default();
+    assert_eq!(state.get_mode(), AppMode::Import);
+
+    state.set_mode(AppMode::Auth);
+    assert_eq!(state.get_mode(), AppMode::Auth);
+
+    state.set_mode(AppMode::Workspace);
+    assert_eq!(state.get_mode(), AppMode::Workspace);
+
+    state.set_mode(AppMode::Import);
+    assert_eq!(state.get_mode(), AppMode::Import);
+}

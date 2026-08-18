@@ -123,3 +123,34 @@ fn test_overwrite_trusted_domain() {
         Some("https://new-domain.com".to_string())
     );
 }
+
+#[test]
+fn test_clear_trusted_domain() {
+    let state = NavigationState::default();
+    state.set_trusted_domain("https://cloud.passbolt.com".to_string());
+    state.clear_trusted_domain();
+    assert_eq!(state.get_trusted_domain(), None);
+}
+
+#[test]
+fn test_clear_trusted_domain_when_already_none() {
+    let state = NavigationState::default();
+    state.clear_trusted_domain();
+    assert_eq!(state.get_trusted_domain(), None);
+}
+
+#[test]
+fn test_default_isolation_schema_is_none() {
+    let state = NavigationState::default();
+    assert_eq!(state.get_isolation_schema(), None);
+}
+
+#[test]
+fn test_set_and_get_isolation_schema() {
+    let state = NavigationState::default();
+    state.set_isolation_schema("isolation-870dae28-abc".to_string());
+    assert_eq!(
+        state.get_isolation_schema(),
+        Some("isolation-870dae28-abc".to_string())
+    );
+}

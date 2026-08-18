@@ -29,3 +29,35 @@ fn test_set_rendered_ready() {
     state.set_rendered_ready(false);
     assert!(!state.is_rendered_ready());
 }
+
+#[test]
+fn test_set_background_page_loaded() {
+    let state = NavigationState::default();
+    state.set_background_page_loaded(true);
+    assert!(state.is_background_page_loaded());
+}
+
+#[test]
+fn test_set_rendered_page_loaded() {
+    let state = NavigationState::default();
+    state.set_rendered_page_loaded(true);
+    assert!(state.is_rendered_page_loaded());
+}
+
+#[test]
+fn test_reset_ready_flags_clears_all() {
+    let state = NavigationState::default();
+    state.set_background_ready(true);
+    state.set_rendered_ready(true);
+    state.set_background_page_loaded(true);
+    state.set_rendered_page_loaded(true);
+    state.set_mfa_active(true);
+
+    state.reset_ready_flags();
+
+    assert!(!state.is_background_ready());
+    assert!(!state.is_rendered_ready());
+    assert!(!state.is_background_page_loaded());
+    assert!(!state.is_rendered_page_loaded());
+    assert!(!state.is_mfa_active());
+}

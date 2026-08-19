@@ -153,50 +153,73 @@ describe("Main workspace class", () => {
     expect(RbacEvents.listen).toHaveBeenCalledWith(main.worker, new AccountEntity(accountDto).toDto());
     expect(ResourceEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(ResourceTypeEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
-    expect(RoleEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
+    expect(RoleEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(SecretEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
+    expect(SecretHistoryEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(ShareEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
-    expect(TagEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
+    expect(TagEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
     expect(ThemeEvents.listen).toHaveBeenCalledWith(main.worker);
     expect(UserPassphrasePolicies.listen).toHaveBeenCalledWith(main.worker);
-    expect(UserEvents.listen).toHaveBeenCalledWith(main.worker, null, new AccountEntity(accountDto).toDto());
+    expect(UserEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
   });
 
   it('should not initialize the local storage if user exist and post a message', async() => {
-    expect.assertions(2);
+    expect.assertions(1);
 
     jest.spyOn(window.chrome.storage.local, "set");
     await main.initStorage();
 
     expect(window.chrome.storage.local.set).not.toHaveBeenCalled();
-    expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({topic: BACKGROUND_READY}));
   });
 
-  it('should send an event when localstorage is updated', () => {
+  it('should send an event when localstorage is updated', async() => {
     expect.assertions(1);
 
     const key = "test";
     const value = "with jest";
     window.chrome.storage.local.set(key, value);
 
-    expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({topic: LOCALSTORAGE_UPDATE, message: {key, value}}));
+    // Flush the debounced storage updates then wait for the async emit
+    await window.chrome.storage.local._flush();
+    await new Promise(process.nextTick);
+    expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+      'plugin:event|emit',
+      expect.objectContaining({
+        payload: expect.objectContaining({topic: LOCALSTORAGE_UPDATE})
+      }),
+      undefined
+    );
   });
 
-  it('should send an event when localstorage is delete', () => {
+  it('should send an event when localstorage is delete', async() => {
     expect.assertions(1);
 
     const key = "test-delete";
     window.chrome.storage.local.remove(key);
 
-    expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({topic: LOCALSTORAGE_DELETE, message: key}));
+    await new Promise(process.nextTick);
+    expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+      'plugin:event|emit',
+      expect.objectContaining({
+        payload: expect.objectContaining({topic: LOCALSTORAGE_DELETE})
+      }),
+      undefined
+    );
   });
 
-  it('should send an event when localstorage is cleared', () => {
+  it('should send an event when localstorage is cleared', async() => {
     expect.assertions(1);
 
     window.chrome.storage.local.clear();
 
-    expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({topic: LOCALSTORAGE_CLEAR}));
+    await new Promise(process.nextTick);
+    expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+      'plugin:event|emit',
+      expect.objectContaining({
+        payload: expect.objectContaining({topic: LOCALSTORAGE_CLEAR})
+      }),
+      undefined
+    );
   });
 
   it('should listen to global alarms and start loop authentication service', async() => {

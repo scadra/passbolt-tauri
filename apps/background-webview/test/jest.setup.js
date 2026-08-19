@@ -1,4 +1,5 @@
 import "passbolt-browser-extension/test/mocks/mockJsDomPolyfill";
+import "./polyfill/tauriPolyfill"
 import "passbolt-browser-extension/test/mocks/mockCryptoKey";
 import MockNavigatorLocks from 'passbolt-browser-extension/test/mocks/mockNavigatorLocks';
 import "./polyfill/chromePolyfill"

@@ -167,17 +167,63 @@
     </testcase>
     <testcase classname="IPCHandler IPCHandler:request should request generates a requestId and adds it to the request parameters" name="IPCHandler IPCHandler:request should request generates a requestId and adds it to the request parameters" time="0.001">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:request should request resolve in case of status is success" name="IPCHandler IPCHandler:request should request resolve in case of status is success" time="0.001">
+    <testcase classname="IPCHandler IPCHandler:request should request resolve in case of status is success" name="IPCHandler IPCHandler:request should request resolve in case of status is success" time="0.009">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:request should request reject in case of status is error" name="IPCHandler IPCHandler:request should request reject in case of status is error" time="0">
+    <testcase classname="IPCHandler IPCHandler:request should request reject in case of status is error" name="IPCHandler IPCHandler:request should request reject in case of status is error" time="0.001">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:initListener should register a message topic listener on chrome.webview with initListener" name="IPCHandler IPCHandler:initListener should register a message topic listener on chrome.webview with initListener" time="0">
+    <testcase classname="IPCHandler IPCHandler:initListener should register a listener on rendered-ipc-forward via Tauri listen" name="IPCHandler IPCHandler:initListener should register a listener on rendered-ipc-forward via Tauri listen" time="0">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with correct arguments" name="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with correct arguments" time="0">
+    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with correct arguments" name="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with correct arguments" time="0.002">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" name="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" time="0">
+    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" name="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" time="0.001">
     </testcase>
     <testcase classname="IPCHandler IPCHandler:_addListener _addListener adds listener object to listeners" name="IPCHandler IPCHandler:_addListener _addListener adds listener object to listeners" time="0.001">
+    </testcase>
+  </testsuite>
+  <testsuite name="WebviewStorage" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.921" tests="22">
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should read a value from renderedStore" name="WebviewStorage WebviewStorage:getStorage should read a value from renderedStore" time="0.003">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should fall back to sessionStorage when renderedStore has no entry" name="WebviewStorage WebviewStorage:getStorage should fall back to sessionStorage when renderedStore has no entry" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should return null when neither renderedStore nor sessionStorage has the key" name="WebviewStorage WebviewStorage:getStorage should return null when neither renderedStore nor sessionStorage has the key" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should extract the first element when key is an array" name="WebviewStorage WebviewStorage:getStorage should extract the first element when key is an array" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should return raw value when JSON parsing fails" name="WebviewStorage WebviewStorage:getStorage should return raw value when JSON parsing fails" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should prioritize renderedStore over sessionStorage" name="WebviewStorage WebviewStorage:getStorage should prioritize renderedStore over sessionStorage" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:setStorage should write JSON-stringified value to renderedStore" name="WebviewStorage WebviewStorage:setStorage should write JSON-stringified value to renderedStore" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:setStorage should trigger storage event listeners when a listener is registered" name="WebviewStorage WebviewStorage:setStorage should trigger storage event listeners when a listener is registered" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:removeStorage should delete the key from renderedStore" name="WebviewStorage WebviewStorage:removeStorage should delete the key from renderedStore" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:removeStorage should trigger storage event with null newValue" name="WebviewStorage WebviewStorage:removeStorage should trigger storage event with null newValue" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:clearStorage should clear all entries from renderedStore" name="WebviewStorage WebviewStorage:clearStorage should clear all entries from renderedStore" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:clearStorage should not trigger listeners because key is null" name="WebviewStorage WebviewStorage:clearStorage should not trigger listeners because key is null" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.addListener should register a callback" name="WebviewStorage WebviewStorage:storage.onChanged.addListener should register a callback" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.addListener should not add the same callback twice" name="WebviewStorage WebviewStorage:storage.onChanged.addListener should not add the same callback twice" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.addListener should create a window storage event listener on first add" name="WebviewStorage WebviewStorage:storage.onChanged.addListener should create a window storage event listener on first add" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.addListener should not create a second window listener on subsequent adds" name="WebviewStorage WebviewStorage:storage.onChanged.addListener should not create a second window listener on subsequent adds" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.removeListener should remove a registered callback" name="WebviewStorage WebviewStorage:storage.onChanged.removeListener should remove a registered callback" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.removeListener should clean up the window storage listener when last callback removed" name="WebviewStorage WebviewStorage:storage.onChanged.removeListener should clean up the window storage listener when last callback removed" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.removeListener should not remove window listener if other callbacks remain" name="WebviewStorage WebviewStorage:storage.onChanged.removeListener should not remove window listener if other callbacks remain" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.removeListener should be a no-op for an unregistered callback" name="WebviewStorage WebviewStorage:storage.onChanged.removeListener should be a no-op for an unregistered callback" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged listener receives changes should receive parsed JSON newValue when storage event fires" name="WebviewStorage WebviewStorage:storage.onChanged listener receives changes should receive parsed JSON newValue when storage event fires" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged listener receives changes should receive raw newValue when JSON parsing fails" name="WebviewStorage WebviewStorage:storage.onChanged listener receives changes should receive raw newValue when JSON parsing fails" time="0">
     </testcase>
   </testsuite>
 </testsuites>

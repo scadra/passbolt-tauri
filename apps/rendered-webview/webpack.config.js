@@ -8,6 +8,7 @@ module.exports = {
     'rendered-workspace': './index-workspace.js',
     'rendered-auth': './index-auth.js',
     'rendered-import': './index-import.js',
+    'rendered-tray': './index-tray.js',
   },
   output: {
     path: path.resolve(__dirname, 'dist'),
@@ -72,13 +73,12 @@ module.exports = {
         { 
           from: 'node_modules/passbolt-styleguide/src/locales/**/*.json',
           to({ absoluteFilename }) {
-
-            // Extract the locale from the absoluteFilename
-            const locale = absoluteFilename.match(/node_modules\/passbolt-styleguide\/src\/locales\/([a-zA-Z-]+)\//)[1];
-            // Construct the new path using the extracted locale
-            const newPath = `locales/passbolt-${locale}/common.json`;
-            // Return the new path to avoid UWP to interpret it as a locale for the all apps and move the JS to UWP usage which we do not want
-            return newPath;
+            // The source pattern is `.../locales/<locale>/<file>.json`, so the
+            // locale is the immediate parent directory name. Using `path` makes
+            // the extraction work on POSIX (`/`) and Windows (`\`) without relying
+            // on a separator-specific regex.
+            const locale = path.basename(path.dirname(absoluteFilename));
+            return `locales/passbolt-${locale}/common.json`;
           },
         },        
         { from: 'node_modules/passbolt-styleguide/build/css/themes', to: 'themes'},
@@ -87,14 +87,19 @@ module.exports = {
     }),
     new ReplaceInFileWebpackPlugin([{
       dir: 'dist',
-      files: ['rendered-workspace.js', 'rendered-auth.js', 'rendered-import.js'],
+      files: ['rendered-workspace.js', 'rendered-auth.js', 'rendered-import.js', 'rendered-tray.js'],
+      // Use regex with /g flag — string `search` only replaces the first
+      // occurrence per file (String.prototype.replace semantics). The tray
+      // bundle has 113 `/webAccessibleResources/` URLs from the styleguide's
+      // ExtQuickAccess routes; without /g only one was rewritten and the
+      // mismatch broke route matching for `<Route path={SEARCH_VISIBLE_ROUTES}>`.
       rules: [
         {
-          search: '/webAccessibleResources/',
+          search: /\/webAccessibleResources\//g,
           replace: '/apps/rendered-webview/'
         },
         {
-          search: '/dist/locales/{{lng}}/',
+          search: /\/dist\/locales\/\{\{lng\}\}\//g,
           replace: '/apps/rendered-webview/dist/locales/passbolt-{{lng}}/'
         },
       ]

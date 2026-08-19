@@ -55,7 +55,6 @@ import {PermissionEvents} from 'passbolt-browser-extension/src/all/background_pa
 import {MetadataEvents} from './events/metadataEvents';
 import {FavoriteEvents} from './events/favoriteEvents';
 import {SecretHistoryEvents} from './events/secretHistoryEvents';
-import {ensureWorkspaceAccount, publishAccountData, waitForAccountKit} from './services/workspaceAccountService';
 
 /**
  * Represents the main workspace class that sets up an event listener for the `message` event.
@@ -69,12 +68,6 @@ export default class MainWorkspace {
    * @constructor
    */
   constructor() {
-    this.worker = {port: IPCHandler.getInstance()};
-    /*
-     * Listen for the account kit before anything is awaited: Rust sends it
-     * once, as soon as the IPC listener is ready.
-     */
-    this.accountKit = waitForAccountKit(this.worker.port);
     this.initWorkspace();
   }
 
@@ -83,8 +76,7 @@ export default class MainWorkspace {
    */
   async initWorkspace() {
     await this.initStorage();
-    await ensureWorkspaceAccount(this.worker, this.accountKit);
-    await publishAccountData();
+    this.worker = {port: IPCHandler.getInstance()};
 
     await this.listenToEvents();
     StartLoopAuthSessionCheckService.exec();
@@ -147,6 +139,20 @@ export default class MainWorkspace {
     PasswordPoliciesEvents.listen(this.worker, apiClientOptions, account);
     PermissionEvents.listen(this.worker, apiClientOptions, account);
     UserPassphrasePolicies.listen(this.worker);
+
+    /*
+     * Tray quick-access "Create new" calls `passbolt.quickaccess.prepare-resource`
+     * to pre-fill the form from the active browser tab. On desktop there is no
+     * tab — return an empty payload so `ResourceCreatePage.componentDidMount`
+     * proceeds to its defaults (generated secret, empty uri/username) instead
+     * of hanging on an unanswered `port.request`. The full extension handler
+     * (`QuickAccessEvents.listen`) depends on `BrowserTabService` which isn't
+     * available in our BG webview; stubbing it here is the minimum surface.
+     */
+    this.worker.port.on("passbolt.quickaccess.prepare-resource", requestId => {
+      this.worker.port.emit(requestId, "SUCCESS", { name: "", uris: [""], username: "", secret_clear: "" });
+    });
+
     this.worker.port.emit(BACKGROUND_READY);
   }
 }

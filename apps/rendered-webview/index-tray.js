@@ -127,3 +127,62 @@ class TrayErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
+
+export async function main() {
+  // Dedicated IPC channel for the tray popup. The main rendered webview uses
+  // 'rendered-ipc-*' (defaults). Sharing a channel caused every emit to fire
+  // both listeners → duplicated controllers (e.g. login stage2 → 409). See
+  // `tauri/architecture/04 - IPC Layer.md`.
+  const channel = new IPCHandler({
+    forwardEvent: 'tray-ipc-forward',
+    messageEvent: 'tray-ipc-message',
+    debugLabel: 'tray',
+  });
+
+  /*
+   * Wait for the inbound listener to be subscribed before signalling tray
+   * readiness, otherwise the localStorage drain Rust emits in response can
+   * fire before our listener exists and we'd boot with empty
+   * `_passbolt_data` → `ExtQuickAccess` crashes on `.config` access.
+   */
+  await channel.ready;
+
+  /*
+   * Register the BG-ready listener BEFORE emitting tray-ready, so we don't
+   * miss the signal if Rust answers immediately (which it does whenever BG
+   * was already ready before the popup loaded). Rust sends
+   * `passbolt.background.is-ready` either when both are ready (from
+   * `handle_background_ready`) or when the popup signals tray-ready while BG
+   * was already ready (from `handle_tray_ready`).
+   */
+  const bgReadyPromise = new Promise(resolve => {
+    channel.once('passbolt.background.is-ready', resolve);
+  });
+
+  await channel.emit('passbolt.tray.is-ready');
+
+  /*
+   * Block React mount until BG has registered its IPC listeners, otherwise
+   * `ExtQuickAccess` constructor fires `getAccount()` (and other context
+   * providers fire their requests) before BG's `AuthEvents`/`AccountEvents`
+   * are wired and the responses never arrive.
+   */
+  await bgReadyPromise;
+
+  const storage = new WebviewStorage().storage;
+  const domContainer = document.createElement("div");
+  document.body.appendChild(domContainer);
+  ReactDOM.render(
+    <TrayErrorBoundary>
+      <ExtQuickAccess
+        port={channel}
+        storage={storage}
+        bootstrapFeature="default"
+        detached={true}
+      />
+    </TrayErrorBoundary>,
+    domContainer,
+  );
+}
+
+main();

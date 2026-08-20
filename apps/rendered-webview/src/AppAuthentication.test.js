@@ -25,3 +25,28 @@ jest.mock('passbolt-styleguide/src/shared/context/AppContext/AppContext', () => 
     Consumer: ({children}) => children({}),
   },
 }));
+
+jest.mock('passbolt-styleguide/src/react-extension/components/Common/Internationalisation/TranslationProvider', () => ({
+  __esModule: true,
+  default: ({children}) => children,
+}));
+
+jest.mock('passbolt-styleguide/src/react-extension/contexts/Authentication/AuthenticationLoginContext', () => ({
+  __esModule: true,
+  default: ({children}) => children,
+}));
+
+jest.mock('passbolt-styleguide/src/react-extension/components/Common/Footer/Footer', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('./components/OrchestrateLoginBoxMain', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
+jest.mock('./components/RenderedWebview', () => ({
+  __esModule: true,
+  default: ({children}) => <div>{children}</div>,
+}));

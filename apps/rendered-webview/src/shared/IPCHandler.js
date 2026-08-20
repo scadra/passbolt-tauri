@@ -12,8 +12,8 @@
  * @since         0.0.1
  */
 
-import { listen, emit as tauriEmit } from '@tauri-apps/api/event';
-import { v4 as uuidv4 } from "uuid";
+import {listen, emit as tauriEmit} from '@tauri-apps/api/event';
+import {v4 as uuidv4} from "uuid";
 
 /**
  * In-memory store for the Rendered webview — fed by IPC sync from Background.
@@ -21,30 +21,23 @@ import { v4 as uuidv4 } from "uuid";
  */
 export const renderedStore = new Map();
 
-/**
- * Describe an IPC message by its shape and size, never by its content: it
- * may hold a passphrase, a private key or decrypted secrets.
- * @param {*} message
- * @returns {string}
- */
-function describeMessage(message) {
-  if (message === null || typeof message === "undefined") {
-    return String(message);
-  }
-  if (typeof message === "string") {
-    return `string(${message.length})`;
-  }
-  if (Array.isArray(message)) {
-    return `array(${message.length})`;
-  }
-  if (typeof message.body === "string") {
-    return `response(status ${message.status}, body ${message.body.length}B)`;
-  }
-  return `object(${Object.keys(message).length} keys)`;
-}
-
 class IPCHandler {
-  constructor() {
+  /**
+   * @param {object} [options]
+   * @param {string} [options.forwardEvent='rendered-ipc-forward'] Tauri event the listener subscribes to (Rust → webview).
+   * @param {string} [options.messageEvent='rendered-ipc-message'] Tauri event used to emit (webview → Rust).
+   * Defaults match the main rendered webview, so existing call sites
+   * (`new IPCHandler()`) keep working unchanged. The tray popup overrides
+   * both with the dedicated `tray-ipc-*` pair.
+   */
+  constructor({
+    forwardEvent = 'rendered-ipc-forward',
+    messageEvent = 'rendered-ipc-message',
+    debugLabel = 'rendered',
+  } = {}) {
+    this._forwardEvent = forwardEvent;
+    this._messageEvent = messageEvent;
+    this._debugLabel = debugLabel;
     this._listeners = {};
     this._eventListeners = new Map();
     this._pendingRequestIds = new Set();

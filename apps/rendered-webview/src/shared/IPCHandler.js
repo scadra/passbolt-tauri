@@ -218,7 +218,12 @@ class IPCHandler {
       ipc = requestArgs[0];
     }
 
-    await tauriEmit('rendered-ipc-message', ipc);
+    console.log(
+      `[IPC ${this._debugLabel}] >>> emit`,
+      ipc.topic, 'requestId:', ipc.requestId, 'status:', ipc.status
+    );
+
+    await tauriEmit(this._messageEvent, ipc);
   }
 
   _releaseRequestSlot(requestId) {
@@ -259,15 +264,6 @@ class IPCHandler {
 
       this.emit.apply(this, requestArgs);
     });
-  }
-
-  destroy() {
-    if (this._globalUnlisten) {
-      this._globalUnlisten();
-    }
-    this._eventListeners.forEach(unlisten => unlisten());
-    this._eventListeners.clear();
-    this._listeners = {};
   }
 }
 

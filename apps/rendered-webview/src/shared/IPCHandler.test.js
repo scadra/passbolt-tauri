@@ -13,16 +13,30 @@
  */
 
 import {buildMessage, errorTopic, requestId, successTopic, topic} from './IPCHander.test.data';
-import IPCHandler from './IPCHandler';
 
+const mockUnlisten = jest.fn();
+const mockTauriEmit = jest.fn();
+
+jest.mock('@tauri-apps/api/event', () => ({
+  listen: jest.fn(() => Promise.resolve(mockUnlisten)),
+  emit: (...args) => mockTauriEmit(...args),
+}));
+
+jest.mock('uuid', () => ({
+  v4: () => 'mock-uuid-1234',
+}));
+
+// Import after mocks are set up
+const {default: IPCHandler} = require('./IPCHandler');
 
 describe('IPCHandler', () => {
   let ipcHandler;
   const mockCallback = jest.fn();
 
-  beforeEach(() => {
-    window.chrome.webview.addEventListener = jest.fn();
+  beforeEach(async() => {
     ipcHandler = new IPCHandler();
+    // Wait for initListener async to complete
+    await new Promise(resolve => setTimeout(resolve, 0));
   });
 
   afterEach(() => {
@@ -56,25 +70,24 @@ describe('IPCHandler', () => {
   });
 
   describe("IPCHandler:emit", () => {
-    it('should emit function sends message via postMessage', async() => {
+    it('should emit via tauriEmit with correct IPC payload', async() => {
       expect.assertions(1);
 
       await ipcHandler.emit(topic, successTopic.status, successTopic.message);
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify(successTopic));
+      expect(mockTauriEmit).toHaveBeenCalledWith('rendered-ipc-message', successTopic);
     });
-
 
     it('should correctly form ipc for topic and message', async() => {
       expect.assertions(1);
 
       await ipcHandler.emit(topic, successTopic.message);
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({
+      expect(mockTauriEmit).toHaveBeenCalledWith('rendered-ipc-message', {
         topic: topic,
         status: null,
         message: successTopic.message,
-      }));
+      });
     });
 
     it('should pass the raw requestArgs if the first argument is not a string', async() => {
@@ -83,7 +96,7 @@ describe('IPCHandler', () => {
       const data = {some: 'data'};
       await ipcHandler.emit(data);
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify(data));
+      expect(mockTauriEmit).toHaveBeenCalledWith('rendered-ipc-message', data);
     });
 
     it('should correctly form ipc for topic and SUCCESS status', async() => {

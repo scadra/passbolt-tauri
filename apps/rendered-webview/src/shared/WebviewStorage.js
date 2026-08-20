@@ -12,7 +12,7 @@
  * @since         0.0.1
  */
 
-import { renderedStore } from "./IPCHandler";
+import {renderedStore} from "./IPCHandler";
 
 /**
  * Storage abstraction for the Rendered webview.

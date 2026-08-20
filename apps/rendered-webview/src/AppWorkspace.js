@@ -66,42 +66,10 @@ import RoleContextProvider from "passbolt-styleguide/src/react-extension/context
  * The passbolt application served by the desktop.
  */
 class AppWorkspace extends Component {
-  constructor(props) {
-    super(props);
-    this.state = {hasPassboltData: false};
-    this.handleStorageChange = this.handleStorageChange.bind(this);
-  }
-
-  componentDidMount() {
-    this.waitForPassboltData();
-  }
-
-  componentWillUnmount() {
-    window.removeEventListener("storage", this.handleStorageChange);
-  }
-
   /**
-   * Wait for the account data before mounting the application: the app
-   * context reads it as it mounts. A copy is normally kept across the
-   * navigation from the auth mode. When it is lost, the background sends the
-   * data again and Rust holds it until this webview says it is ready, so say
-   * it now instead of after the first resources, which never come without it.
-   * @returns {Promise<void>}
+   * Wait passbolt data to be send to rendered webview
    */
-  async waitForPassboltData() {
-    window.addEventListener("storage", this.handleStorageChange);
-    if (await this.hasPassboltData()) {
-      this.handlePassboltDataReady();
-      return;
-    }
-    this.props.port.emit("passbolt.rendered.is-ready");
-  }
-
-  /**
-   * Whether the account data is in the storage.
-   * @returns {Promise<boolean>}
-   */
-  async hasPassboltData() {
+  async isReady() {
     const storageData = await this.props.storage.local.get(["_passbolt_data"]);
     return Boolean(storageData?._passbolt_data);
   }

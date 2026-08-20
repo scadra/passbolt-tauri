@@ -63,8 +63,10 @@ class RenderedWebview extends React.Component {
   handleLocalStorageUpdate(data) {
     try {
       const {key, value} = data;
-      // _handleEarlyStorageSync in IPCHandler already wrote to the store.
-      // We still dispatch the StorageEvent for React components listening.
+      /*
+       * _handleEarlyStorageSync in IPCHandler already wrote to the store.
+       * We still dispatch the StorageEvent for React components listening.
+       */
 
       if (key === "resources" && !this.state.isReady) {
         this.props.port.request("passbolt.rendered.is-ready");
@@ -87,7 +89,7 @@ class RenderedWebview extends React.Component {
    * handle the localstorage deletion
    * @param {object} data
    */
-  handleLocalStorageDelete(data) {
+  handleLocalStorageDelete() {
     // No-op — early sync in IPCHandler handles the renderedStore
   }
 

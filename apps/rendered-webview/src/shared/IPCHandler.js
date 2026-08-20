@@ -44,18 +44,26 @@ class IPCHandler {
     this._activeRequests = 0;
     this._maxConcurrentRequests = 1;
     this._requestQueue = [];
-    this.initListener();
+    /*
+     * Resolved once `listen()` has actually subscribed to the forward
+     * channel. Callers that need to guarantee no inbound events are missed
+     * (e.g. the tray popup before signalling `passbolt.tray.is-ready`) can
+     * `await channel.ready` before emitting their handshake.
+     */
+    this.ready = this.initListener();
   }
 
   async initListener() {
-    const unlisten = await listen('rendered-ipc-forward', (event) => {
+    const unlisten = await listen(this._forwardEvent, event => {
       this._onMessage(event);
     });
     this._globalUnlisten = unlisten;
 
-    // Clean up the Tauri event listener on page unload (mode transitions).
-    // Without this, the old listener leaks when the page reloads for
-    // import→auth→workspace transitions, causing duplicate handlers.
+    /*
+     * Clean up the Tauri event listener on page unload (mode transitions).
+     * Without this, the old listener leaks when the page reloads for
+     * import→auth→workspace transitions, causing duplicate handlers.
+     */
     window.addEventListener('beforeunload', () => {
       this.destroy();
     });
@@ -79,11 +87,18 @@ class IPCHandler {
   _onMessage(event) {
     const eventData = event.payload;
     const eventName = eventData.topic ? eventData.topic : eventData.requestId;
-    console.log('[Rendered IPC] Received event:', eventName, 'message:', describeMessage(eventData.message), 'hasListeners:', Array.isArray(this._listeners[eventName]));
+    console.log(
+      `[IPC ${this._debugLabel}] <<< receive`, eventName,
+      'hasListeners:', Array.isArray(this._listeners[eventName]),
+      'status:', eventData.status,
+      'message:', eventData.message
+    );
 
-    // Write localStorage updates to sessionStorage immediately, BEFORE checking
-    // for listeners. This ensures the store is populated even if the
-    // RenderedWebview component hasn't mounted yet (timing fix for _passbolt_data).
+    /*
+     * Write localStorage updates to sessionStorage immediately, BEFORE checking
+     * for listeners. This ensures the store is populated even if the
+     * RenderedWebview component hasn't mounted yet (timing fix for _passbolt_data).
+     */
     this._handleEarlyStorageSync(eventData);
 
     if (Array.isArray(this._listeners[eventName])) {
@@ -137,8 +152,10 @@ class IPCHandler {
       const {key, value} = eventData.message;
       if (key) {
         renderedStore.set(key, value);
-        // _passbolt_data must survive page navigation (auth → workspace, MFA → workspace).
-        // sessionStorage persists within the same webview session.
+        /*
+         * _passbolt_data must survive page navigation (auth → workspace, MFA → workspace).
+         * sessionStorage persists within the same webview session.
+         */
         if (key === '_passbolt_data') {
           try { sessionStorage.setItem(key, value); } catch {}
         }

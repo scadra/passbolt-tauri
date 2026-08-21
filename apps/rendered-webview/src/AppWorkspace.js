@@ -163,66 +163,39 @@ class AppWorkspace extends Component {
                                                           <div id="app" className="app ready" tabIndex="1000">
                                                             <DisplayUserWorkspace />
                                                           </div>
-                                                          </ResizableSidebarContextProvider>
-                                                        </DragContextProvider>
-                                                      </ResourcePasswordGeneratorContextProvider>
-                                                      </SecretRevisionsSettingsContextProvider>
-                                                    </ResourceTypesLocalStorageContextProvider>
-                                                  </MetadataTypesSettingsLocalStorageContextProvider>
-                                                </ResourceWorkspaceContextProvider>
-                                                </ExportPoliciesSettingsContextProvider>
-                                              </PasswordExpirySettingsContextProvider>
-                                            </Route>
-                                            {/* Users workspace */}
-                                            <Route path={[
-                                              "/app/groups/view/:selectedGroupId",
-                                              "/app/groups/edit/:selectedGroupId",
-                                              "/app/users/view/:selectedUserId",
-                                              "/app/users"
-                                            ]}>
-                                              <UserWorkspaceContextProvider>
-                                                <ManageDialogs />
-                                                <ManageWorkflows />
-                                                <ManageContextualMenu />
-                                                <DragContextProvider>
-                                                  <ResizableSidebarContextProvider>
-                                                  <div id="container" className="page user">
-                                                    <div id="app" className="app ready" tabIndex="1000">
-                                                      <DisplayUserWorkspace />
-                                                    </div>
-                                                  </div>
-                                                  </ResizableSidebarContextProvider>
-                                                </DragContextProvider>
-                                              </UserWorkspaceContextProvider>
-                                            </Route>
-                                            {/* User settings workspace */}
-                                            <Route path={"/app/settings"}>
-                                              <UserSettingsContextProvider>
-                                                <UserPassphrasePoliciesContextProvider>
-                                                  <ManageDialogs />
-                                                  <ManageAnnouncements />
-                                                  <div id="container" className="page settings">
-                                                    <div id="app" className="app ready" tabIndex="1000">
-                                                      <DisplayUserSettingsWorkspace />
-                                                    </div>
-                                                  </div>
-                                                </UserPassphrasePoliciesContextProvider>
-                                              </UserSettingsContextProvider>
-                                            </Route>
-                                            {/* Fallback */}
-                                            <Route path="/">
-                                              <HandleRouteFallback />
-                                            </Route>
-                                          </Switch>
-                                        </NavigationContextProvider>
-                                      </Router>
-                                    </ProgressContextProvider>
-                                  </LoadingContextProvider>
-                                  </RoleContextProvider>
-                                </ContextualMenuContextProvider>
-                              </AnnouncementContextProvider>
-                            </DialogContextProvider>
-                          </ManagedClipboardServiceProvider>
+                                                        </div>
+                                                      </ResizableSidebarContextProvider>
+                                                    </DragContextProvider>
+                                                  </UserWorkspaceContextProvider>
+                                                </Route>
+                                                {/* User settings workspace */}
+                                                <Route path={"/app/settings"}>
+                                                  <UserSettingsContextProvider>
+                                                    <UserPassphrasePoliciesContextProvider>
+                                                      <ManageDialogs />
+                                                      <ManageAnnouncements />
+                                                      <div id="container" className="page settings">
+                                                        <div id="app" className="app ready" tabIndex="1000">
+                                                          <DisplayUserSettingsWorkspace />
+                                                        </div>
+                                                      </div>
+                                                    </UserPassphrasePoliciesContextProvider>
+                                                  </UserSettingsContextProvider>
+                                                </Route>
+                                                {/* Fallback */}
+                                                <Route path="/">
+                                                  <HandleRouteFallback />
+                                                </Route>
+                                              </Switch>
+                                            </NavigationContextProvider>
+                                          </Router>
+                                        </ProgressContextProvider>
+                                      </LoadingContextProvider>
+                                    </RoleContextProvider>
+                                  </ContextualMenuContextProvider>
+                                </AnnouncementContextProvider>
+                              </DialogContextProvider>
+                            </ManagedClipboardServiceProvider>
                           </ActionFeedbackContextProvider>
                         </MfaContextProvider>
                       </WorkflowContextProvider>

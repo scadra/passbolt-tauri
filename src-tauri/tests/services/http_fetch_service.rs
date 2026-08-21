@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use passbolt::services::http_fetch_service::{
-    classify_origin, forwardable_headers, session_cookie_header, RequestOrigin,
+    classify_origin, forwardable_headers, harvest_cookies, session_cookie_header, RequestOrigin,
 };
 use passbolt::state::cookie_state::CookieState;
 
@@ -87,6 +87,25 @@ fn test_credential_headers_are_not_forwarded_to_pwnedpasswords() {
     let forwarded = forwardable_headers(RequestOrigin::PwnedPasswords, &request_headers);
     assert_eq!(forwarded.len(), 1);
     assert_eq!(forwarded[0].0, "Accept");
+}
+
+#[test]
+fn test_cookies_of_the_trusted_domain_are_stored() {
+    let cookies = CookieState::default();
+    let set_cookie = ["passbolt_session=abc; path=/; HttpOnly", "csrfToken=def; path=/"];
+    harvest_cookies(RequestOrigin::Trusted, set_cookie.into_iter(), &cookies);
+    assert_eq!(cookies.get_cookie("passbolt_session"), Some("abc".to_string()));
+    assert_eq!(cookies.get_cookie("csrfToken"), Some("def".to_string()));
+}
+
+#[test]
+fn test_cookies_of_pwnedpasswords_are_ignored() {
+    let cookies = CookieState::default();
+    cookies.set_cookie("passbolt_session", "abc");
+    let set_cookie = ["passbolt_session=forged; path=/", "tracker=1"];
+    harvest_cookies(RequestOrigin::PwnedPasswords, set_cookie.into_iter(), &cookies);
+    assert_eq!(cookies.get_cookie("passbolt_session"), Some("abc".to_string()));
+    assert_eq!(cookies.get_cookie("tracker"), None);
 }
 
 #[test]

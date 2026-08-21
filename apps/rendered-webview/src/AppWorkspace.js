@@ -103,38 +103,65 @@ class AppWorkspace extends Component {
                                           { /* Action Feedback Management */}
                                           <DisplayActionFeedbacks />
 
-                                      { /* Dialogs Management */}
-                                      <HandleFolderMoveStrategyEvents />
-                                      <HandleProgressEvents />
-                                      <HandleSessionExpired />
-                                      <HandlePassphraseEntryEvents/>
+                                          { /* Dialogs Management */}
+                                          <HandleFolderMoveStrategyEvents />
+                                          <HandleProgressEvents />
+                                          <HandleSessionExpired />
+                                          <HandlePassphraseEntryEvents/>
 
-                                      <Router>
-                                        <NavigationContextProvider>
-                                          <Switch>
-                                            {/* Passwords workspace */}
-                                            <Route path={[
-                                              "/app/folders/view/:filterByFolderId",
-                                              "/app/passwords/view/:selectedResourceId",
-                                              "/app/passwords",
-                                            ]}>
-                                              <PasswordExpirySettingsContextProvider>
-                                                <ExportPoliciesSettingsContextProvider>
-                                                <ResourceWorkspaceContextProvider>
-                                                  <MetadataTypesSettingsLocalStorageContextProvider>
-                                                    <ResourceTypesLocalStorageContextProvider>
-                                                      <SecretRevisionsSettingsContextProvider>
-                                                      <ResourcePasswordGeneratorContextProvider>
-                                                        <ManageDialogs />
-                                                        <ManageWorkflows />
-                                                        <ManageContextualMenu />
-                                                        <DragContextProvider>
-                                                          <ResizableSidebarContextProvider>
-                                                          <div id="container" className="page password">
-                                                            <div id="app" className="app ready" tabIndex="1000">
-                                                              <ResourcesWebviewContext />
-                                                              <DisplayResourcesWorkspace onMenuItemClick={this.handleWorkspaceSelect} />
-                                                            </div>
+                                          <Router>
+                                            <NavigationContextProvider>
+                                              <Switch>
+                                                {/* Passwords workspace */}
+                                                <Route path={[
+                                                  "/app/folders/view/:filterByFolderId",
+                                                  "/app/passwords/view/:selectedResourceId",
+                                                  "/app/passwords",
+                                                ]}>
+                                                  <PasswordExpirySettingsContextProvider>
+                                                    <ExportPoliciesSettingsContextProvider>
+                                                      <ResourceWorkspaceContextProvider>
+                                                        <MetadataTypesSettingsLocalStorageContextProvider>
+                                                          <ResourceTypesLocalStorageContextProvider>
+                                                            <SecretRevisionsSettingsContextProvider>
+                                                              <ResourcePasswordGeneratorContextProvider>
+                                                                <ManageDialogs />
+                                                                <ManageWorkflows />
+                                                                <ManageContextualMenu />
+                                                                <DragContextProvider>
+                                                                  <ResizableSidebarContextProvider>
+                                                                    <div id="container" className="page password">
+                                                                      <div id="app" className="app ready" tabIndex="1000">
+                                                                        <ResourcesWebviewContext />
+                                                                        <DisplayResourcesWorkspace onMenuItemClick={this.handleWorkspaceSelect} />
+                                                                      </div>
+                                                                    </div>
+                                                                  </ResizableSidebarContextProvider>
+                                                                </DragContextProvider>
+                                                              </ResourcePasswordGeneratorContextProvider>
+                                                            </SecretRevisionsSettingsContextProvider>
+                                                          </ResourceTypesLocalStorageContextProvider>
+                                                        </MetadataTypesSettingsLocalStorageContextProvider>
+                                                      </ResourceWorkspaceContextProvider>
+                                                    </ExportPoliciesSettingsContextProvider>
+                                                  </PasswordExpirySettingsContextProvider>
+                                                </Route>
+                                                {/* Users workspace */}
+                                                <Route path={[
+                                                  "/app/groups/view/:selectedGroupId",
+                                                  "/app/groups/edit/:selectedGroupId",
+                                                  "/app/users/view/:selectedUserId",
+                                                  "/app/users"
+                                                ]}>
+                                                  <UserWorkspaceContextProvider>
+                                                    <ManageDialogs />
+                                                    <ManageWorkflows />
+                                                    <ManageContextualMenu />
+                                                    <DragContextProvider>
+                                                      <ResizableSidebarContextProvider>
+                                                        <div id="container" className="page user">
+                                                          <div id="app" className="app ready" tabIndex="1000">
+                                                            <DisplayUserWorkspace />
                                                           </div>
                                                           </ResizableSidebarContextProvider>
                                                         </DragContextProvider>

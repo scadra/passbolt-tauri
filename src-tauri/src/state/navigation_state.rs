@@ -25,6 +25,9 @@ pub struct NavigationState {
     tray_uuid: RwLock<String>,
     /// Whether the MFA verification flow is active (Rendered navigated to external domain).
     mfa_active: RwLock<bool>,
+    /// An account was imported in this run and has not signed in yet.
+    /// Only then may a failed sign-in remove the account from the keyring.
+    import_pending: RwLock<bool>,
 }
 
 impl Default for NavigationState {
@@ -42,6 +45,7 @@ impl Default for NavigationState {
             rendered_uuid: RwLock::new(uuid::Uuid::new_v4().to_string()),
             tray_uuid: RwLock::new(uuid::Uuid::new_v4().to_string()),
             mfa_active: RwLock::new(false),
+            import_pending: RwLock::new(false),
         }
     }
 }
@@ -164,5 +168,15 @@ impl NavigationState {
 
     pub fn is_mfa_active(&self) -> bool {
         *self.mfa_active.read()
+    }
+
+    // --- Import ---
+
+    pub fn set_import_pending(&self, pending: bool) {
+        *self.import_pending.write() = pending;
+    }
+
+    pub fn is_import_pending(&self) -> bool {
+        *self.import_pending.read()
     }
 }

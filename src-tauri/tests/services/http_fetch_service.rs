@@ -1,4 +1,5 @@
-use passbolt::services::http_fetch_service::{classify_origin, RequestOrigin};
+use passbolt::services::http_fetch_service::{classify_origin, session_cookie_header, RequestOrigin};
+use passbolt::state::cookie_state::CookieState;
 
 const TRUSTED: &str = "https://passbolt.example.com";
 
@@ -37,6 +38,24 @@ fn test_classify_lookalike_host_is_refused() {
         classify_origin("https://passbolt.example.com.attacker.example/", Some(TRUSTED)),
         None
     );
+}
+
+#[test]
+fn test_session_cookies_go_to_the_trusted_domain() {
+    let cookies = CookieState::default();
+    cookies.set_cookie("passbolt_session", "abc");
+    assert_eq!(
+        session_cookie_header(RequestOrigin::Trusted, &cookies),
+        Some("passbolt_session=abc".to_string())
+    );
+}
+
+#[test]
+fn test_session_cookies_never_go_to_pwnedpasswords() {
+    let cookies = CookieState::default();
+    cookies.set_cookie("passbolt_session", "abc");
+    cookies.set_cookie("csrfToken", "def");
+    assert_eq!(session_cookie_header(RequestOrigin::PwnedPasswords, &cookies), None);
 }
 
 #[test]

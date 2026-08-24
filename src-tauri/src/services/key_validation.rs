@@ -156,3 +156,32 @@ pub fn dearmor(armored: &str, kind: ArmorKind) -> Result<Zeroizing<Vec<u8>>, Key
         .map(Zeroizing::new)
         .map_err(|_error| KeyCheckError::InvalidBase64)
 }
+
+/// An OpenPGP packet: its tag and its body.
+struct Packet<'a> {
+    tag: u8,
+    body: &'a [u8],
+}
+
+/// Read the first packet of a binary key block.
+fn first_packet(bytes: &[u8]) -> Result<Packet<'_>, KeyCheckError> {
+    let (&header, rest) = bytes
+        .split_first()
+        .ok_or(KeyCheckError::MalformedPacket("empty block"))?;
+    if header & 0x80 == 0 {
+        return Err(KeyCheckError::MalformedPacket("not a packet header"));
+    }
+
+    let (tag, length, rest) = if header & 0x40 != 0 {
+        let (length, rest) = new_format_length(rest)?;
+        (header & 0x3f, length, rest)
+    } else {
+        let (length, rest) = old_format_length(header & 0x03, rest)?;
+        ((header >> 2) & 0x0f, length, rest)
+    };
+
+    let body = rest
+        .get(..length)
+        .ok_or(KeyCheckError::MalformedPacket("truncated packet"))?;
+    Ok(Packet { tag, body })
+}

@@ -77,3 +77,29 @@ pub struct PrimaryKey {
     /// a public key.
     pub is_encrypted: bool,
 }
+
+/// Read the primary key of an armored key block.
+pub fn primary_key(armored: &str, kind: ArmorKind) -> Result<PrimaryKey, KeyCheckError> {
+    let bytes = dearmor(armored, kind)?;
+    let packet = first_packet(&bytes)?;
+    if packet.tag != kind.packet_tag() {
+        return Err(KeyCheckError::UnexpectedPacket(kind.packet_name()));
+    }
+
+    let public_length = public_part_length(packet.body)?;
+    let public_part = packet.body[..public_length].to_vec();
+    let is_encrypted = match kind {
+        ArmorKind::PublicKey => false,
+        ArmorKind::PrivateKey => {
+            // The secret part starts with the S2K usage octet: 0 means the
+            // secret key material follows in the clear.
+            let s2k_usage = *packet
+                .body
+                .get(public_length)
+                .ok_or(KeyCheckError::MalformedPacket("missing secret key part"))?;
+            s2k_usage != 0
+        }
+    };
+
+    Ok(PrimaryKey { public_part, is_encrypted })
+}

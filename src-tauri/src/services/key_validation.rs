@@ -42,3 +42,38 @@ impl ArmorKind {
         }
     }
 }
+
+/// Why a key block was refused.
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum KeyCheckError {
+    #[error("the armored block is larger than {MAX_ARMORED_LENGTH} bytes")]
+    TooLarge,
+    #[error("not an armored OpenPGP {0}")]
+    NotArmored(&'static str),
+    #[error("the armored block is not valid base64")]
+    InvalidBase64,
+    #[error("malformed OpenPGP packet: {0}")]
+    MalformedPacket(&'static str),
+    #[error("the block does not start with a {0} packet")]
+    UnexpectedPacket(&'static str),
+    #[error("unsupported key version {0}")]
+    UnsupportedVersion(u8),
+    #[error("unsupported public key algorithm {0}")]
+    UnsupportedAlgorithm(u8),
+    #[error("the private key is not protected by a passphrase")]
+    NotEncrypted,
+    #[error("the private key is not the key of the account")]
+    DifferentKey,
+}
+
+/// The primary key of a key block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrimaryKey {
+    /// The public part of the primary key packet: version, creation time,
+    /// algorithm and key material. It is what the fingerprint is computed
+    /// over, so two blocks hold the same primary key when these bytes match.
+    pub public_part: Vec<u8>,
+    /// Whether the secret part is protected by a passphrase. Always false for
+    /// a public key.
+    pub is_encrypted: bool,
+}

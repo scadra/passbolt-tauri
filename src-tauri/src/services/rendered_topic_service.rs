@@ -36,9 +36,11 @@ impl RenderedTopicService {
         ipc: IpcMessage,
         origin: WebviewOrigin,
     ) {
-        if !self.allowed_topics.is_allowed(&ipc.topic) {
+        // Rendered and the tray popup get the same restrictions: a reserved
+        // topic is one only Rust or Background may emit.
+        if !self.allowed_topics.is_allowed_from_rendered(&ipc.topic) {
             warn!(
-                "[RenderedTopic] DROP unknown topic={} origin={:?} requestId={:?}",
+                "[RenderedTopic] DROP topic not allowed from Rendered or Tray topic={} origin={:?} requestId={:?}",
                 ipc.topic, origin, ipc.request_id
             );
             return;

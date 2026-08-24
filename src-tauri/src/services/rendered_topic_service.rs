@@ -36,6 +36,19 @@ impl RenderedTopicService {
         ipc: IpcMessage,
         origin: WebviewOrigin,
     ) {
+        // The answer of Rendered to a request of Background (a passphrase prompt,
+        // a move strategy): its topic is the request ID. It goes back to
+        // Background only if Background is waiting for that answer. Background
+        // sends these prompts to Rendered only, so the tray popup may not answer.
+        if origin == WebviewOrigin::Rendered
+            && is_valid_uuid(&ipc.topic)
+            && state.ipc.proceed_background_request_id(&ipc.topic)
+        {
+            debug!("[RenderedTopic] Answer to a Background request: {}", ipc.topic);
+            handlers::forward_to_background(app, &ipc);
+            return;
+        }
+
         // Rendered and the tray popup get the same restrictions: a reserved
         // topic is one only Rust or Background may emit.
         if !self.allowed_topics.is_allowed_from_rendered(&ipc.topic) {

@@ -185,3 +185,34 @@ fn first_packet(bytes: &[u8]) -> Result<Packet<'_>, KeyCheckError> {
         .ok_or(KeyCheckError::MalformedPacket("truncated packet"))?;
     Ok(Packet { tag, body })
 }
+
+/// The body length of a new format packet, and what follows it.
+fn new_format_length(bytes: &[u8]) -> Result<(usize, &[u8]), KeyCheckError> {
+    match bytes {
+        [first, rest @ ..] if *first < 192 => Ok((usize::from(*first), rest)),
+        [first, second, rest @ ..] if *first < 224 => {
+            Ok((((usize::from(*first) - 192) << 8) + usize::from(*second) + 192, rest))
+        }
+        [255, first, second, third, fourth, rest @ ..] => {
+            Ok((u32::from_be_bytes([*first, *second, *third, *fourth]) as usize, rest))
+        }
+        [first, ..] if *first >= 224 && *first < 255 => {
+            Err(KeyCheckError::MalformedPacket("partial length in a key packet"))
+        }
+        _ => Err(KeyCheckError::MalformedPacket("truncated packet length")),
+    }
+}
+
+/// The body length of an old format packet, and what follows it.
+fn old_format_length(length_type: u8, bytes: &[u8]) -> Result<(usize, &[u8]), KeyCheckError> {
+    let truncated = KeyCheckError::MalformedPacket("truncated packet length");
+    match (length_type, bytes) {
+        (0, [first, rest @ ..]) => Ok((usize::from(*first), rest)),
+        (1, [first, second, rest @ ..]) => Ok((usize::from(u16::from_be_bytes([*first, *second])), rest)),
+        (2, [first, second, third, fourth, rest @ ..]) => {
+            Ok((u32::from_be_bytes([*first, *second, *third, *fourth]) as usize, rest))
+        }
+        (3, _) => Err(KeyCheckError::MalformedPacket("indeterminate length in a key packet")),
+        _ => Err(truncated),
+    }
+}

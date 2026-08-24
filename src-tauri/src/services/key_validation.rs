@@ -103,3 +103,56 @@ pub fn primary_key(armored: &str, kind: ArmorKind) -> Result<PrimaryKey, KeyChec
 
     Ok(PrimaryKey { public_part, is_encrypted })
 }
+
+/// Decode the base64 body of an armored block of the given kind.
+///
+/// Armor headers and the CRC-24 checksum line are skipped; the checksum is
+/// not verified. The decoded bytes may hold secret key material, so they are
+/// wiped when dropped.
+pub fn dearmor(armored: &str, kind: ArmorKind) -> Result<Zeroizing<Vec<u8>>, KeyCheckError> {
+    if armored.len() > MAX_ARMORED_LENGTH {
+        return Err(KeyCheckError::TooLarge);
+    }
+
+    let begin = format!("-----BEGIN PGP {}-----", kind.label());
+    let end = format!("-----END PGP {}-----", kind.label());
+    let mut lines = armored.lines().map(str::trim);
+    if !lines.by_ref().any(|line| line == begin) {
+        return Err(KeyCheckError::NotArmored(kind.label()));
+    }
+
+    let mut body = Zeroizing::new(String::new());
+    let mut in_headers = true;
+    let mut has_ended = false;
+    for line in lines {
+        if line == end {
+            has_ended = true;
+            break;
+        }
+        if in_headers {
+            if line.is_empty() {
+                in_headers = false;
+                continue;
+            }
+            // An armor header such as "Version: …"; base64 has no colon.
+            if line.contains(':') {
+                continue;
+            }
+            // No header and no blank line: the body starts here.
+            in_headers = false;
+        }
+        // The CRC-24 checksum; a base64 line never starts with '='.
+        if line.starts_with('=') {
+            continue;
+        }
+        body.push_str(line);
+    }
+    if !has_ended {
+        return Err(KeyCheckError::NotArmored(kind.label()));
+    }
+
+    base64::engine::general_purpose::STANDARD
+        .decode(body.as_bytes())
+        .map(Zeroizing::new)
+        .map_err(|_error| KeyCheckError::InvalidBase64)
+}

@@ -120,3 +120,35 @@ fn test_reads_a_two_octet_new_format_length() {
 
     assert_eq!(key.public_part, public_part);
 }
+
+#[test]
+fn test_reads_a_version_6_key_without_knowing_its_algorithm() {
+    let mut public_part = vec![6, 0x66, 0x00, 0x00, 0x00, 30, 0x00, 0x00, 0x00, 0x05];
+    public_part.extend([0x22; 5]);
+    let armored = armor(ArmorKind::PrivateKey, &secret_key_packet(&public_part, 253));
+
+    let key = primary_key(&armored, ArmorKind::PrivateKey).unwrap();
+
+    assert_eq!(key.public_part, public_part);
+    assert!(key.is_encrypted);
+}
+
+#[test]
+fn test_accepts_crlf_line_endings_and_no_armor_header() {
+    let bytes = packet(6, &rsa_public_part(0xc1));
+    let armored = armor(ArmorKind::PublicKey, &bytes)
+        .replace("Comment: test key\n\n", "")
+        .replace('\n', "\r\n");
+
+    assert!(primary_key(&armored, ArmorKind::PublicKey).is_ok());
+}
+
+#[test]
+fn test_refuses_a_block_of_the_other_kind() {
+    let armored = armor(ArmorKind::PublicKey, &packet(6, &rsa_public_part(0xc1)));
+
+    assert_eq!(
+        primary_key(&armored, ArmorKind::PrivateKey),
+        Err(KeyCheckError::NotArmored("PRIVATE KEY BLOCK"))
+    );
+}

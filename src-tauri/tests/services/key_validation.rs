@@ -215,3 +215,33 @@ fn test_refuses_a_partial_length() {
         Err(KeyCheckError::MalformedPacket("partial length in a key packet"))
     );
 }
+
+#[test]
+fn test_refuses_an_unknown_algorithm() {
+    let public_part = [4, 0x66, 0x00, 0x00, 0x00, 99, 0x00];
+
+    assert_eq!(
+        primary_key(&armor(ArmorKind::PublicKey, &packet(6, &public_part)), ArmorKind::PublicKey),
+        Err(KeyCheckError::UnsupportedAlgorithm(99))
+    );
+}
+
+#[test]
+fn test_refuses_an_unknown_version() {
+    let public_part = [3, 0x66, 0x00, 0x00, 0x00, 1];
+
+    assert_eq!(
+        primary_key(&armor(ArmorKind::PublicKey, &packet(6, &public_part)), ArmorKind::PublicKey),
+        Err(KeyCheckError::UnsupportedVersion(3))
+    );
+}
+
+#[test]
+fn test_refuses_an_oversized_block() {
+    let armored = "A".repeat(MAX_ARMORED_LENGTH + 1);
+
+    assert_eq!(
+        primary_key(&armored, ArmorKind::PublicKey),
+        Err(KeyCheckError::TooLarge)
+    );
+}

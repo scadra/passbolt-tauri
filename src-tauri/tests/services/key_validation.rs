@@ -183,3 +183,35 @@ fn test_refuses_invalid_base64() {
         Err(KeyCheckError::InvalidBase64)
     );
 }
+
+#[test]
+fn test_refuses_a_truncated_packet() {
+    let mut bytes = packet(6, &rsa_public_part(0xc1));
+    bytes.truncate(bytes.len() - 10);
+
+    assert_eq!(
+        primary_key(&armor(ArmorKind::PublicKey, &bytes), ArmorKind::PublicKey),
+        Err(KeyCheckError::MalformedPacket("truncated packet"))
+    );
+}
+
+#[test]
+fn test_refuses_truncated_key_material() {
+    let mut public_part = rsa_public_part(0xc1);
+    public_part.truncate(public_part.len() - 2);
+
+    assert_eq!(
+        primary_key(&armor(ArmorKind::PublicKey, &packet(6, &public_part)), ArmorKind::PublicKey),
+        Err(KeyCheckError::MalformedPacket("truncated key material"))
+    );
+}
+
+#[test]
+fn test_refuses_a_partial_length() {
+    let bytes = [0xc6, 0xe0, 0x04];
+
+    assert_eq!(
+        primary_key(&armor(ArmorKind::PublicKey, &bytes), ArmorKind::PublicKey),
+        Err(KeyCheckError::MalformedPacket("partial length in a key packet"))
+    );
+}

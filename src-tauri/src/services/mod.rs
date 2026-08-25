@@ -28,3 +28,4 @@ pub mod tray_service;
 pub mod webview_security;
 pub mod url_validation;
 pub mod debug_service;
+pub mod key_validation;

@@ -152,3 +152,34 @@ fn test_refuses_a_block_of_the_other_kind() {
         Err(KeyCheckError::NotArmored("PRIVATE KEY BLOCK"))
     );
 }
+
+#[test]
+fn test_refuses_a_public_key_packet_in_a_private_key_block() {
+    let armored = armor(ArmorKind::PrivateKey, &packet(6, &rsa_public_part(0xc1)));
+
+    assert_eq!(
+        primary_key(&armored, ArmorKind::PrivateKey),
+        Err(KeyCheckError::UnexpectedPacket("secret key"))
+    );
+}
+
+#[test]
+fn test_refuses_a_block_without_end() {
+    let armored = armor(ArmorKind::PublicKey, &packet(6, &rsa_public_part(0xc1)));
+    let truncated = armored.replace("-----END PGP PUBLIC KEY BLOCK-----", "");
+
+    assert_eq!(
+        primary_key(&truncated, ArmorKind::PublicKey),
+        Err(KeyCheckError::NotArmored("PUBLIC KEY BLOCK"))
+    );
+}
+
+#[test]
+fn test_refuses_invalid_base64() {
+    let armored = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\n!!!!\n-----END PGP PUBLIC KEY BLOCK-----\n";
+
+    assert_eq!(
+        primary_key(armored, ArmorKind::PublicKey),
+        Err(KeyCheckError::InvalidBase64)
+    );
+}

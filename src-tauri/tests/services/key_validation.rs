@@ -1,5 +1,7 @@
 use base64::Engine as _;
-use passbolt::services::key_validation::{primary_key, ArmorKind, KeyCheckError, MAX_ARMORED_LENGTH};
+use passbolt::services::key_validation::{
+    check_rotated_private_key, primary_key, ArmorKind, KeyCheckError, MAX_ARMORED_LENGTH,
+};
 
 /// The armor label of a block of this kind.
 fn label(kind: ArmorKind) -> &'static str {
@@ -233,6 +235,55 @@ fn test_refuses_an_unknown_version() {
     assert_eq!(
         primary_key(&armor(ArmorKind::PublicKey, &packet(6, &public_part)), ArmorKind::PublicKey),
         Err(KeyCheckError::UnsupportedVersion(3))
+    );
+}
+
+fn account_public_key() -> String {
+    armor(ArmorKind::PublicKey, &packet(6, &rsa_public_part(0xc1)))
+}
+
+#[test]
+fn test_accepts_the_account_key_with_a_new_passphrase() {
+    let rotated = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xc1), 254));
+
+    assert_eq!(check_rotated_private_key(&rotated, &account_public_key()), Ok(()));
+}
+
+#[test]
+fn test_refuses_another_key() {
+    let other = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xd2), 254));
+
+    assert_eq!(
+        check_rotated_private_key(&other, &account_public_key()),
+        Err(KeyCheckError::DifferentKey)
+    );
+}
+
+#[test]
+fn test_refuses_the_account_key_without_a_passphrase() {
+    let unprotected = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xc1), 0));
+
+    assert_eq!(
+        check_rotated_private_key(&unprotected, &account_public_key()),
+        Err(KeyCheckError::NotEncrypted)
+    );
+}
+
+#[test]
+fn test_refuses_a_public_key_as_the_rotated_key() {
+    assert_eq!(
+        check_rotated_private_key(&account_public_key(), &account_public_key()),
+        Err(KeyCheckError::NotArmored("PRIVATE KEY BLOCK"))
+    );
+}
+
+#[test]
+fn test_refuses_a_rotation_when_the_account_key_is_unreadable() {
+    let rotated = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xc1), 254));
+
+    assert_eq!(
+        check_rotated_private_key(&rotated, ""),
+        Err(KeyCheckError::NotArmored("PUBLIC KEY BLOCK"))
     );
 }
 

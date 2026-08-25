@@ -270,3 +270,55 @@ fn public_part_length(body: &[u8]) -> Result<usize, KeyCheckError> {
         other => Err(KeyCheckError::UnsupportedVersion(other)),
     }
 }
+
+/// Walks through the key material of a version 4 key packet.
+struct Reader<'a> {
+    bytes: &'a [u8],
+    offset: usize,
+}
+
+impl Reader<'_> {
+    fn skip(&mut self, count: usize) -> Result<(), KeyCheckError> {
+        self.offset = self
+            .offset
+            .checked_add(count)
+            .filter(|end| *end <= self.bytes.len())
+            .ok_or(KeyCheckError::MalformedPacket("truncated key material"))?;
+        Ok(())
+    }
+
+    fn read_byte(&mut self) -> Result<u8, KeyCheckError> {
+        let byte = *self
+            .bytes
+            .get(self.offset)
+            .ok_or(KeyCheckError::MalformedPacket("truncated key material"))?;
+        self.offset += 1;
+        Ok(byte)
+    }
+
+    /// Skip multiprecision integers: a two-octet bit count, then the octets.
+    fn skip_mpis(&mut self, count: usize) -> Result<(), KeyCheckError> {
+        for _mpi in 0..count {
+            let high = self.read_byte()?;
+            let low = self.read_byte()?;
+            let bits = usize::from(u16::from_be_bytes([high, low]));
+            self.skip(bits.div_ceil(8))?;
+        }
+        Ok(())
+    }
+
+    /// Skip a curve OID: a one-octet length, then the OID.
+    fn skip_curve_oid(&mut self) -> Result<(), KeyCheckError> {
+        let length = self.read_byte()?;
+        if length == 0 || length == 0xff {
+            return Err(KeyCheckError::MalformedPacket("reserved curve OID length"));
+        }
+        self.skip(usize::from(length))
+    }
+
+    /// Skip a field made of a one-octet length and that many octets.
+    fn skip_length_prefixed(&mut self) -> Result<(), KeyCheckError> {
+        let length = self.read_byte()?;
+        self.skip(usize::from(length))
+    }
+}

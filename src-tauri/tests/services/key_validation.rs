@@ -24,3 +24,34 @@ fn rsa_public_part(modulus_octet: u8) -> Vec<u8> {
     public_part.extend(mpi(&[0x01, 0x00, 0x01]));
     public_part
 }
+
+/// The public part of a version 4 legacy EdDSA key on Ed25519.
+fn eddsa_public_part() -> Vec<u8> {
+    let mut public_part = vec![4, 0x66, 0x00, 0x00, 0x00, 22];
+    public_part.extend([9, 0x2b, 0x06, 0x01, 0x04, 0x01, 0xda, 0x47, 0x0f, 0x01]);
+    let mut point = vec![0x40];
+    point.extend([0x11; 32]);
+    public_part.extend(mpi(&point));
+    public_part
+}
+
+/// A new format packet.
+fn packet(tag: u8, body: &[u8]) -> Vec<u8> {
+    let mut packet = vec![0xc0 | tag];
+    if body.len() < 192 {
+        packet.push(body.len() as u8);
+    } else {
+        let length = body.len() - 192;
+        packet.push((length >> 8) as u8 + 192);
+        packet.push((length & 0xff) as u8);
+    }
+    packet.extend_from_slice(body);
+    packet
+}
+
+fn secret_key_packet(public_part: &[u8], s2k_usage: u8) -> Vec<u8> {
+    let mut body = public_part.to_vec();
+    body.push(s2k_usage);
+    body.extend([0xaa; 24]);
+    packet(5, &body)
+}

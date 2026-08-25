@@ -86,3 +86,37 @@ fn test_reads_an_unencrypted_private_key() {
 
     assert!(!primary_key(&armored, ArmorKind::PrivateKey).unwrap().is_encrypted);
 }
+
+#[test]
+fn test_reads_a_public_key() {
+    let armored = armor(ArmorKind::PublicKey, &packet(6, &eddsa_public_part()));
+
+    let key = primary_key(&armored, ArmorKind::PublicKey).unwrap();
+
+    assert_eq!(key.public_part, eddsa_public_part());
+    assert!(!key.is_encrypted);
+}
+
+#[test]
+fn test_reads_an_old_format_packet() {
+    let public_part = rsa_public_part(0xc1);
+    let mut bytes = vec![0x99];
+    bytes.extend((public_part.len() as u16).to_be_bytes());
+    bytes.extend(&public_part);
+
+    let key = primary_key(&armor(ArmorKind::PublicKey, &bytes), ArmorKind::PublicKey).unwrap();
+
+    assert_eq!(key.public_part, public_part);
+}
+
+#[test]
+fn test_reads_a_two_octet_new_format_length() {
+    let mut public_part = vec![4, 0x66, 0x00, 0x00, 0x00, 1];
+    public_part.extend(mpi(&[0xc1; 256]));
+    public_part.extend(mpi(&[0x01, 0x00, 0x01]));
+
+    let key = primary_key(&armor(ArmorKind::PublicKey, &packet(6, &public_part)), ArmorKind::PublicKey)
+        .unwrap();
+
+    assert_eq!(key.public_part, public_part);
+}

@@ -216,3 +216,57 @@ fn old_format_length(length_type: u8, bytes: &[u8]) -> Result<(usize, &[u8]), Ke
         _ => Err(truncated),
     }
 }
+
+/// The length of the public part at the start of a key packet body.
+fn public_part_length(body: &[u8]) -> Result<usize, KeyCheckError> {
+    let truncated = KeyCheckError::MalformedPacket("truncated key packet");
+    let version = *body.first().ok_or(KeyCheckError::MalformedPacket("empty key packet"))?;
+    match version {
+        // Version, creation time, algorithm, then key material whose layout
+        // depends on the algorithm.
+        4 => {
+            let algorithm = *body.get(5).ok_or(truncated)?;
+            let mut reader = Reader { bytes: body, offset: 6 };
+            match algorithm {
+                // RSA: n, e.
+                1..=3 => reader.skip_mpis(2)?,
+                // Elgamal: p, g, y.
+                16 => reader.skip_mpis(3)?,
+                // DSA: p, q, g, y.
+                17 => reader.skip_mpis(4)?,
+                // ECDH: curve, point, KDF parameters.
+                18 => {
+                    reader.skip_curve_oid()?;
+                    reader.skip_mpis(1)?;
+                    reader.skip_length_prefixed()?;
+                }
+                // ECDSA and legacy EdDSA: curve, point.
+                19 | 22 => {
+                    reader.skip_curve_oid()?;
+                    reader.skip_mpis(1)?;
+                }
+                // X25519 and Ed25519: a native 32-octet key.
+                25 | 27 => reader.skip(32)?,
+                // X448: 56 octets. Ed448: 57 octets.
+                26 => reader.skip(56)?,
+                28 => reader.skip(57)?,
+                other => return Err(KeyCheckError::UnsupportedAlgorithm(other)),
+            }
+            Ok(reader.offset)
+        }
+        // Version, creation time, algorithm, and the length of the key
+        // material in four octets: no need to know the algorithm.
+        5 | 6 => {
+            let count_bytes: [u8; 4] = body
+                .get(6..10)
+                .and_then(|slice| slice.try_into().ok())
+                .ok_or(truncated)?;
+            let end = 10_usize
+                .checked_add(u32::from_be_bytes(count_bytes) as usize)
+                .filter(|end| *end <= body.len())
+                .ok_or(KeyCheckError::MalformedPacket("truncated key material"))?;
+            Ok(end)
+        }
+        other => Err(KeyCheckError::UnsupportedVersion(other)),
+    }
+}

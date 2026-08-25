@@ -55,3 +55,34 @@ fn secret_key_packet(public_part: &[u8], s2k_usage: u8) -> Vec<u8> {
     body.extend([0xaa; 24]);
     packet(5, &body)
 }
+
+fn armor(kind: ArmorKind, bytes: &[u8]) -> String {
+    let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+    let lines: Vec<&str> = encoded
+        .as_bytes()
+        .chunks(64)
+        .map(|chunk| std::str::from_utf8(chunk).unwrap())
+        .collect();
+    format!(
+        "-----BEGIN PGP {label}-----\nComment: test key\n\n{body}\n=AbCd\n-----END PGP {label}-----\n",
+        label = label(kind),
+        body = lines.join("\n")
+    )
+}
+
+#[test]
+fn test_reads_an_encrypted_rsa_private_key() {
+    let armored = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xc1), 254));
+
+    let key = primary_key(&armored, ArmorKind::PrivateKey).unwrap();
+
+    assert_eq!(key.public_part, rsa_public_part(0xc1));
+    assert!(key.is_encrypted);
+}
+
+#[test]
+fn test_reads_an_unencrypted_private_key() {
+    let armored = armor(ArmorKind::PrivateKey, &secret_key_packet(&rsa_public_part(0xc1), 0));
+
+    assert!(!primary_key(&armored, ArmorKind::PrivateKey).unwrap().is_encrypted);
+}

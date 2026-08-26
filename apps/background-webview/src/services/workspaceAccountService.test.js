@@ -14,7 +14,7 @@
 
 import {Config} from "passbolt-browser-extension/src/all/background_page/model/config";
 import DesktopSetAccountController from "../controllers/desktopSetAccountController";
-import {ACCOUNT_SET_CURRENT, ensureWorkspaceAccount, waitForAccountKit} from "./workspaceAccountService";
+import {ACCOUNT_SET_CURRENT, ensureWorkspaceAccount, publishAccountData, waitForAccountKit} from "./workspaceAccountService";
 
 /**
  * A port that records its listeners, so a test can deliver a message.
@@ -74,6 +74,25 @@ describe("workspaceAccountService", () => {
     await ensureWorkspaceAccount({port}, accountKitPromise);
 
     expect(port.emit).toHaveBeenCalledTimes(1);
+  });
+
+  it("Should send the account data to Rendered again", async() => {
+    expect.assertions(1);
+    const passboltData = {config: {"user.settings.trustedDomain": "https://passbolt.example.com"}};
+    const storage = {get: jest.fn().mockResolvedValue({_passbolt_data: passboltData}), set: jest.fn()};
+
+    await publishAccountData(storage);
+
+    expect(storage.set).toHaveBeenCalledWith({_passbolt_data: passboltData});
+  });
+
+  it("Should send nothing when there is no account data", async() => {
+    expect.assertions(1);
+    const storage = {get: jest.fn().mockResolvedValue({_passbolt_data: undefined}), set: jest.fn()};
+
+    await publishAccountData(storage);
+
+    expect(storage.set).not.toHaveBeenCalled();
   });
 
   it("Should fail when the configuration is missing and no account kit arrives", async() => {

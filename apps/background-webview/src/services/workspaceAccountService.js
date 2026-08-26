@@ -22,3 +22,61 @@ export const ACCOUNT_SET_CURRENT = "passbolt.account.set-current";
  * Rust sends it as soon as the IPC listener is ready, so this is generous.
  */
 export const ACCOUNT_KIT_TIMEOUT = 10000;
+
+/**
+ * Listen for the account kit Rust sends when the background is ready to
+ * receive messages.
+ *
+ * Call it before anything is awaited: the account kit is sent once, right
+ * after the IPC listener starts, and a message nobody listens to is lost.
+ *
+ * @param {IPCHandler} port The port of the background
+ * @returns {Promise<{requestId: string, accountKit: object}>}
+ */
+export function waitForAccountKit(port) {
+  return new Promise(resolve => {
+    port.once(ACCOUNT_SET_CURRENT, (requestId, accountKit) => resolve({requestId, accountKit}));
+  });
+}
+
+/**
+ * Whether the configuration knows the server of the account.
+ * @returns {boolean}
+ */
+export function hasTrustedDomain() {
+  return typeof Config.read("user.settings.trustedDomain") !== "undefined";
+}
+
+/**
+ * Make sure the workspace has the account it works for.
+ *
+ * The auth mode stores the account in the local storage, and the workspace
+ * expects to find it there after the navigation. When it is missing, the
+ * workspace sets the account up from the account kit Rust sends instead of
+ * failing on every request.
+ *
+ * @param {object} worker The worker, with its port
+ * @param {Promise<{requestId: string, accountKit: object}>} accountKitPromise From waitForAccountKit
+ * @param {number} [timeout] How long to wait for the account kit, in milliseconds
+ * @returns {Promise<void>}
+ * @throws {Error} If the configuration is missing and no account kit arrives in time
+ */
+export async function ensureWorkspaceAccount(worker, accountKitPromise, timeout = ACCOUNT_KIT_TIMEOUT) {
+  if (hasTrustedDomain()) {
+    return;
+  }
+
+  let timer;
+  const timeoutPromise = new Promise((resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("The account of the workspace is missing and was not received.")), timeout);
+  });
+
+  try {
+    const {requestId, accountKit} = await Promise.race([accountKitPromise, timeoutPromise]);
+    const controller = new DesktopSetAccountController(worker, requestId, accountKit);
+    await controller.initAccount();
+    worker.port.emit(requestId, "SUCCESS");
+  } finally {
+    clearTimeout(timer);
+  }
+}

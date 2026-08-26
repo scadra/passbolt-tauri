@@ -81,7 +81,8 @@ fn register_tray_listener(app: &AppHandle) {
 
     app.listen(config::TRAY_IPC_MESSAGE, move |event| {
         let payload_str = event.payload();
-        debug!("[IPC tray] >>> raw payload: {}", payload_str);
+        // Log the size only: the tray sends passphrases and decrypted secrets.
+        debug!("[IPC tray] >>> raw payload ({} bytes)", payload_str.len());
         if let Some(result) = parse_ipc_payload(payload_str) {
             match result {
                 Ok(ipc) => {

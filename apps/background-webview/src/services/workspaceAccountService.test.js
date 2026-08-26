@@ -29,3 +29,59 @@ function createPort() {
     deliver: (name, ...args) => listeners[name](...args),
   };
 }
+
+describe("workspaceAccountService", () => {
+  const requestId = "0f0c8a3e-7c43-4d51-9a3b-6f4b1d1e2c3a";
+  const accountKit = {accountMetaData: {domain: "https://passbolt.example.com"}, accountSecret: {user_id: "user"}};
+
+  beforeEach(() => {
+    jest.restoreAllMocks();
+    jest.spyOn(DesktopSetAccountController.prototype, "initAccount").mockResolvedValue();
+  });
+
+  it("Should keep the account found in the configuration", async() => {
+    expect.assertions(2);
+    jest.spyOn(Config, "read").mockReturnValue("https://passbolt.example.com");
+    const port = createPort();
+
+    await ensureWorkspaceAccount({port}, waitForAccountKit(port));
+
+    expect(DesktopSetAccountController.prototype.initAccount).not.toHaveBeenCalled();
+    expect(port.emit).not.toHaveBeenCalled();
+  });
+
+  it("Should set the account up from the account kit when the configuration is missing", async() => {
+    expect.assertions(3);
+    jest.spyOn(Config, "read").mockReturnValue(undefined);
+    const port = createPort();
+    const accountKitPromise = waitForAccountKit(port);
+
+    port.deliver(ACCOUNT_SET_CURRENT, requestId, accountKit);
+    await ensureWorkspaceAccount({port}, accountKitPromise);
+
+    expect(port.once).toHaveBeenCalledWith(ACCOUNT_SET_CURRENT, expect.any(Function));
+    expect(DesktopSetAccountController.prototype.initAccount).toHaveBeenCalledTimes(1);
+    expect(port.emit).toHaveBeenCalledWith(requestId, "SUCCESS");
+  });
+
+  it("Should not announce the background as ready itself", async() => {
+    expect.assertions(1);
+    jest.spyOn(Config, "read").mockReturnValue(undefined);
+    const port = createPort();
+    const accountKitPromise = waitForAccountKit(port);
+
+    port.deliver(ACCOUNT_SET_CURRENT, requestId, accountKit);
+    await ensureWorkspaceAccount({port}, accountKitPromise);
+
+    expect(port.emit).toHaveBeenCalledTimes(1);
+  });
+
+  it("Should fail when the configuration is missing and no account kit arrives", async() => {
+    expect.assertions(1);
+    jest.spyOn(Config, "read").mockReturnValue(undefined);
+    const port = createPort();
+
+    await expect(ensureWorkspaceAccount({port}, waitForAccountKit(port), 10))
+      .rejects.toThrow("The account of the workspace is missing and was not received.");
+  });
+});

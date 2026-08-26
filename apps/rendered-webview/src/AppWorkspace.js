@@ -71,25 +71,7 @@ class AppWorkspace extends Component {
    */
   async isReady() {
     const storageData = await this.props.storage.local.get(["_passbolt_data"]);
-    return Boolean(storageData?._passbolt_data);
-  }
-
-  /**
-   * Handle a storage change: the account data may have arrived.
-   * @param {Event} event The storage event
-   */
-  handleStorageChange(event) {
-    if (event.key === "_passbolt_data" && event.newValue) {
-      this.handlePassboltDataReady();
-    }
-  }
-
-  /**
-   * Mount the application once the account data is there.
-   */
-  handlePassboltDataReady() {
-    window.removeEventListener("storage", this.handleStorageChange);
-    this.setState({hasPassboltData: true});
+    return storageData?._passbolt_data;
   }
 
   /*
@@ -101,7 +83,7 @@ class AppWorkspace extends Component {
     const accountRecoveryUserService = new ExtAppAccountRecoveryUserService(this.props.port);
     return (
       <RenderedWebview port={this.props.port}>
-        {this.state.hasPassboltData && <ExtAppContextProvider port={this.props.port} storage={this.props.storage}>
+        {this.isReady() && <ExtAppContextProvider port={this.props.port} storage={this.props.storage}>
           <AppContext.Consumer>
             {() =>
               <TranslationProvider loadingPath="dist/locales/{{lng}}/{{ns}}.json">

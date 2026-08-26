@@ -55,7 +55,7 @@ import {PermissionEvents} from 'passbolt-browser-extension/src/all/background_pa
 import {MetadataEvents} from './events/metadataEvents';
 import {FavoriteEvents} from './events/favoriteEvents';
 import {SecretHistoryEvents} from './events/secretHistoryEvents';
-import {ensureWorkspaceAccount, waitForAccountKit} from './services/workspaceAccountService';
+import {ensureWorkspaceAccount, publishAccountData, waitForAccountKit} from './services/workspaceAccountService';
 
 /**
  * Represents the main workspace class that sets up an event listener for the `message` event.
@@ -84,6 +84,7 @@ export default class MainWorkspace {
   async initWorkspace() {
     await this.initStorage();
     await ensureWorkspaceAccount(this.worker, this.accountKit);
+    await publishAccountData();
 
     await this.listenToEvents();
     StartLoopAuthSessionCheckService.exec();

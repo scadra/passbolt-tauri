@@ -105,9 +105,21 @@ Log lines start with a prefix naming their source:
 | `[NavigationService]` | navigation guards and external links |
 | `[HTTP]` | HTTP proxy: method and URL of each request |
 | `[Keyring]` | `keyring_service.rs` |
-| `[Security]` | `webview_security.rs` |
-| `[Webview]` | hardening failures |
+| `[Security]`, `[Security/LABEL]` | `webview_security.rs` |
+| `[Webview]` | hardening failures, window events |
 | `[CredentialCache]` | cache hits and misses, at `trace` level |
+
+### The debug service
+
+`src-tauri/src/services/debug_service.rs` gathers the debug-only behaviour. Each function checks `cfg!(debug_assertions)` and does nothing in a release build:
+
+| Function | Used by | Effect |
+|---|---|---|
+| `trace_debug(message)` | `webview_service.rs`, for `[on_new_window]` | `eprintln!` of the message. |
+| `trace_page_lock(label)` | `webview_service.rs`, around the page-loaded flag of Rendered | `eprintln!` of `[PL_LOCK] LABEL thread=...`. |
+| `init_logger()` | nothing | Would call `env_logger::init()` in debug builds only; `main()` calls `env_logger::init()` directly. |
+| `is_debug()` | nothing | `cfg!(debug_assertions)`. |
+| `open_devtools(window)` | nothing | `webview_service` calls `window.open_devtools()` itself, under `#[cfg(debug_assertions)]`. |
 
 ### Debug diagnostics
 
@@ -116,8 +128,8 @@ Debug builds also print timing diagnostics to stderr with `eprintln!`, outside `
 | Prefix | Source |
 |---|---|
 | `[PROTO]`, `[LOCK]` | Each `passbolt://` request, with a sequence number, thread and time |
-| `[EMIT]`, `[H_LOCK]` | Each `emit_to` and each check of the page-loaded flags, from the `diag_log!` macro of `handlers.rs` |
-| `[PL_LOCK]` | Page-loaded flag changes of Rendered |
+| `[EMIT]`, `[H_LOCK]` | Each `emit_to` (Rendered, Background, tray popup) and each check of the page-loaded flags, from the `diag_log!` macro of `handlers.rs` |
+| `[PL_LOCK]` | Page-loaded flag changes of Rendered, from `trace_page_lock` |
 | `[on_new_window]`, `[NavigationService]` | New window requests |
 | `[HTTP] Cookie harvested` | Names of cookies stored from responses |
 | `[DEBUG_PING]` | The `debug_ping` command |
@@ -126,10 +138,20 @@ Debug builds also print timing diagnostics to stderr with `eprintln!`, outside `
 
 ### JavaScript
 
-Each webview logs to its own devtools console, available in debug builds. The `IPCHandler` of each webview logs each message by its topic and the shape of its content only (`string(12)`, `object(3 keys)`, ...), never the content itself, because it may hold a passphrase, a key or a secret. The isolation hook logs each blocked call as `Isolation: Blocked ...`.
+Each webview logs to its own devtools console, available in debug builds.
+
+Both webview apps have a `Logger` in `src/shared/Logger.js`, with `debug`, `info`, `warn` and `error`. Each method prints through the matching `console` method with a `[Background]` or `[Rendered]` prefix, and does nothing when `process.env.NODE_ENV` is `production`. `.claude/rules/use-logger-not-console.md` asks for it instead of `console.*`, with an area tag first: `Logger.debug("[IPCHandler]", message)`.
+
+| Where | What logs today |
+|---|---|
+| Background `IPCHandler` | `Logger.warn` for an invalid `emit()`, the only `Logger` call of both apps. Every received message with `console.log`. |
+| Rendered and tray `IPCHandler` | Every emitted and received message with `console.log`, labelled `[IPC rendered]` or `[IPC tray]`. |
+| Other code | `console.*` directly, for example `AppAuthentication` (the settings it loads), `MainWorkspace` (the clipboard override) and `index-tray.js` (`[QA]` lines). |
+
+The `IPCHandler` of each webview logs each message by its topic and the shape of its content only (`string(12)`, `object(3 keys)`, ...), never the content itself, because it may hold a passphrase, a key or a secret. The isolation hook logs each blocked call as `Isolation: Blocked ...`.
 
 :::caution
-When a payload fails to parse, `ipc_listener_service` logs the raw payload with it. Keep this in mind when you share logs.
+Both `webpack.config.js` set `mode: 'development'`, so webpack defines `NODE_ENV` as `development` in every bundle, the release ones included: `Logger` never goes silent, and the `console.*` calls print anyway. When a payload fails to parse, `ipc_listener_service` logs the raw payload with it. Keep this in mind when you share logs.
 :::
 
 ## Related

@@ -11,7 +11,7 @@ Build an optimized binary and the platform installers with `tauri build`.
 
 - The toolchain of [Prerequisites](prerequisites.md) on the platform you target: Tauri builds the
   installers of the OS it runs on. There is no cross-compilation setup in the repository.
-- Network access: the build runs `npm install` in both webviews.
+- Network access: the build runs `npm install` in both webview apps.
 
 ## 1. Build
 
@@ -22,7 +22,7 @@ npm run tauri -- build
 Tauri then:
 
 1. Runs `beforeBuildCommand` from `src-tauri/tauri.conf.json`: `npm run build:all`, which installs
-   and builds both webviews.
+   and builds both webview apps (seven bundles, the tray popup's included).
 2. Compiles `src-tauri/` with the release profile and the default feature `custom-protocol`
    (`tauri/custom-protocol`, marked "DO NOT REMOVE" in `Cargo.toml`).
 3. Embeds `apps/rendered-webview/dist`, `apps/rendered-webview/src`, `apps/rendered-webview/img`
@@ -55,9 +55,12 @@ strip = true
 
 What changes in a release binary, from `cfg!(debug_assertions)` in the code:
 
-- DevTools are disabled on both webviews (`.devtools(false)`), and not opened at startup.
-- The `eprintln!` diagnostics (`[PROTO]`, `[LOCK]`, `[HTTP]`, the `diag_log!` macro) are compiled
-  out. `[MFA_PERF]` lines still print.
+- DevTools are disabled on the three webviews (`.devtools(false)`), and not opened at startup.
+  The `devtools` feature of `tauri` is on, so only these calls keep them off.
+- The `eprintln!` diagnostics (`[PROTO]`, `[LOCK]`, `[HTTP]`, the `diag_log!` macro and the
+  helpers of `debug_service.rs`) are compiled out. `[MFA_PERF]` lines still print, and
+  `env_logger` still reads `RUST_LOG`.
+- The tray popup hides when it loses focus.
 - `rust-embed` serves the files from the binary, not from disk.
 
 ## Bundle configuration
@@ -118,11 +121,25 @@ Before you ship a build, check these points, which the repository does not cover
   configured in `tauri.conf.json`. Unsigned builds trigger Gatekeeper and SmartScreen warnings.
 - **Webpack mode**: both `webpack.config.js` set `mode: 'development'`, so the release binary
   embeds unminified bundles with source maps (`inline-source-map` for Rendered,
-  `cheap-module-source-map` for Background).
+  `cheap-module-source-map` for Background), and `NODE_ENV` is `development`: the JS `Logger`
+  and the `console.*` calls still print.
 - **Names**: `productName` (`passbolt-desktops`) and `identifier` (`com.passbolt-desktops.app`)
   are placeholders, and `Cargo.toml` still has the template `authors`.
 - **Linux hardening**: `apply_linux_settings` in `webview_security.rs` is a stub.
 :::
+
+## Open an unsigned build on macOS
+
+A downloaded unsigned `.app` carries the quarantine flag, and macOS says it "is damaged and can't
+be opened". `scripts/unquarantine-macos.command` removes the flag:
+
+1. Put the script in the same folder as `passbolt-desktops.app`.
+2. Double-click it in Finder. A Terminal window runs `xattr -cr` on the app.
+3. Open the app as usual.
+
+If the app is elsewhere, the script asks you to pick it. `xattr` can fail in a folder protected by
+macOS privacy settings (`~/Downloads`, `~/Documents`, `~/Desktop`): move the app to
+`/Applications` first, or give Terminal **Full Disk Access**.
 
 ## Related
 

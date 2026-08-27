@@ -5,25 +5,41 @@ sidebar_position: 3
 
 # Repository layout
 
-This page lists every top-level folder of the repository and every module of the Rust crate, so you know where to look.
+This page lists every top-level folder of the repository, the tooling files, and every module of the Rust crate, so you know where to look.
 
 ## Top-level folders and files
 
 | Path | Content |
 |---|---|
-| `apps/background-webview/` | The hidden webview: three entry points `index-import.js`, `index-auth.js`, `index-workspace.js`, its `src/` (controllers, events, polyfills, services, `shared/IPCHandler.js`), Jest tests, and a webpack config that writes `dist/background-{import,auth,workspace}.js`. |
-| `apps/rendered-webview/` | The visible webview: three entry points, `src/` (`AppImport.js`, `AppAuthentication.js`, `AppWorkspace.js`, components, polyfills, `js/Stylesheet.js`, `shared/IPCHandler.js`), `img/`, `fonts/`, and a webpack config that writes `dist/rendered-{import,auth,workspace}.js` plus `dist/themes/`, `dist/fonts/` and `dist/locales/`. |
+| `apps/background-webview/` | The hidden webview: three entry points `index-import.js`, `index-auth.js`, `index-workspace.js`, its `src/` (controllers, events, polyfills, services, `shared/IPCHandler.js`, `shared/Logger.js`), Jest tests, and a webpack config that writes `dist/background-{import,auth,workspace}.js`. |
+| `apps/rendered-webview/` | The visible webview and the tray popup: four entry points (`index-import.js`, `index-auth.js`, `index-workspace.js`, `index-tray.js`), `src/` (`AppImport.js`, `AppAuthentication.js`, `AppWorkspace.js`, components, contexts, polyfills, `js/Stylesheet.js`, `shared/IPCHandler.js`, `shared/WebviewStorage.js`, `shared/Logger.js`, `topics/trayTopics.js`), `img/`, `fonts/`, and a webpack config that writes `dist/rendered-{import,auth,workspace,tray}.js` plus `dist/themes/`, `dist/fonts/` and `dist/locales/`. |
 | `src/isolation/` | The Tauri isolation application: `index.html` and `index.js`, which defines `window.__TAURI_ISOLATION_HOOK__`. |
 | `src-tauri/` | The Rust crate (see below), `tauri.conf.json`, `capabilities/`, `icons/`, `build.rs`, `tests/`. |
 | `docs/` | This documentation, as Markdown. |
 | `website/` | The Docusaurus site that publishes `docs/` (`docusaurus.config.js`, `sidebars.js`). |
-| `.github/workflows/docs.yml` | Builds the site on each change of `docs/` or `website/` and deploys it to GitHub Pages from `master`. |
-| `tauri/` | Earlier notes (`Home.md`, `architecture/`, `security/`). |
-| `plans/` | Working notes of past changes. |
+| `scripts/unquarantine-macos.command` | A double-click script for testers: runs `xattr -cr` on `passbolt-desktops.app` so macOS opens the unsigned build. See [Release builds](../getting-started/release-builds.md). |
+| `tauri/` | The Obsidian notes of passbolt-desktop: `Home.md`, `architecture/` (topic system, IPC layer, state, ...), `features/` (login, MFA, logout, ..., `14 - System Tray.md`) and `security/`. Code comments point to them, such as `tauri/features/14 - System Tray.md`. |
+| `plans/` | Working notes of past changes (11 files). |
 | `public/` | Default Vite images (`tauri.svg`, `vite.svg`). |
-| `package.json` | Root scripts: `tauri:dev`, `tauri:dev:debug`, `tauri:dev:trace`, `tauri:dev:release`, `build:all`, `build:webviews`, `account:delete:macos`. |
+| `package.json` | Root scripts: `tauri:dev`, `tauri:dev:debug`, `tauri:dev:trace`, `tauri:dev:release`, `build:all`, `build:webviews`, `account:delete:macos`, and `prepare` (`husky`). |
 | `vite.config.js` | Vite dev server on port 1420, used by `beforeDevCommand` of `tauri.conf.json`. |
-| `CLAUDE.md` | Notes for AI assistants. Parts of it predate the split of the services; the code wins. |
+| `CLAUDE.md` | Notes for AI assistants. Parts of it predate the split of the services and the tray; the code wins. |
+
+There is no `notes/` folder: the feature notes of passbolt-desktop are in `tauri/`.
+
+### Tooling
+
+| Path | Content |
+|---|---|
+| `.devcontainer/` | A Dev Container on `mcr.microsoft.com/devcontainers/typescript-node:22`, with `@aikidosec/safe-chain` (npm packages younger than 48 hours refused, except `@passbolt/*` and `@aikidosec/*`) and the Claude Code CLI. No Rust toolchain. See [Prerequisites](../getting-started/prerequisites.md#dev-container). |
+| `.husky/pre-push` | Runs `npm run lint` in both webview apps and `cargo clippy --manifest-path=src-tauri/Cargo.toml -- -D warnings` before each push. Installed by the `prepare` script of the root `package.json`. |
+| `.github/workflows/docs.yml` | Builds the site on each change of `docs/` or `website/` and deploys it to GitHub Pages from `master`. |
+| `.github/workflows/sonarqube.yml` | On pushes and pull requests to `tauri`, `tauri-2` and `main`: Jest with coverage in both webview apps, `cargo llvm-cov` for Rust, then a SonarQube scan. |
+| `sonar-project.properties` | The SonarQube project: sources in `apps/*/src` and `src-tauri/src`. |
+| `.gitlab-ci.yml` | A GitLab pipeline: lint (ESLint, lockfile-lint, clippy), test (Jest and Rust coverage), security (SonarQube, `npm audit`, `cargo audit`, secret detection), and a build of the webview `dist/` folders. The macOS and Windows Tauri builds are disabled (`.build:macos`, `.build:windows`). |
+| `.claude/rules/` | Project rules for AI assistants: no single-letter names, no `unwrap` in services and state, `RwLock` through `utils/sync`, no `await` while holding a lock, `thiserror` not `anyhow`, no topic string literals, `Logger` instead of `console`. |
+| `.claude/skills/` | Assistant recipes: `add-ipc-topic`, `add-rust-service`, `webview-controller-test`. |
+| `.vscode/extensions.json` | Recommended VS Code extensions. |
 
 ## The Rust crate
 

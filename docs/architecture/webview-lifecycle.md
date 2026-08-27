@@ -40,20 +40,32 @@ settings inside `with_webview()`:
 | Windows | Through `webview2-com`: default context menus, script dialogs, zoom control, status bar, host objects and DevTools off; then, when the WebView2 runtime supports them, browser accelerator keys (`ICoreWebView2Settings3`), general autofill and password autosave (`Settings4`), pinch zoom (`Settings5`) and swipe navigation (`Settings6`) off. |
 | Linux | Logs `Linux WebKitGTK hardening not yet implemented` at debug level. |
 
-A hardening failure is logged and the webview is used anyway. See the [security section](../security/README.md) for the rationale.
+A hardening failure is logged and the webview is used anyway. On Windows, `SetAreDevToolsEnabled(false)`
+applies in debug builds too, so the DevTools that `webview_service` opens may not be available there.
+See the [security section](../security/README.md) for the rationale.
 
 ## IPC listeners
 
-`ipc_listener_service` registers one listener per webview with `webview.listen()`, not `app.listen()`:
+`ipc_listener_service::register_listeners()` runs once, from `setup` in `main.rs`, before the
+webviews exist. It registers one `app.listen()` per channel:
 
 | Listener | Event | Router |
 |---|---|---|
-| `register_rendered_listener` | `rendered-ipc-message` emitted by the Rendered webview | `RenderedTopicService::handle` |
-| `register_background_listener` | `background-ipc-message` emitted by the Background webview | `BackgroundTopicService::handle` |
+| `register_rendered_listener` | `rendered-ipc-message` | `RenderedTopicService::handle` with `WebviewOrigin::Rendered` |
+| `register_tray_listener` | `tray-ipc-message` | `RenderedTopicService::handle` with `WebviewOrigin::Tray` |
+| `register_background_listener` | `background-ipc-message` | `BackgroundTopicService::handle` |
 
-A listener only gets events emitted by its own webview, so Rendered cannot pass for Background. `parse_ipc_payload()` ignores an empty or `null` payload and logs a payload that is not an `IpcMessage`.
+The event name tells Rust which webview a message comes from: each webview emits on its own channel,
+and each channel has exactly one listener. A JS `emit()` broadcasts to every listener of an event
+name, so the earlier design, one `webview.listen()` per webview on a shared name, ran each handler
+once per webview. `parse_ipc_payload()` ignores an empty or `null` payload. A payload that is not an
+`IpcMessage` is logged with an `error!` that includes it. The tray listener logs the size of each
+payload, not its content.
 
-Rust answers with `app.emit_to(label, event, &ipc)` on `rendered-ipc-forward` or `background-ipc-forward`, from a task spawned on `tauri::async_runtime`.
+Rust answers with `app.emit_to(label, event, &ipc)` on `rendered-ipc-forward`,
+`tray-ipc-forward` or `background-ipc-forward`, from a task spawned on `tauri::async_runtime`.
+A response goes back to the webview that asked: `IpcState::claim_response` returns the
+`WebviewOrigin` registered with the request ID, and `handlers::forward_to_origin` picks the channel.
 
 ## Readiness flags
 
@@ -63,6 +75,7 @@ Two kinds of flags, both in `NavigationState`, decide whether Rust may emit to a
 |---|---|---|---|
 | `rendered_page_loaded`, `background_page_loaded` | `on_page_load` `Finished` | `on_page_load` `Started`, `reset_ready_flags()` | The page finished loading; on macOS, `evaluateJavaScript` is safe. |
 | `rendered_ready`, `background_ready` | `handle_rendered_ready`, `handle_background_ready` | `reset_ready_flags()` | The JS application mounted its listeners. |
+| `tray_ready` | `handle_tray_ready` | `reset_ready_flags()` | The popup listens on `tray-ipc-forward`. |
 
 The forwarding helpers of `src-tauri/src/services/topics/handlers.rs` use them:
 
@@ -70,9 +83,12 @@ The forwarding helpers of `src-tauri/src/services/topics/handlers.rs` use them:
 |---|---|---|
 | `forward_to_rendered()` | `rendered_page_loaded` | The message is pushed to `IpcState.pending_messages`. |
 | `forward_to_background()` | `background_page_loaded` | The message is dropped with `[IPC] Background page not loaded, dropping`. |
-| `buffer_or_forward_to_rendered()` | `background_ready`, then `forward_to_rendered()` | The message is pushed to `pending_messages`. It also renames `passbolt.background.localstorage-*` topics to their Rendered names. |
+| `forward_to_tray()` | none | Always emitted. |
+| `buffer_or_forward_to_rendered()` | `background_ready`, then `forward_to_rendered()` | The message is pushed to `pending_messages`. It renames `passbolt.background.localstorage-*` topics to their Rendered names, and copies those storage topics to the popup: forwarded when `tray_ready`, otherwise pushed to `pending_messages_tray`. |
 
-`handle_rendered_ready()` drains `pending_messages` and forwards each message in order. A mode switch empties the buffer with `reset_for_navigation()`.
+`handle_rendered_ready()` drains `pending_messages` and `handle_tray_ready()` drains
+`pending_messages_tray`, each in order. A mode switch empties both buffers with
+`reset_for_navigation()`.
 
 ```mermaid
 flowchart LR
@@ -89,7 +105,9 @@ flowchart LR
 ```
 
 :::caution
-Background has no buffer. A message Rust sends to Background while its page loads is lost, which is why the account kit is sent only after `passbolt.background.listener-ready`, and the passphrase only after `passbolt.background.is-ready`.
+Background has no buffer. A message Rust sends to Background while its page loads is lost, which is
+why the account kit is sent only after `passbolt.background.listener-ready`, and the passphrase only
+after `passbolt.background.is-ready`.
 :::
 
 ## Navigation

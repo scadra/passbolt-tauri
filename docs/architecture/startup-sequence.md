@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # Startup sequence
 
-This page follows the application from `main()` to the moment both webviews are ready and know about each other.
+This page follows the application from `main()` to the moment the system tray is up and the three webviews are ready and know about each other.
 
 ## 1. Build the Tauri application
 
@@ -13,23 +13,33 @@ This page follows the application from `main()` to the moment both webviews are 
 
 | Step | Code | Effect |
 |---|---|---|
-| Logger | `env_logger::init()` | Reads `RUST_LOG`. See [Error handling and logging](error-handling-and-logging.md). |
+| Logger | `env_logger::init()` | Reads `RUST_LOG`, in every build. See [Error handling and logging](error-handling-and-logging.md). |
 | Context | `tauri::generate_context!()` | Loads `tauri.conf.json`, the capabilities and the isolation application. |
 | Isolation schema | `context.pattern()` | If the pattern is `tauri::Pattern::Isolation`, keeps its `schema` (for example `isolation-870dae28-...`), needed later for the CSP `frame-src`. |
 | Protocol service | `ProtocolService::new(isolation_schema.clone())` | Created before the builder and moved into the protocol closure. |
 | Plugin | `.plugin(tauri_plugin_opener::init())` | Opens the allowed external links in the system browser. |
-| State | `.manage(AppState::default())` | Creates the state, including two random UUIDs (one per webview) and the shared `reqwest::Client`. |
+| State | `.manage(AppState::default())` | Creates the state, including three random UUIDs (Rendered, Background, tray popup) and the shared `reqwest::Client`. |
 | Command | `.invoke_handler(generate_handler![debug_ping])` | A test command returning `"pong"`. The isolation hook does not allow it, so the webviews cannot call it. |
 | Protocol | `.register_asynchronous_uri_scheme_protocol("passbolt", ...)` | Each request is answered by `protocol_service.handle_request(&url, &state)`. |
-| Setup | `.setup(...)` | See the next step. |
+| Setup | `.setup(...)` | See the next steps. |
 | Run | `.run(context)` | Enters the event loop; an error aborts with `error while running tauri application`. |
 
-## 2. Choose the first mode
+## 2. Set up the tray and the listeners
 
-The `setup` closure stores the isolation schema in `state.navigation`, then calls `determine_initial_mode()`:
+The `setup` closure first stores the isolation schema in `state.navigation`, then:
+
+1. Calls `tray_service::init()`, which builds the tray icon and its menu (**Open Passbolt**, **Lock**, **Quit**). A failure is logged as `[Setup] Tray init failed` and the app continues without a tray.
+2. Calls `ipc_listener_service::register_listeners()`, which registers one `app.listen()` for each of `rendered-ipc-message`, `tray-ipc-message` and `background-ipc-message`. They are registered once, here, and not per webview: a JS `emit()` reaches every listener of its event name, and one listener per webview ran each handler twice.
+
+See [Webview lifecycle and navigation](webview-lifecycle.md#the-system-tray).
+
+## 3. Choose the first mode
+
+`setup` then calls `determine_initial_mode()`:
 
 ```rust title="src-tauri/src/main.rs"
 let keyring = KeyringService::default();
+let state = app.state::<AppState>();
 let mode = if let Some(metadata) = keyring.get_account_metadata() {
     state.credentials.set_metadata(metadata.clone());
     state.navigation.set_trusted_domain(metadata.domain.clone());
@@ -48,16 +58,19 @@ let mode = if let Some(metadata) = keyring.get_account_metadata() {
 
 The keyring is read once here; on macOS, this is when the Keychain may ask the user for access.
 
-## 3. Create the webviews
+## 4. Create the webviews
 
-`setup` reads both UUIDs, then spawns `webview_service::create_webviews(&app_handle, &mode, &rv_uuid, &bg_uuid)` on `tauri::async_runtime` and returns at once, so the event loop starts without waiting for the webviews. A failure is logged as `[Setup] Failed to create webviews`.
+`setup` reads the three UUIDs, then spawns one task on `tauri::async_runtime` and returns at once, so the event loop starts without waiting for the webviews. The task runs:
 
-`create_webviews` builds the Rendered webview first, then the Background webview. For each one:
+1. `webview_service::create_webviews(&app_handle, &mode, &rv_uuid, &bg_uuid)`: the Rendered webview, then the Background webview. A failure is logged as `[Setup] Failed to create webviews`.
+2. `webview_service::create_tray_popup(&app_handle, &tray_uuid)`: the hidden quick access popup, always on `index-tray.html`. A failure is logged as `[Setup] Failed to create tray popup`.
 
-1. Build the URL `passbolt://UUID.passbolt.localhost/apps/WEBVIEW/index-MODE.html` with `build_webview_url()`.
-2. Build a `WebviewWindow` with `visible(false)`, `devtools(cfg!(debug_assertions))`, and the `on_navigation`, `on_new_window` and `on_page_load` handlers.
+For each webview:
+
+1. Build the URL `passbolt://UUID.passbolt.localhost/apps/WEBVIEW/index-MODE.html` with `build_webview_url()`. The popup uses the `rendered-webview` folder and the `tray` mode.
+2. Build a `WebviewWindow` with `visible(false)` and `devtools(cfg!(debug_assertions))`. Rendered and Background also get their `on_navigation`, `on_new_window` and `on_page_load` handlers.
 3. Harden it with `webview_security::harden()`.
-4. Register its IPC listener with `ipc_listener_service::register_rendered_listener()` or `register_background_listener()`.
+4. Attach the window event handler: hide on close or minimize for Rendered, hide on blur for the popup (release builds).
 5. In debug builds, open the devtools.
 6. Show the Rendered window. The Background window stays hidden.
 

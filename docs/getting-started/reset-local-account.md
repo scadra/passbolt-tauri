@@ -90,7 +90,8 @@ There is no "remove this account" action in the app today.
 
 ## Restart
 
-Quit the app and run `npm run tauri:dev` again. With no `account-metadata` entry,
+Quit the app with **Quit** in the tray menu (closing the window only hides it), or stop
+`tauri dev` with `Ctrl+C`, and run `npm run tauri:dev` again. With no `account-metadata` entry,
 `determine_initial_mode` returns `AppMode::Import` and the log shows:
 
 ```text

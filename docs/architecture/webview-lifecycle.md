@@ -5,33 +5,40 @@ sidebar_position: 7
 
 # Webview lifecycle and navigation
 
-This page describes how Rust creates the two webviews, tracks their loading, guards their navigation, and delivers messages only when a page can receive them.
+This page describes how Rust creates the three webviews and the system tray, tracks the loading of
+each page, guards navigation, keeps the app alive when its window closes, and delivers messages only
+when a page can receive them.
 
 ## Creation
 
-`webview_service::create_webviews()` creates two `WebviewWindow`s with `tauri::WebviewWindowBuilder`. No window is declared in `tauri.conf.json`: both are built in code.
+`main.rs` spawns one task that calls `webview_service::create_webviews()` (Rendered, then
+Background) and then `webview_service::create_tray_popup()`. Each builds a `WebviewWindow` with
+`tauri::WebviewWindowBuilder`: no window is declared in `tauri.conf.json`.
 
-| Setting | Rendered | Background |
-|---|---|---|
-| Label | `rendered-webview` (`config::RENDERED_WEBVIEW_LABEL`) | `background-webview` (`config::BACKGROUND_WEBVIEW_LABEL`) |
-| URL | `WebviewUrl::CustomProtocol`, or `WebviewUrl::External` on Windows | same |
-| `use_https_scheme` | `true` on Windows only | same |
-| Title | `Passbolt` | `Passbolt Background` |
-| Size | `inner_size(1024.0, 768.0)` | default |
-| `visible` | `false`, then `show()` after hardening | `false`, never shown |
-| `skip_taskbar` | no | `true` |
-| `devtools` | debug builds only, opened at start | debug builds only, opened at start |
-| `on_navigation` | `navigation_service::rendered_navigation_starting` | `navigation_service::background_navigation_starting` |
-| `on_new_window` | `handle_new_window_requested`, then `Deny` | `Deny` |
-| `on_page_load` | page-loaded flag, MFA completion check | page-loaded flag |
+| Setting | Rendered | Background | Tray popup |
+|---|---|---|---|
+| Label | `rendered-webview` | `background-webview` | `tray-popup` |
+| URL | `index-MODE.html` on its UUID | `index-MODE.html` on its UUID | `index-tray.html` on its UUID |
+| URL type | `utils::url::to_webview_url`: `WebviewUrl::CustomProtocol`, or `WebviewUrl::External` on Windows | same | same |
+| `use_https_scheme` | `true` on Windows only | same | same |
+| Title | `Passbolt` | `Passbolt Background` | `Passbolt Quick Access` |
+| Size | `inner_size(1024.0, 768.0)` | default | `inner_size(380.0, 600.0)`, not resizable, no decorations |
+| `visible` | `false`, then `show()` after hardening | `false`, never shown | `false`, shown by the tray icon |
+| `skip_taskbar` | no | `true` | `true`, plus `always_on_top(true)` |
+| `devtools` | `cfg!(debug_assertions)`, opened at start in debug | same | same |
+| `on_navigation` | `navigation_service::rendered_navigation_starting` | `navigation_service::background_navigation_starting` | none |
+| `on_new_window` | `handle_new_window_requested`, then `Deny` | `Deny` | none |
+| `on_page_load` | page-loaded flag, MFA completion check | page-loaded flag | none |
+| Window events | close and minimize hide the window, see [Close and hide](#close-and-hide) | none | hide on blur, release builds only |
 
-Each window is created hidden, hardened by `webview_security::harden()`, and given its IPC listener before it can show anything. `harden()` runs the platform settings inside `with_webview()`:
+Each window is created hidden and hardened by `webview_security::harden()`, which runs the platform
+settings inside `with_webview()`:
 
 | Platform | What `harden()` does |
 |---|---|
-| macOS | Disables back/forward swipe gestures, pinch-to-zoom, link preview, and the native context menu (by replacing `menuForEvent:` and `willOpenMenu:withEvent:` on `WKContentView`). |
-| Windows | Logs `Windows WebView2 hardening not yet implemented`. |
-| Linux | Logs `Linux WebKitGTK hardening not yet implemented`. |
+| macOS | `setAllowsBackForwardNavigationGestures(false)`, `setAllowsMagnification(false)`, `setAllowsLinkPreview(false)`, and the native context menu removed by replacing `menuForEvent:` and `willOpenMenu:withEvent:` on `WKContentView`. |
+| Windows | Through `webview2-com`: default context menus, script dialogs, zoom control, status bar, host objects and DevTools off; then, when the WebView2 runtime supports them, browser accelerator keys (`ICoreWebView2Settings3`), general autofill and password autosave (`Settings4`), pinch zoom (`Settings5`) and swipe navigation (`Settings6`) off. |
+| Linux | Logs `Linux WebKitGTK hardening not yet implemented` at debug level. |
 
 A hardening failure is logged and the webview is used anyway. See the [security section](../security/README.md) for the rationale.
 

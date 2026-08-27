@@ -50,18 +50,19 @@ src-tauri/
 ├── Cargo.toml            dependencies, features, release profile
 ├── build.rs              tauri_build::build()
 ├── tauri.conf.json       Tauri configuration
-├── capabilities/         background-webview.json, rendered-webview.json
+├── capabilities/         background-webview.json, rendered-webview.json, tray-popup.json
 ├── icons/
-├── tests/                integration tests: models, security, services, state
+├── tests/                integration tests: models, security, services, state, utils
 └── src/
     ├── main.rs           bootstrap
     ├── lib.rs            define_topics! macro, module list
     ├── config.rs         constants and platform URL helpers
     ├── error.rs          AppError
-    ├── plugins/          placeholder
+    ├── plugins/          placeholder, not declared in lib.rs
     ├── state/            AppState and sub-states
     ├── models/           IPC envelope and payload types
-    ├── topics/           33 topic modules
+    ├── topics/           37 topic modules
+    ├── utils/            poison-free locks, URL helper
     └── services/         routing, domain and infrastructure services
 ```
 
@@ -69,9 +70,9 @@ src-tauri/
 
 | Module | Content |
 |---|---|
-| `main.rs` | `main()`, the `debug_ping` command, `determine_initial_mode()`. |
-| `lib.rs` | The `define_topics!` macro and `pub mod config, error, state, models, topics, services`. |
-| `config.rs` | `PROTOCOL_SCHEME`, `DOMAIN_SUFFIX`, webview labels, the four IPC event names, the native topic constants, `browser_url()`, `browser_origin()`, `ipc_connect_src()`, `isolation_frame_src()`, `to_navigation_url()`. |
+| `main.rs` | `main()`, the `debug_ping` command, `determine_initial_mode()`. `setup` starts the tray, registers the IPC listeners and spawns the creation of the three webviews. |
+| `lib.rs` | The `define_topics!` macro and `pub mod config, error, state, models, utils, topics, services`. |
+| `config.rs` | `PROTOCOL_SCHEME`, `DOMAIN_SUFFIX`, the three webview labels (`RENDERED_WEBVIEW_LABEL`, `BACKGROUND_WEBVIEW_LABEL`, `TRAY_WEBVIEW_LABEL`), the six IPC event names, the native topic constants, `browser_url()`, `browser_origin()`, `ipc_connect_src()`, `isolation_frame_src()`, `to_navigation_url()`. |
 | `error.rs` | The `AppError` enum. |
 | `plugins/mod.rs` | Empty: `// Plugins will be added here as needed.` |
 
@@ -80,14 +81,21 @@ src-tauri/
 | File | Type | Role |
 |---|---|---|
 | `app_state.rs` | `AppState` | Root of the state, managed by Tauri. |
-| `app_mode.rs` | `AppMode` | `Import`, `Auth`, `Workspace`. |
-| `ipc_state.rs` | `IpcState`, `ClaimedResponse` | Request IDs, pending requests, buffered messages. |
-| `navigation_state.rs` | `NavigationState` | Ready flags, mode, trusted domain, UUIDs, MFA and import flags. |
+| `app_mode.rs` | `AppMode` | `Import`, `Auth`, `Workspace`, and `Tray` for the popup page. |
+| `ipc_state.rs` | `IpcState`, `WebviewOrigin`, `ClaimedResponse` | Request IDs with their origin, pending requests, buffered messages for Rendered and the popup. |
+| `navigation_state.rs` | `NavigationState` | Ready flags of the three webviews, mode, trusted domain, UUIDs, MFA and import flags. |
 | `auth_state.rs` | `AuthState` | Passphrase relay between auth and workspace. |
 | `cookie_state.rs` | `CookieState` | Session cookies of the trusted domain. |
 | `credential_cache.rs` | `CredentialCache` | In-memory copy of the keyring entries. |
 
 See [Application state](application-state.md).
+
+### `utils/`
+
+| File | Content |
+|---|---|
+| `sync.rs` | `Mutex` and `RwLock` wrappers around `std::sync` that recover from a poisoned lock instead of panicking. |
+| `url.rs` | `to_webview_url()`: a `passbolt://` URL as `WebviewUrl::CustomProtocol`, or `WebviewUrl::External` in its `https://passbolt.` form on Windows. |
 
 ### `models/`
 
@@ -99,9 +107,11 @@ See [Application state](application-state.md).
 | `account_secret.rs` | `AccountSecret` (`user_id`, `user_private_armored_key`), zeroized on drop. |
 | `clipboard_request.rs`, `download_request.rs`, `http_fetch_request.rs`, `fetch_response.rs`, `mfa_request.rs`, `rbac_entry.rs` | Payloads of the native topics. |
 
+`app_mode.rs`, `index_context.rs` and `webview_target.rs` are also in the folder but not declared in `models/mod.rs`, so they are not compiled. The types in use are `state::AppMode` and the `IndexContext` and `WebviewTarget` of `local_folder_service.rs`.
+
 ### `topics/`
 
-33 modules, one per area (`account_topics.rs`, `resource_topics.rs`, `secret_topics.rs`, ...). Each declares its constants with `define_topics!`, which generates a struct with `pub const` strings and a `values()` method. The whole list is described in the [IPC section](../ipc/README.md).
+37 modules, one per area (`account_topics.rs`, `resource_topics.rs`, `secret_topics.rs`, ..., `quickaccess_topics.rs`, `remember_me_topics.rs`, `sso_topics.rs`, `tray_topics.rs`). Each declares its constants with `define_topics!`, which generates a struct with `pub const` strings and a `values()` method. The whole list is described in the [IPC section](../ipc/README.md).
 
 ### `services/`
 
@@ -109,16 +119,16 @@ See [Application state](application-state.md).
 
 | Family | Modules |
 |---|---|
-| Topic routing | `topics/` (`handlers.rs`, `background_handlers.rs`, `rendered_handlers.rs`), `rendered_topic_service.rs`, `background_topic_service.rs` |
+| Topic routing | `topics/` (`handlers.rs`, `background_handlers.rs`, `rendered_handlers.rs`, `tray_handlers.rs`), `rendered_topic_service.rs`, `background_topic_service.rs` |
 | Domain services | `auth_service.rs`, `account_service.rs`, `settings_service.rs`, `mfa_service.rs`, `rbac_service.rs`, `http_fetch_service.rs`, `cookie_service.rs`, `clipboard_service.rs`, `download_service.rs`, `asset_service.rs` |
-| Infrastructure | `webview_service.rs`, `ipc_listener_service.rs`, `protocol_service.rs`, `local_folder_service.rs`, `navigation_service.rs`, `keyring_service.rs` |
-| Platform utilities | `webview_security.rs`, `url_validation.rs`, `key_validation.rs` |
+| Infrastructure | `webview_service.rs`, `ipc_listener_service.rs`, `protocol_service.rs`, `local_folder_service.rs`, `navigation_service.rs`, `keyring_service.rs`, `tray_service.rs` |
+| Platform utilities | `webview_security.rs`, `url_validation.rs`, `debug_service.rs`, `key_validation.rs` |
 
 Each service is documented in the [services section](../services/README.md).
 
 ### `tests/`
 
-`tests/models.rs`, `tests/services.rs`, `tests/state.rs` and `tests/security.rs` are integration test crates; each includes the files of its folder (`tests/services/protocol_service.rs`, `tests/state/credential_cache.rs`, ...). Some services also have unit tests in their own file. Run them all with `cargo test --manifest-path=src-tauri/Cargo.toml`.
+`tests/models.rs`, `tests/services.rs`, `tests/state.rs`, `tests/security.rs` and `tests/utils.rs` are integration test crates; each includes the files of its folder (`tests/services/protocol_service.rs`, `tests/state/credential_cache.rs`, `tests/utils/sync.rs`, ...). Some services also have unit tests in their own file. Run them all with `cargo test --manifest-path=src-tauri/Cargo.toml`.
 
 ## Related
 

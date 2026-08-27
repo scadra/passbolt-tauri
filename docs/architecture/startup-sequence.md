@@ -72,19 +72,19 @@ For each webview:
 3. Harden it with `webview_security::harden()`.
 4. Attach the window event handler: hide on close or minimize for Rendered, hide on blur for the popup (release builds).
 5. In debug builds, open the devtools.
-6. Show the Rendered window. The Background window stays hidden.
+6. Show the Rendered window. Background and the popup stay hidden.
 
 Details are on [Webview lifecycle and navigation](webview-lifecycle.md).
 
-## 4. Load the pages
+## 5. Load the pages
 
-Each webview requests its `index-MODE.html` from the `passbolt://` handler, which generates the page with its CSP, then the JS bundle, the stylesheet manager (Rendered only), themes, fonts and images. See [The passbolt:// protocol](protocol-and-content-serving.md).
+Each webview requests its `index-MODE.html` from the `passbolt://` handler, which generates the page with its CSP, then the JS bundle, the stylesheet manager (Rendered and the popup), themes, fonts and images. See [The passbolt:// protocol](protocol-and-content-serving.md).
 
-`on_page_load` sets `rendered_page_loaded` or `background_page_loaded` to `false` when a page starts and to `true` when it finishes. Rust does not emit to a webview whose page is not loaded.
+`on_page_load` sets `rendered_page_loaded` or `background_page_loaded` to `false` when a page starts and to `true` when it finishes. Rust does not emit to Rendered or Background while its page is not loaded. The popup has no page-loaded flag.
 
-## 5. Ready handshake
+## 6. Ready handshake
 
-Both webviews announce themselves, and Rust tells each one when the other is ready.
+The webviews announce themselves, and Rust tells each one when Background is ready.
 
 ```mermaid
 sequenceDiagram
@@ -94,19 +94,15 @@ sequenceDiagram
   participant RV as Rendered webview
   participant Rust as Rust topic services
   participant BG as Background webview
-  participant KR as OS keyring
+  participant TR as Tray popup
 
-  Main->>KR: get_account_metadata, get_account_secret
-  KR-->>Main: account or nothing
-  Main->>Main: set mode Auth or Import, cache credentials
-  Main->>WS: spawn create_webviews
-  WS->>RV: build hidden, harden, listen, show
-  WS->>BG: build hidden, harden, listen
-  RV->>Rust: GET index-MODE.html and bundles via passbolt://
-  BG->>Rust: GET index-MODE.html and bundles via passbolt://
-  Note over Rust: on_page_load Finished sets page_loaded flags
+  Main->>Main: tray_service init, register_listeners
+  Main->>Main: determine_initial_mode from the keyring
+  Main->>WS: spawn create_webviews, create_tray_popup
+  WS->>RV: build hidden, harden, show
+  WS->>BG: build hidden, harden
+  WS->>TR: build hidden, harden
   BG->>Rust: passbolt.background.listener-ready
-  Rust->>Rust: send_account_kit from CredentialCache
   Rust->>BG: passbolt.account.set-current with requestId
   BG->>BG: store account, Config.init
   BG->>Rust: passbolt.background.is-ready
@@ -115,21 +111,27 @@ sequenceDiagram
   Rust->>Rust: rendered_ready = true, drain pending_messages
   Rust->>RV: passbolt.background.is-ready
   Rust->>BG: passbolt.rendered.is-ready
+  TR->>Rust: passbolt.tray.is-ready
+  Rust->>Rust: tray_ready = true, drain pending_messages_tray
+  Rust->>TR: passbolt.background.is-ready
 ```
 
 | Signal | Sender | When | Rust handler |
 |---|---|---|---|
 | `passbolt.background.listener-ready` | Background `IPCHandler.initListener()` | As soon as it listens on `background-ipc-forward`, in every mode | `handle_listener_ready` calls `auth_service::send_account_kit()`, which sends `passbolt.account.set-current` if an account exists |
 | `passbolt.background.is-ready` | Background `DesktopSetAccountController` (auth) or `MainWorkspace.listenToEvents()` (workspace) | After the account is stored or every listener is registered | `handle_background_ready` |
-| `passbolt.rendered.is-ready` | `AppAuthentication`, `AppWorkspace`, `AppImport` / `RenderedWebview` | When the React application mounts | `handle_rendered_ready` |
+| `passbolt.rendered.is-ready` | `AppAuthentication`, `AppImport`, `RenderedWebview` | When the React application mounts, or when the first `resources` arrive | `handle_rendered_ready` |
+| `passbolt.tray.is-ready` | `index-tray.js` | When its listener on `tray-ipc-forward` is subscribed | `handle_tray_ready` |
 
-The handshake is bilateral: whichever of `handle_background_ready` and `handle_rendered_ready` runs second sees both flags set and sends `passbolt.background.is-ready` to Rendered and `passbolt.rendered.is-ready` to Background. This way `AppAuthentication` gets the signal even if Background was ready first. Background answers `passbolt.rendered.is-ready` with `DesktopRenderedIsReadyController`, which refreshes the CSRF token.
+The handshake between Rendered and Background is bilateral: whichever of `handle_background_ready` and `handle_rendered_ready` runs second sees both flags set and sends `passbolt.background.is-ready` to Rendered and `passbolt.rendered.is-ready` to Background. Background answers `passbolt.rendered.is-ready` with `DesktopRenderedIsReadyController`, which refreshes the CSRF token.
+
+The popup only waits for Background: `handle_tray_ready` sends it `passbolt.background.is-ready` if Background is already ready, and `handle_background_ready` sends it if the popup was ready first. The popup mounts `ExtQuickAccess` only then. See [Tray popup webview](../webviews/tray-webview.md).
 
 :::note
-In import mode, `MainImport` never sends `passbolt.background.is-ready`, and no account kit exists, so the handshake does not complete. The import screens do not wait for it: they only send requests to Background.
+In import mode, `MainImport` never sends `passbolt.background.is-ready`, and no account kit exists, so the handshake does not complete. The import screens do not wait for it: they only send requests to Background. The tray popup does wait, so it stays empty until an account exists.
 :::
 
-Messages Background sends to Rendered before both sides are ready are buffered in `IpcState.pending_messages` and replayed by `handle_rendered_ready`. See [Webview lifecycle and navigation](webview-lifecycle.md).
+Messages Background sends to Rendered before both sides are ready are buffered in `IpcState.pending_messages` and replayed by `handle_rendered_ready`; the storage messages are also kept for the popup in `pending_messages_tray`. See [Webview lifecycle and navigation](webview-lifecycle.md).
 
 ## Next steps
 

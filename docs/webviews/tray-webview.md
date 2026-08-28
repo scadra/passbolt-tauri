@@ -157,3 +157,47 @@ The CSP is the Rendered one (`generate_rendered_csp`) with the `Tray` mode:
 | `img-src` | `BASEimg/ data:` (no trusted domain) |
 | `connect-src` | The three IPC URLs and the page origin |
 | `frame-src` | The isolation iframe |
+
+## What the popup sends
+
+The popup emits on `tray-ipc-message`. `ipc_listener_service::register_tray_listener()` logs the
+size of the payload only (the popup sends passphrases and secrets), then calls the same
+`RenderedTopicService::handle` as Rendered with `WebviewOrigin::Tray`:
+
+- The same whitelist (`AllowedTopics`) and the same 22 reserved topics are refused.
+- A `requestId` must be a lowercase UUID; it is registered with `add_request_id(id, WebviewOrigin::Tray)`.
+- The popup cannot answer a request of Background (a passphrase prompt, a move strategy): only
+  `WebviewOrigin::Rendered` may.
+
+Topics Rust handles itself:
+
+| Topic | Handler | Effect |
+|---|---|---|
+| `passbolt.tray.is-ready` | `tray_handlers::handle_tray_ready` | Ready handshake, see above. |
+| `passbolt.quickaccess.update-window-height` | `tray_handlers::handle_update_window_height` | Resizes the popup. |
+| `passbolt.tray.show-main-window` | `rendered_handlers::handle_tray_show_main_window` | Unminimizes, shows and focuses the main window. |
+| `passbolt.tray.hide-popup` | `rendered_handlers::handle_tray_hide_popup` | Hides the popup. |
+| `passbolt.tabs.open-website-getting-started-page` | `handle_open_getting_started` | Opens `https://www.passbolt.com/start` in the system browser, answers `SUCCESS`. |
+| `passbolt.tabs.open-trusted-domain` | `handle_open_trusted_domain` | Shows and focuses the main window (where the MFA page or the workspace is), answers `SUCCESS`. |
+| `passbolt.active-tab.close` | `handle_active_tab_close` | Hides the popup, answers `SUCCESS`. |
+| `passbolt.rendered.asset-fetch` | `handle_asset_fetch` | Answers on the channel of the sender. |
+
+The two `passbolt.tabs.*` topics and `passbolt.active-tab.close` are what `ExtQuickAccess`
+sends in a browser to open or close a tab; they are declared in `TrayTopics` so that the
+whitelist accepts them. Their answer goes back with `forward_to_origin`, on `tray-ipc-forward`.
+
+Every other topic goes to Background. Its response comes back on `background-ipc-message` with the
+request ID as topic; `claim_response` returns the origin `Tray`, and
+`handlers::forward_to_origin` emits it on `tray-ipc-forward`.
+
+:::note
+`passbolt.tray.lock-session` and `passbolt.tray.show-popup` are in `TrayTopics`, and mirrored in
+`apps/rendered-webview/src/topics/trayTopics.js`, but no Rust arm handles them: they are forwarded
+to Background, which has no listener for them. Nothing in the JavaScript imports `trayTopics.js`.
+:::
+
+:::caution
+Rust routes these topics by name, not by origin: Rendered may also send
+`passbolt.tray.is-ready` or `passbolt.quickaccess.update-window-height`, and the popup may send
+`passbolt.rendered.is-ready`. Only the answer to a Background request checks the origin.
+:::

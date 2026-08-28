@@ -5,7 +5,7 @@ sidebar_position: 11
 
 # Testing the webviews
 
-This page explains how to run the Jest suites and linters of the two webview apps, how their environments are set up, and what the tests cover.
+This page explains how to run the Jest suites and linters of the two webview apps, how their environments are set up, and what the tests cover. The tray popup is part of the Rendered app.
 
 ## Prerequisites
 
@@ -28,7 +28,7 @@ Run the scripts from each app folder.
 
 ```bash
 cd apps/background-webview && npm test
-cd apps/background-webview && npx jest src/services/workspaceAccountService.test.js
+cd apps/background-webview && npx jest src/shared/IPCHandler.test.js
 cd apps/rendered-webview && npm test
 ```
 
@@ -52,9 +52,10 @@ Both configs add the `jest-junit` reporter, which writes `junit.xml` in the app 
 `test/jest.setup.js` builds a fake extension environment before each test file:
 
 1. Loads the extension's own test mocks: `mockJsDomPolyfill`, `mockCryptoKey` and `MockNavigatorLocks` (installed as `navigator.locks` if missing).
-2. Loads `test/polyfill/chromePolyfill.js`, which creates `window.chrome` with a `webview` stub (`postMessage` and `addEventListener` as `jest.fn()`) and a `runtime` with `getManifest()` returning `{manifest_version: 0}`.
-3. Loads the real desktop polyfills: alarms, commands, desktop, runtime, storage, session storage. Cookies, scripting, fetch and the security lock are not loaded.
-4. Sets `TextEncoder` and `TextDecoder` from `text-encoding-utf-8`, `fetch` from `node-fetch`, `navigator.onLine = true`, and aliases `global.chrome` and `global.browser` to `window.chrome`.
+2. Loads `test/polyfill/tauriPolyfill.js`, which defines `window.__TAURI_INTERNALS__` (`transformCallback`, `invoke` and `convertFileSrc` as `jest.fn()`), so `emit` and `listen` of `@tauri-apps/api/event` run against mocks, and stubs `window.addEventListener` and `navigator.clipboard` where the `node` environment lacks them.
+3. Loads `test/polyfill/chromePolyfill.js`, which creates `window.chrome` with a `webview` stub (`postMessage` and `addEventListener` as `jest.fn()`).
+4. Loads the real desktop polyfills: alarms, commands, desktop, runtime, storage, session storage. Cookies, scripting, fetch and the security lock are not loaded. The storage polyfill does not freeze `chrome.storage.local` under Jest, so tests can spy on it.
+5. Sets `TextEncoder` and `TextDecoder` from `text-encoding-utf-8`, `fetch` from `node-fetch`, a `runtime` with `getManifest()` returning `{manifest_version: 0}`, `navigator.onLine = true`, and aliases `global.chrome` and `global.browser` to `window.chrome`.
 
 The setup overwrites `window.chrome.runtime` after the runtime polyfill, so tests see `manifest_version: 0` and no `version`.
 
@@ -66,25 +67,12 @@ The setup overwrites `window.chrome.runtime` after the runtime polyfill, so test
 |---|---|
 | `src/main-import.test.js`, `main-auth.test.js`, `main-workspace.test.js` | Each main class registers the expected event modules with the right `worker`, `apiClientOptions` and account. The workspace test also checks the storage topics and `GlobalAlarmService`. |
 | `src/polyfill/alarmPolyfill.test.js` | `create`, `get`, `getAll`, `clear`, `clearAll` of `AlarmsPolyfill`. |
-| `src/shared/IPCHandler.test.js` | `on`, `once`, `emit`, `request`, `initListener`, `_onMessage`, `_addListener`. |
-| `src/controllers/*.test.js` | `AuthLogoutController`, `AuthVerifyServerKeyDesktopController` and `DesktopServerKeyVerifier.onVerifyError`, `DesktopAuthenticateController`, `DesktopPassphraseStorageController`, `DesktopSetAccountController`, the two key download controllers, `ExportResourcesFileDesktopController`, `ImportAccountController`, `VerifyAccountKitController`. |
-| `src/services/*.test.js` | `AuthImportStorageService`, `ExportResourcesFileService`, `LoginUserService` (with the extension services mocked by `jest.mock`), `VerifyAccountKitService`, `workspaceAccountService`. |
+| `src/shared/IPCHandler.test.js` | `on`, `once`, `emit`, `request`, `initListener`, `_onMessage`, `_addListener`, against the `__TAURI_INTERNALS__.invoke` mock (`plugin:event\|emit`, `plugin:event\|listen`). |
+| `src/controllers/*.test.js` | `AuthLogoutController`, `AuthVerifyServerKeyDesktopController` and `DesktopServerKeyVerifier.onVerifyError`, `DesktopAuthenticateController`, `DesktopPassphraseStorageController`, `DesktopSetAccountController`, the two key download controllers, `ExportResourcesFileDesktopController`, `ImportAccountController`, `UpdatePrivateKeyController`, `VerifyAccountKitController`, `VerifyPassphraseController`. |
+| `src/services/*.test.js` | `AuthImportStorageService`, `ExportResourcesFileService`, `LoginUserService` (with the extension services mocked by `jest.mock`), `VerifyAccountKitService`. |
 | `src/entity/AuthImportEntity/authImportEntity.test.js` | The entity schema. |
 
-The `workspaceAccountService` tests use a small fake port that records its `once` listeners and can deliver a message, which is a convenient pattern for testing code that waits on a topic:
-
-```js title="apps/background-webview/src/services/workspaceAccountService.test.js"
-function createPort() {
-  const listeners = {};
-  return {
-    emit: jest.fn(),
-    once: jest.fn((name, callback) => {
-      listeners[name] = callback;
-    }),
-    deliver: (name, ...args) => listeners[name](...args),
-  };
-}
-```
+The `.claude/skills/webview-controller-test` skill describes how to write a new controller test in this setup.
 
 ## Rendered environment
 
@@ -97,13 +85,18 @@ function createPort() {
 | `transformIgnorePatterns` | `/node_modules/(.!passbolt-styleguide)` |
 | `setupFilesAfterEnv` | `test/jest.setup.js` |
 
-The setup sets `TextEncoder`, `TextDecoder` and `fetch` as in Background, and creates the same `window.chrome.webview` stub.
+The setup sets `TextEncoder`, `TextDecoder` and `fetch` as in Background, creates the same `window.chrome.webview` stub, and a `window.__TAURI_INTERNALS__` mock.
 
-The only Rendered test file is `src/shared/IPCHandler.test.js`, with its data in `src/shared/IPCHander.test.data.js`. The React apps, `WebviewStorage`, `Stylesheet.js` and the polyfills have no tests.
+| Test file | Subject |
+|---|---|
+| `src/shared/IPCHandler.test.js` | The port, with `@tauri-apps/api/event` and `uuid` mocked by `jest.mock`. Data in `src/shared/IPCHander.test.data.js`. |
+| `src/shared/WebviewStorage.test.js` | `local.get`, `set`, `remove`, `clear` and `onChanged` of `WebviewStorage`. |
+| `src/AppAuthentication.test.js` | The auth app. |
+| `src/components/RenderedWebview.test.js` | The storage listeners and the `passbolt.rendered.is-ready` request on the first `resources`. |
+| `src/contexts/ResourcesWebviewContext.test.js` | The switch to the password list when `resources` arrive. |
+| `src/polyfill/*.test.js` | `browserSecurityPolyfill`, `dragAndDropPolyfill`, `externalLinkPolyfill`, `fetchPolyfill`. |
 
-:::caution
-Both `IPCHandler.test.js` files still describe the transport of the Windows app: they expect `window.chrome.webview.postMessage` to be called with a JSON string, `addEventListener("message", ...)` on `chrome.webview`, and incoming events shaped as `{data: ...}`. The current `IPCHandler` uses `emit` and `listen` from `@tauri-apps/api/event` and reads `event.payload`, and no setup file mocks `@tauri-apps/api`. Update these tests together with the handler; do not read them as a description of the current behaviour.
-:::
+`index-tray.js`, `AppWorkspace`, `AppImport` and `Stylesheet.js` have no tests.
 
 ## Lint
 
@@ -118,6 +111,8 @@ cd apps/rendered-webview && npm run lint
 - `lint:eslint`: ESLint on `src` with `.eslintrc.json`: `@babel/eslint-parser`, `eslint:recommended`, `plugin:react/recommended`, and the `jest` and `no-unsanitized` plugins. `no-unsanitized/method` and `no-unsanitized/property` are errors, which catches `innerHTML`-style injection.
 
 `npm run lint:eslint-fix` applies the automatic fixes.
+
+The `.husky/pre-push` hook runs `npm run lint` in both apps, then `cargo clippy -- -D warnings`, before every `git push`. It is installed by the `prepare` script of the root `package.json` when you run `npm install` at the root. CI runs the same lint and the tests with coverage: `.github/workflows/sonarqube.yml` and `.gitlab-ci.yml`.
 
 ## Related
 

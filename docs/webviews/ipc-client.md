@@ -5,22 +5,24 @@ sidebar_position: 6
 
 # JavaScript IPC client
 
-This page describes `IPCHandler`, the port object both webviews use to send and receive topics through Tauri events, and the shape of the messages it exchanges.
+This page describes `IPCHandler`, the port object the three webviews use to send and receive topics through Tauri events, and the shape of the messages it exchanges.
 
-Each app has its own copy: `apps/background-webview/src/shared/IPCHandler.js` and `apps/rendered-webview/src/shared/IPCHandler.js`. They expose the same API as the port of the browser extension (`on`, `once`, `emit`, `request`), so the extension controllers and the styleguide components work unchanged. What Rust does with the messages is in [IPC](../ipc/README.md).
+Each app has its own copy: `apps/background-webview/src/shared/IPCHandler.js` and `apps/rendered-webview/src/shared/IPCHandler.js`. The tray popup uses the Rendered copy, on its own channels. They expose the same API as the port of the browser extension (`on`, `once`, `emit`, `request`), so the extension controllers and the styleguide components work unchanged. What Rust does with the messages is in [IPC](../ipc/README.md).
 
 ## Channels
 
-| | Background | Rendered |
-|---|---|---|
-| Sends on | `background-ipc-message` | `rendered-ipc-message` |
-| Listens on | `background-ipc-forward` | `rendered-ipc-forward` |
-| Instance | Singleton, `IPCHandler.getInstance()` | `new IPCHandler()` in each entry point |
-| On start | Emits `passbolt.background.listener-ready` | Nothing |
-| Before a response | Flushes the storage polyfill | Nothing |
-| On storage topics | Nothing | Writes `renderedStore` first (`_handleEarlyStorageSync`) |
+| | Background | Rendered | Tray popup |
+|---|---|---|---|
+| Sends on | `background-ipc-message` | `rendered-ipc-message` | `tray-ipc-message` |
+| Listens on | `background-ipc-forward` | `rendered-ipc-forward` | `tray-ipc-forward` |
+| Instance | Singleton, `IPCHandler.getInstance()` | `new IPCHandler()` in each entry point | `new IPCHandler({forwardEvent: 'tray-ipc-forward', messageEvent: 'tray-ipc-message', debugLabel: 'tray'})` in `index-tray.js` |
+| On start | Emits `passbolt.background.listener-ready` | Nothing | Nothing; `index-tray.js` awaits `channel.ready`, then emits `passbolt.tray.is-ready` |
+| Before a response | Flushes the storage polyfill | Nothing | Nothing |
+| On storage topics | Nothing | Writes `renderedStore` first (`_handleEarlyStorageSync`) | Same as Rendered, in its own `renderedStore` |
 
-Both use `listen` and `emit` from `@tauri-apps/api/event`. These are the only Tauri calls the isolation hook lets through, with `unlisten` and the opener.
+The Rendered constructor takes an options object, `{forwardEvent, messageEvent, debugLabel}`, with the Rendered channels and `rendered` as defaults. It keeps the promise of `initListener()` as `channel.ready`, resolved once `listen()` has subscribed. Each webview needs its own pair of channels: a JS `emit()` reaches every Rust listener of its event name, so the popup and Rendered sharing `rendered-ipc-message` ran every request twice.
+
+All use `listen` and `emit` from `@tauri-apps/api/event`. These are the only Tauri calls the isolation hook lets through, with `unlisten` and the opener.
 
 ## Message envelope
 
@@ -94,7 +96,7 @@ await port.request("passbolt.auth.login", passphrase);
 | `message` | string | The topic. |
 | `...args` | any | The arguments, sent as the `message` array. |
 
-Returns a `Promise` resolved with the response's `message` on `SUCCESS`, rejected with it on `ERROR`.
+Returns a `Promise` resolved with the response's `message` on `SUCCESS`, rejected with it on `ERROR`. Rust sends the response back on the channel of the webview that sent the request, Rendered or the tray popup.
 
 Inside, `request()`:
 
@@ -125,25 +127,27 @@ So a Background handler registered with `port.on('passbolt.tags.update', (reques
 
 ## Logging without secrets
 
-Both copies log each incoming message, with `describeMessage` in place of the content:
+Both copies log each incoming message with `console.log`, with `describeMessage` in place of the content. The Rendered copy also logs each emit (topic, request ID, status), labelled with its `debugLabel`:
 
 ```js
 console.log('[Background IPC] Received event:', eventName, 'message:', describeMessage(eventData.message), ...);
+console.log(`[IPC ${this._debugLabel}] <<< receive`, eventName, ..., 'message:', describeMessage(eventData.message));
 ```
 
 `describeMessage` prints only the shape and size: `string(12)`, `array(3)`, `object(5 keys)`, or `response(status 200, body 5120B)` for a fetch result. Messages can carry a passphrase, a private key or decrypted secrets, and the console of a debug build is easy to copy.
+
+These lines use `console.log`, not the `Logger` of `src/shared/Logger.js`. The only `Logger` call is the warning of the Background `emit()` when it gets invalid arguments. See [Error handling and logging](../architecture/error-handling-and-logging.md#javascript).
 
 ## Life cycle
 
 - `initListener()` runs in the constructor. It awaits `listen(...)`, keeps the `unlisten` function and registers a `beforeunload` handler that calls `destroy()`. Without it, the Tauri listener of the old page would leak at each mode change and duplicate handlers.
 - Background then emits `passbolt.background.listener-ready`. Rust answers by sending the account kit (`passbolt.account.set-current`) when the keyring holds an account.
-- `destroy()` calls `unlisten` and clears the listeners.
-
-The class declares `destroy()` twice. The second declaration wins: it calls `unlisten` and clears `_listeners` and `_eventListeners`, but does not reset `_globalUnlisten`, `_pendingRequestIds` or `_requestQueue`. The page is unloading at that point, so this has no visible effect.
+- `destroy()` calls `unlisten`, resets `_globalUnlisten`, and clears `_listeners`, `_eventListeners`, `_pendingRequestIds` and `_requestQueue`.
 
 ## Related
 
 - [Storage sync](storage-sync.md): the storage topics and the flush before responses.
 - [Background webview](background-webview.md): how the port becomes the extension's `worker.port`.
 - [Rendered webview](rendered-webview.md): how the port reaches the styleguide components.
+- [Tray popup webview](tray-webview.md): the port on the tray channels.
 - [IPC](../ipc/README.md): request ID tracking, whitelists and buffering in Rust.

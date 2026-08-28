@@ -5,23 +5,26 @@ sidebar_position: 8
 
 # Rendered webview
 
-This page describes the visible webview: its three React apps, how they mount `passbolt-styleguide` components with a port and a storage, and how they wait for Background before showing anything.
+This page describes the visible webview: its three React apps, how they mount `passbolt-styleguide` components with a port and a storage, and how they wait for Background before showing anything. The same npm project also builds the tray popup, described in [Tray popup webview](tray-webview.md).
 
 ## Layout of `apps/rendered-webview`
 
 | Path | Content |
 |---|---|
 | `index-import.js`, `index-auth.js`, `index-workspace.js` | Entry points, one per mode. |
+| `index-tray.js` | Entry point of the tray popup. See [Tray popup webview](tray-webview.md). |
 | `src/AppImport.js`, `src/AppAuthentication.js`, `src/AppWorkspace.js` | The root components. |
 | `src/components/RenderedWebview.js` | Wrapper of every app: listens to the storage topics. |
 | `src/components/OrchestrateLoginBoxMain.js` | The desktop version of the login box state machine. |
 | `src/contexts/ResourcesWebviewContext.js` | Opens the password list when the resources arrive. |
 | `src/shared/IPCHandler.js` | The port, plus `renderedStore`. See [JavaScript IPC client](ipc-client.md). |
 | `src/shared/WebviewStorage.js` | The `storage` object given to the apps. See [Storage sync](storage-sync.md). |
+| `src/shared/Logger.js` | `debug`, `info`, `warn`, `error` with a `[Rendered]` prefix, silent when `NODE_ENV` is `production`. See [Logger](#logger). |
+| `src/topics/trayTopics.js` | JS copy of four constants of `src-tauri/src/topics/tray_topics.rs`. Not imported yet. |
 | `src/polyfill/` | Browser, security, fetch, external link and drag and drop shims. See [Rendered polyfills](rendered-polyfills.md). |
 | `src/js/Stylesheet.js` | Plain script, not bundled: picks the CSS theme. |
 | `img/`, `fonts/` | Static images (`img/logo/icon-90.jpg`, `img/controls/infinite-bar.gif`) and a font. |
-| `test/jest.setup.js` | Jest setup. See [Testing](testing.md). |
+| `test/jest.setup.js`, `src/**/*.test.js` | Jest setup and tests. See [Testing](testing.md). |
 
 ## Entry points
 
@@ -51,13 +54,13 @@ export async function main() {
 main()
 ```
 
-| Polyfill | Import | Auth | Workspace |
-|---|---|---|---|
-| `browserPolyfill` | Yes | Yes | Yes |
-| `browserSecurityPolyfill` | Yes | Yes | Yes |
-| `externalLinkPolyfill` | Yes | Yes | Yes |
-| `fetchPolyfill` with `setFetchPolyfillPort` | No | Yes | Yes |
-| `dragAndDropPolyfill` | No | No | Yes |
+| Polyfill | Import | Auth | Workspace | Tray |
+|---|---|---|---|---|
+| `browserPolyfill` | Yes | Yes | Yes | Yes |
+| `browserSecurityPolyfill` | Yes | Yes | Yes | Yes |
+| `externalLinkPolyfill` | Yes | Yes | Yes | No |
+| `fetchPolyfill` with `setFetchPolyfillPort` | No | Yes | Yes | No |
+| `dragAndDropPolyfill` | No | No | Yes | No |
 
 `port` and `storage` are the two props every styleguide app expects. In the browser extension they are a `chrome.runtime` port and `browser.storage`. Here they are `IPCHandler` and `WebviewStorage`, so the styleguide components run without change.
 
@@ -120,24 +123,25 @@ RenderedWebview
 | `UNEXPECTED_ERROR` | `DisplayUnexpectedError` |
 | `LOADING` | `LoadingSpinner` |
 
-There is no "remember me" and no SSO on the desktop. After a successful sign in, Rust navigates the webviews to the workspace, or Rendered to the server's MFA page.
+The main window shows no "remember me" and no SSO: `canRememberMe={false}` and `isSsoAvailable={false}`. Background now registers the extension's `RememberMeEvents` in auth mode and answers `passbolt.sso.get-local-configured-provider` with `null`, but only for the login screen of the tray popup, which asks for them. After a successful sign in, Rust navigates the webviews to the workspace, or Rendered to the server's MFA page.
 
 ## Workspace mode: `AppWorkspace`
 
-`AppWorkspace` is the full password manager. Its first job is to wait for the account data.
+`AppWorkspace` is the full password manager. It means to mount the application only once the account data is there:
 
 ```js title="apps/rendered-webview/src/AppWorkspace.js"
-async waitForPassboltData() {
-  window.addEventListener("storage", this.handleStorageChange);
-  if (await this.hasPassboltData()) {
-    this.handlePassboltDataReady();
-    return;
-  }
-  this.props.port.emit("passbolt.rendered.is-ready");
+async isReady() {
+  const storageData = await this.props.storage.local.get(["_passbolt_data"]);
+  return storageData?._passbolt_data;
 }
+
+// in render(), inside <RenderedWebview>:
+{this.isReady() && <ExtAppContextProvider port={this.props.port} storage={this.props.storage}>
 ```
 
-`ExtAppContextProvider` reads `_passbolt_data` as it mounts, so the tree below it is rendered only when `hasPassboltData` is `true`. If the data is missing, the app says it is ready at once: Rust then delivers the buffered `_passbolt_data` that Background re-published, and the `storage` event mounts the app.
+`isReady()` is `async`, so `render()` gets a `Promise`, which is always truthy: the tree mounts at once, on the first render. It works because `ExtAppContextProvider` reads `_passbolt_data` through `WebviewStorage`, which falls back to `sessionStorage`, where the Rendered `IPCHandler` copied `_passbolt_data` in auth mode. Rendered keeps its origin across the navigation, so the copy is there. See [Storage sync](storage-sync.md#how-_passbolt_data-survives-navigation).
+
+`AppWorkspace` does not send `passbolt.rendered.is-ready` itself: `RenderedWebview` does, on the first `resources` update (see below).
 
 Once mounted, the tree is the extension's app, with a desktop subset of providers:
 
@@ -197,6 +201,8 @@ Every app is wrapped in `RenderedWebview`, a `div` that registers three listener
 
 The theme CSS is not bundled. Rust's generated HTML includes `src/js/Stylesheet.js` in the `head`, with the CSS file of the mode in `data-file`: `ext_authentication.min.css` for import and auth, `ext_app.min.css` for the workspace.
 
+The tray popup gets the same script with `ext_quickaccess.min.css`.
+
 The script:
 
 1. Reads `_passbolt_data` from `sessionStorage` (React and `renderedStore` do not exist yet).
@@ -205,6 +211,12 @@ The script:
 4. Listens to `storage` events: when `_passbolt_data` carries another valid theme, it swaps the stylesheet. Changing the theme in the settings therefore applies at once.
 
 The theme folders come from `passbolt-styleguide/build/css/themes`, copied by webpack. See [Bundling and embedding](bundling.md).
+
+## Logger
+
+`src/shared/Logger.js` is the logger the project rules ask for (`.claude/rules/use-logger-not-console.md`): `Logger.debug("[Area]", ...)`, `info`, `warn`, `error`, each printed through `console` with a `[Rendered]` prefix, and nothing when `process.env.NODE_ENV` is `production`.
+
+No Rendered code imports it yet: `IPCHandler`, the apps and the polyfills still call `console.*`. The webpack config sets `mode: 'development'`, so `NODE_ENV` is `development` in every bundle and the logger would print in a release build too. See [Error handling and logging](../architecture/error-handling-and-logging.md#javascript).
 
 ## Desktop detection in the styleguide
 
@@ -216,6 +228,7 @@ The theme folders come from `passbolt-styleguide/build/css/themes`, copied by we
 ## Related
 
 - [Rendered polyfills](rendered-polyfills.md): fetch, external links, drag and drop.
+- [Tray popup webview](tray-webview.md): the other app built from this project.
 - [Storage sync](storage-sync.md): where `renderedStore` gets its data.
 - [Background webview](background-webview.md): the other side of each request.
 - [Security](../security/README.md): the Rendered CSP and the navigation guard.

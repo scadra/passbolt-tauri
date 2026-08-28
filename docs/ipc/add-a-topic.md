@@ -99,18 +99,20 @@ t if t == ExampleTopics::UPDATE => {
 }
 ```
 
-Use `buffer_or_forward_to_rendered`, not `forward_to_rendered`, so that the message waits in `pending_messages` until Rendered is ready.
+Use `buffer_or_forward_to_rendered`, not `forward_to_rendered`, so that the message waits in `pending_messages` until Background and Rendered are ready. It reaches Rendered only: `buffer_or_forward_to_rendered` copies the storage sync topics to the tray (`is_localstorage_sync_topic`), nothing else. To reach the tray too, extend that function.
 
-If Background expects the user to answer, use `bg::handle_request_to_rendered` instead: it registers the `requestId` in `background_request_ids` so the answer of Rendered is routed back once.
+If Background expects the user to answer, use `bg::handle_request_to_rendered` instead: it registers the `requestId` in `background_request_ids` so the answer of Rendered is routed back once. Only Rendered may answer it.
 
 ## 5. Handle the topic in Rust
 
 For a topic Rust acts on:
 
 1. Add the constant to `src-tauri/src/config.rs` next to the other native topics, or use the module constant.
-2. Add the constant to the `native` list of `AllowedTopics::default()` if it is only in `config.rs`, and to `reserved` if Rendered must not send it.
-3. Write the handler in `src-tauri/src/services/topics/background_handlers.rs` (topics from Background) or `rendered_handlers.rs` (topics from Rendered). Keep it thin: read the payload with `unwrap_ipc_array` when it comes from `IPCHandler.request`, delegate to a service, answer with `IpcMessage::success` or `IpcMessage::error`.
+2. Add the constant to the `native` list of `AllowedTopics::default()` if it is only in `config.rs`, and to `reserved` if Rendered and the tray must not send it.
+3. Write the handler: in `src-tauri/src/services/topics/background_handlers.rs` for a topic from Background, in `rendered_handlers.rs` or `tray_handlers.rs` for a topic from Rendered or the tray. Keep it thin: read the payload with `unwrap_ipc_array` when it comes from `IPCHandler.request`, delegate to a service, answer with `IpcMessage::success` or `IpcMessage::error`.
 4. Add the arm in `BackgroundTopicService::handle` or `RenderedTopicService::handle`.
+
+A handler for Background answers with `forward_to_background`:
 
 ```rust title="src-tauri/src/services/topics/background_handlers.rs"
 pub fn handle_example(app: &AppHandle, ipc: &IpcMessage) {
@@ -130,7 +132,26 @@ pub fn handle_example(app: &AppHandle, ipc: &IpcMessage) {
 config::BACKGROUND_EXAMPLE => bg::handle_example(app, &ipc),
 ```
 
-Validate the payload before you act on it: Background runs third-party code, and Rendered shows untrusted content. Never log the content of `message`; it may hold a passphrase or a key.
+A handler for Rendered or the tray takes the `WebviewOrigin` and answers with `forward_to_origin`, so the reply goes back on the channel the request came from:
+
+```rust title="src-tauri/src/services/topics/rendered_handlers.rs"
+pub fn handle_example_window(app: &AppHandle, ipc: &IpcMessage, origin: WebviewOrigin) {
+    crate::services::example_service::show_window(app);
+    if let Some(request_id) = ipc.request_id.as_deref() {
+        handlers::forward_to_origin(app, &IpcMessage::success(request_id, None), origin);
+    }
+}
+```
+
+```rust title="src-tauri/src/services/rendered_topic_service.rs"
+t if t == ExampleTopics::SHOW_WINDOW => {
+    rv::handle_example_window(app, &ipc, origin);
+}
+```
+
+The arms of `RenderedTopicService` do not check the origin: if only one of the two webviews may send the topic, check `origin` in the handler.
+
+Validate the payload before you act on it: Background runs third-party code, and Rendered and the tray show untrusted content. Never log the content of `message`; it may hold a passphrase or a key. In JS, log through `Logger` (rule `.claude/rules/use-logger-not-console.md`) and describe a message with its shape, not its content.
 
 ## 6. Test it
 
@@ -139,8 +160,9 @@ Add Rust tests next to the existing ones:
 | File | What to cover |
 |---|---|
 | `src-tauri/tests/models/messaging.rs` | The topic is allowed; a reserved topic is refused by `is_allowed_from_rendered`. |
-| `src-tauri/tests/services/rendered_topic.rs` | Rendered routing of the topic. |
+| `src-tauri/tests/services/rendered_topic.rs` | Routing of the topic from Rendered and from the tray. |
 | `src-tauri/tests/services/background_topic.rs` | Background routing and the native handler. |
+| `src-tauri/tests/state/ipc_state.rs` | Any new bookkeeping in `IpcState`, such as a request ID and its origin. |
 
 Run them:
 
@@ -148,15 +170,18 @@ Run them:
 cargo test --manifest-path=src-tauri/Cargo.toml
 ```
 
-Add a JS test beside the events or controller file you changed, and run `npm test` in `apps/background-webview` or `apps/rendered-webview`.
+Add a JS test beside the events or controller file you changed (`<name>.test.js`), asserting that the controller emits `SUCCESS` or `ERROR` on the request ID; the skill `.claude/skills/webview-controller-test/SKILL.md` describes the pattern. Run `npm test` and `npm run lint` in `apps/background-webview` or `apps/rendered-webview`.
+
+Then check the flow in the app: run `npm run tauri:dev` and look for `[RenderedTopic] Processing: passbolt.<area>.<verb>` or `[BackgroundTopic] Processing: passbolt.<area>.<verb>` in the log.
 
 ## Checklist
 
-- The string is identical in Rust and in JS.
+- The string is identical in Rust and in JS, and written once on each side.
 - The struct is listed in `all_topic_sets`.
 - Sensitive topics are in `reserved`.
 - A topic from Background that Rendered needs has an arm in `BackgroundTopicService`.
-- A listener exists in the mode where the topic is sent.
+- A Rust answer to Rendered or the tray goes through `forward_to_origin`.
+- A listener exists in each mode where the topic is sent, the tray popup included.
 
 ## Related
 

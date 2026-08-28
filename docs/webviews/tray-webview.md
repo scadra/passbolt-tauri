@@ -235,3 +235,28 @@ them, or stubs them, in both auth and workspace mode:
 
 SSO is not supported on the desktop. In the main window, the login box still sets
 `canRememberMe={false}` and `isSsoAvailable={false}`.
+
+## Across the modes
+
+The popup keeps its page across mode changes, except in one case:
+
+| Event | Effect on the popup |
+|---|---|
+| Sign in (`auth_service::redirect_to_workspace`) | Navigated again to `index-tray.html`, so `ExtQuickAccess` mounts again and routes to its home page. |
+| MFA required (`auth_service::require_mfa`) | Hidden: the MFA page shows in the main window. A popup login that needs MFA then sends `passbolt.tabs.open-trusted-domain`, which shows the main window. |
+| Any reset (`AppState::reset_for_navigation`) | `tray_ready` set to `false`, `pending_messages_tray` emptied. |
+| Logout, Lock, reload, import, rollback (`navigate_both_webviews`, `save_account`, `rollback_import`) | Not navigated: only Rendered and Background are. |
+
+A sign-in from the popup is the same flow as from the main window: `passbolt.auth.login` goes to
+Background, `passbolt.auth.after-login` comes back, Rust caches the passphrase and moves both
+Background and the popup to the workspace. See
+[Account lifecycle](../architecture/account-lifecycle.md).
+
+## Related
+
+- [Rendered webview](rendered-webview.md): the npm project the popup shares.
+- [JavaScript IPC client](ipc-client.md): the `IPCHandler` options for the tray channels.
+- [Webview lifecycle and navigation](../architecture/webview-lifecycle.md): the system tray menu
+  and the window events.
+- [Application state](../architecture/application-state.md): `tray_ready`, `tray_uuid`,
+  `pending_messages_tray`.

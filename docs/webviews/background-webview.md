@@ -15,9 +15,10 @@ This page describes the hidden webview: its three entry points, the order in whi
 | `src/main-import.js`, `src/main-auth.js`, `src/main-workspace.js` | `MainImport`, `MainAuth`, `MainWorkspace`: register the topic listeners of the mode. |
 | `src/polyfill/` | The `chrome.*` and `window.fetch` shims. See [Background polyfills](background-polyfills.md). |
 | `src/shared/IPCHandler.js` | The port: emit, listen and request over Tauri events. See [JavaScript IPC client](ipc-client.md). |
+| `src/shared/Logger.js` | `debug`, `info`, `warn`, `error` with a `[Background]` prefix, silent when `NODE_ENV` is `production`. Used once, by `IPCHandler.emit`. |
 | `src/events/` | 17 desktop event modules that bind topics to controllers. |
 | `src/controllers/` | 13 desktop controllers that replace or wrap extension controllers. |
-| `src/services/` | Desktop services: login, account kit check, export, workspace account, alarms. |
+| `src/services/` | Desktop services: login, account kit check, account kit storage, export, `_passbolt_data` initialisation, alarms. |
 | `src/entity/AuthImportEntity/` | `AuthImportEntity`, the validated account kit plus its passphrase. |
 | `src/enumerations/appEventEnumeration.js` | The topic constants the desktop code emits. |
 | `src/models/`, `src/data/` | `CurrentUser`, `PassboltData`, `Settings` models (unused by the runtime code), and account fixtures for tests. |
@@ -97,7 +98,7 @@ const accountKit = authImportAccount.account_kit.toDto(AccountEntity.ALL_CONTAIN
 await this.worker.port.request(SAVE_ACCOUNT, {...accountKit, requestId: this.requestId});
 ```
 
-Rust writes the account to the OS keyring, switches to auth mode and navigates both webviews. It keeps the Rendered `requestId` and answers it with `SUCCESS` once the new Background announces `passbolt.background.is-ready`.
+Rust writes the account to the OS keyring, switches to auth mode and navigates Rendered and Background. It keeps the Rendered `requestId` and answers it with `SUCCESS` once the new Background announces `passbolt.background.is-ready`.
 
 ## Auth mode
 
@@ -119,9 +120,9 @@ The handler:
 
 1. Clears the webview's `localStorage`, keeping the `resourceGridUserSetting-*` keys (the column settings of the resource grid).
 2. Runs `DesktopSetAccountController`, which turns the account kit into the extension's local data and emits `passbolt.background.is-ready`.
-3. Calls `listen()`, which reads the account back with `GetLegacyAccountService.get()`, builds `apiClientOptions` with `BuildApiClientOptionsService.buildFromAccount`, and registers `AuthEvents`, `ConfigEvents`, `LocaleEvents`, `DesktopEvents` and `OrganizationSettingsEvents`.
+3. Calls `listen()`, which reads the account back with `GetLegacyAccountService.get()`, builds `apiClientOptions` with `BuildApiClientOptionsService.buildFromAccount`, and registers `AuthEvents`, `AccountEvents`, `RememberMeEvents`, `ConfigEvents`, `LocaleEvents`, `DesktopEvents` and `OrganizationSettingsEvents`, plus two stubs for the tray popup (see [Stubs for the tray popup](#stubs-for-the-tray-popup)).
 
-`DesktopSetAccountController.initAccount()` does the account setup that both auth and workspace modes need:
+`DesktopSetAccountController.exec()` sets the account up, then announces that Background is ready:
 
 ```js title="apps/background-webview/src/controllers/desktopSetAccountController.js"
 const accountDto = new AccountEntity({...this.accountKit.accountMetaData, ...this.accountKit.accountSecret});
@@ -133,13 +134,15 @@ if (this.accountKit.accountMetaData?.theme) {
 if (this.accountKit.accountMetaData?.locale) {
   Config.write('user.settings.locale', this.accountKit.accountMetaData.locale);
 }
+//Call the main process
+this.worker.port.emit(BACKGROUND_READY);
 ```
 
-`InitPassboltDataLocalStorageService.initPassboltData` writes an empty `_passbolt_data` object to `localStorage`, adds the account with the extension's `AccountModel.add`, then reloads the extension's `LocalStorage`. `AccountModel.add` writes through `chrome.storage.local`, which the [storage sync](storage-sync.md) copies to Rendered.
+`InitPassboltDataLocalStorageService.initPassboltData` writes an empty `_passbolt_data` object with `chrome.storage.local.set`, adds the account with the extension's `AccountModel.add`, then reloads the extension's `LocalStorage`. Both writes go through the storage polyfill, which keeps `_passbolt_data` in `sessionStorage` too (that is how the workspace finds it) and the [storage sync](storage-sync.md) copies it to Rendered and the tray popup.
 
 ### Sign in
 
-The Rendered login form sends `passbolt.auth.login` with the passphrase. `DesktopAuthenticateController.exec` runs:
+The Rendered login form, or the login page of the tray popup, sends `passbolt.auth.login` with the passphrase. `DesktopAuthenticateController.exec` runs:
 
 1. `Config.init()`.
 2. `LoginUserService.checkPassphrase`: decrypts the private key with the extension's `CheckPassphraseService` over a `Keyring`.
@@ -157,7 +160,7 @@ sequenceDiagram
   participant BG as Background MainAuth
   BG->>Rust: passbolt.background.listener-ready
   Rust->>BG: passbolt.account.set-current with accountMetaData and accountSecret
-  BG->>BG: DesktopSetAccountController.initAccount
+  BG->>BG: DesktopSetAccountController.exec
   BG->>Rust: passbolt.background.localstorage-update for _passbolt_data
   BG->>Rust: passbolt.background.is-ready
   RV->>Rust: passbolt.rendered.is-ready
@@ -169,22 +172,40 @@ sequenceDiagram
   Rust->>Rust: cache passphrase, navigate Background to workspace
 ```
 
-### Server key checks
+### Server key checks and the other auth topics
 
-`AuthEvents` binds the server key topics:
+`AuthEvents` (`src/events/authEvents.js`) binds:
 
 | Topic | Controller |
 |---|---|
-| `passbolt.auth.verify-server-key` | `AuthVerifyServerKeyDesktopController` |
+| `passbolt.auth.login` | `DesktopAuthenticateController` |
+| `passbolt.auth.verify-server-key` | `DesktopServerKeyVerifier` |
 | `passbolt.auth.get-server-key` | extension `GetServerKeyController` |
 | `passbolt.auth.replace-server-key` | extension `ReplaceServerKeyController` |
 | `passbolt.auth.verify-passphrase` | extension `CheckPassphraseController` |
 | `passbolt.auth.post-login-redirect` | answers `SUCCESS` and does nothing else |
+| `passbolt.auth.check-status` | extension `AuthCheckStatusController`, for the tray popup |
+| `passbolt.auth.logout` | extension `AuthLogoutController`, for the tray popup |
+| `passbolt.auth.is-mfa-required` | extension `AuthIsMfaRequiredController`, for the tray popup |
 
-`AuthVerifyServerKeyDesktopController` wraps the extension's `AuthVerifyServerKeyController` in a subclass, `DesktopServerKeyVerifier`. It changes two behaviours:
+`DesktopServerKeyVerifier` (in `src/controllers/authVerifyServerKeyDesktopController.js`) subclasses the extension's `AuthVerifyServerKeyController`. When the server answers that there is "no user associated" with the key, the extension would hand the tab over to the server page. The desktop app has no tab, so `onVerifyError` throws an `AccountNotFoundError` with a message that asks the user to import the account again.
 
-- When the server answers that there is "no user associated" with the key, the extension would hand the tab over to the server page. The desktop app has no tab, so it throws an `AccountNotFoundError` with a message that asks the user to import the account again.
-- When the verify fails with "x-gpgauth-authenticated should be set to false during the verify stage", a session is still open: it calls `AuthModel.logout()` and retries once.
+The same file still exports `AuthVerifyServerKeyDesktopController`, a wrapper that logs out and retries once when the verify fails with "x-gpgauth-authenticated should be set to false during the verify stage". No event module uses it any more: `authEvents.js` binds `DesktopServerKeyVerifier` directly.
+
+:::note
+`passbolt.auth.logout` is bound twice in auth and workspace mode: by `authEvents.js` (extension `AuthLogoutController`, which takes a `withRedirection` argument) and by `desktopEvents.js` (the desktop `AuthLogoutController`). Both run on each logout request. In workspace mode `AuthEvents.listen(this.worker)` gets no `apiClientOptions` and no account.
+:::
+
+### Stubs for the tray popup
+
+The tray popup runs the extension's quick access app, which asks for things the desktop does not have. `MainAuth` answers them with fixed values:
+
+| Topic | Answer | Why |
+|---|---|---|
+| `passbolt.sso.get-local-configured-provider` | `SUCCESS`, `null` | SSO is not supported on the desktop; `null` makes the popup hide its SSO section. |
+| `passbolt.quickaccess.prepare-resource` | `SUCCESS`, `{name: "", uris: [""], username: "", secret_clear: ""}` | The extension pre-fills a new resource from the active browser tab; there is none. |
+
+`MainWorkspace` registers the same `prepare-resource` stub. See [Tray popup webview](tray-webview.md#what-background-answers).
 
 ## Workspace mode
 

@@ -201,3 +201,37 @@ Rust routes these topics by name, not by origin: Rendered may also send
 `passbolt.tray.is-ready` or `passbolt.quickaccess.update-window-height`, and the popup may send
 `passbolt.rendered.is-ready`. Only the answer to a Background request checks the origin.
 :::
+
+## What the popup receives
+
+Rust emits to the popup on `tray-ipc-forward` with `handlers::forward_to_tray()`, from a spawned
+task, without checking a page-loaded flag (there is no `on_page_load` for the popup).
+
+| Message | Sent by |
+|---|---|
+| Responses to its requests | `handle_response_forward`, `answer_request`, `handle_asset_fetch` |
+| `passbolt.background.is-ready` | `handle_tray_ready`, `handle_background_ready` |
+| `passbolt.rendered.localstorage-update`, `-delete`, `-clear` | `buffer_or_forward_to_rendered`: forwarded when `tray_ready` is true, otherwise kept in `IpcState.pending_messages_tray` |
+
+The popup has its own `renderedStore` and `sessionStorage`, filled by the same
+`_handleEarlyStorageSync` as Rendered (see [Storage sync](storage-sync.md)). The other topics
+Background sends to Rendered (progress dialogs, passphrase prompts, `passbolt.auth.after-logout`,
+the vault writes) do not reach the popup.
+
+## What Background answers
+
+`ExtQuickAccess` sends requests the browser extension answers in its popup. Background registers
+them, or stubs them, in both auth and workspace mode:
+
+| Topic | Mode | Handler |
+|---|---|---|
+| `passbolt.auth.check-status` | auth, workspace | extension `AuthCheckStatusController`, in `src/events/authEvents.js` |
+| `passbolt.auth.is-mfa-required` | auth, workspace | extension `AuthIsMfaRequiredController`, in `authEvents.js` |
+| `passbolt.auth.logout` | auth, workspace | extension `AuthLogoutController`, in `authEvents.js` (also bound by `desktopEvents.js`) |
+| `passbolt.remember-me.get-user-latest-choice` | auth | extension `RememberMeEvents`, in `main-auth.js` |
+| The account topics of the extension | auth, workspace | extension `AccountEvents`, in `main-auth.js` and `main-workspace.js` |
+| `passbolt.sso.get-local-configured-provider` | auth | stub in `main-auth.js`: answers `SUCCESS` with `null`, so the popup hides its SSO section |
+| `passbolt.quickaccess.prepare-resource` | auth, workspace | stub in `main-auth.js` and `main-workspace.js`: answers an empty resource (`name`, `uris`, `username`, `secret_clear` empty) instead of reading a browser tab |
+
+SSO is not supported on the desktop. In the main window, the login box still sets
+`canRememberMe={false}` and `isSsoAvailable={false}`.

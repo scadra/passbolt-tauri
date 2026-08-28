@@ -209,19 +209,16 @@ The tray popup runs the extension's quick access app, which asks for things the 
 
 ## Workspace mode
 
-`MainWorkspace` boots the full extension. Its constructor starts listening for the account kit before it awaits anything, because Rust sends it once, as soon as the listener is ready:
+`MainWorkspace` boots the full extension:
 
 ```js title="apps/background-webview/src/main-workspace.js"
 constructor() {
-  this.worker = {port: IPCHandler.getInstance()};
-  this.accountKit = waitForAccountKit(this.worker.port);
   this.initWorkspace();
 }
 
 async initWorkspace() {
   await this.initStorage();                       // LocalStorage.init(), Config.init()
-  await ensureWorkspaceAccount(this.worker, this.accountKit);
-  await publishAccountData();
+  this.worker = {port: IPCHandler.getInstance()};
   await this.listenToEvents();                    // ends with emit(BACKGROUND_READY)
   StartLoopAuthSessionCheckService.exec();
   KeepSessionAliveService.start();
@@ -233,16 +230,13 @@ async initWorkspace() {
 }
 ```
 
-The account normally survives the navigation from auth mode: the storage polyfill keeps `_passbolt_data` in `sessionStorage`. `src/services/workspaceAccountService.js` covers the case where it does not:
+`MainWorkspace` does not receive the account: it reads it. `LocalStorage.init()` and `Config.init()` load `_passbolt_data` through `chrome.storage.local`, and the storage polyfill finds it in `sessionStorage`, where it was copied by the auth-mode Background of the same origin. Rust still sends the account kit after `passbolt.background.listener-ready`, but no workspace listener handles `passbolt.account.set-current`.
 
-| Function | Behaviour |
-|---|---|
-| `waitForAccountKit(port)` | Returns a promise resolved by the first `passbolt.account.set-current` message, with `{requestId, accountKit}`. |
-| `hasTrustedDomain()` | `true` when `Config.read("user.settings.trustedDomain")` is defined. |
-| `ensureWorkspaceAccount(worker, accountKitPromise, timeout)` | Returns at once if the configuration knows the domain. Otherwise it waits for the account kit, at most `ACCOUNT_KIT_TIMEOUT` (10000 ms), runs `DesktopSetAccountController.initAccount()` and answers the kit's `requestId` with `SUCCESS`. It throws "The account of the workspace is missing and was not received." on timeout. |
-| `publishAccountData(storage)` | Reads `_passbolt_data` from `browser.storage.local` and writes it back, so the storage sync sends it to Rendered again. Rust holds it until Rendered is ready. |
+:::caution
+If `sessionStorage` has no `_passbolt_data` when the workspace loads, the workspace has no account and nothing recovers it: the earlier `workspaceAccountService`, which waited for the kit and re-published `_passbolt_data`, is not part of this code.
+:::
 
-`listenToEvents()` reads `apiClientOptions` from `User.getInstance().getApiClientOptions()` and the account with `GetLegacyAccountService.get({role: true})`, registers 34 event modules (listed in [Browser extension reuse](extension-reuse.md)), then emits `passbolt.background.is-ready`.
+`listenToEvents()` reads `apiClientOptions` from `User.getInstance().getApiClientOptions()` and the account with `GetLegacyAccountService.get({role: true})`, registers 34 event modules (listed in [Browser extension reuse](extension-reuse.md)) and the `passbolt.quickaccess.prepare-resource` stub, then emits `passbolt.background.is-ready`.
 
 After the listeners, three loops start:
 
@@ -264,15 +258,17 @@ sequenceDiagram
   participant Rust
   participant RV as Rendered AppWorkspace
   BG->>Rust: passbolt.background.listener-ready
-  Rust->>BG: passbolt.account.set-current
-  BG->>BG: initStorage, ensureWorkspaceAccount, publishAccountData
-  BG->>Rust: passbolt.background.localstorage-update, buffered
+  Rust->>BG: passbolt.account.set-current, no listener
+  BG->>BG: initStorage from sessionStorage, listenToEvents
   BG->>Rust: passbolt.background.is-ready
   Rust->>BG: passbolt.background.store-passphrase
   BG->>BG: PassphraseStorageService.set passphrase, -1
   Rust->>RV: navigate to index-workspace.html
-  RV->>Rust: passbolt.rendered.is-ready
-  Rust->>RV: buffered localstorage updates, then passbolt.background.is-ready
+  RV->>RV: mount the app, _passbolt_data from sessionStorage
+  BG->>Rust: passbolt.background.localstorage-update for resources
+  Rust->>RV: passbolt.rendered.localstorage-update
+  RV->>Rust: passbolt.rendered.is-ready, on the first resources
+  Rust->>RV: buffered messages, then passbolt.background.is-ready
 ```
 
 `DesktopPassphraseStorageController` stores it with `PassphraseStorageService.set(passphrase, -1)`: `-1` keeps it for the whole session, so the user is not prompted again for each decryption.
@@ -282,7 +278,7 @@ sequenceDiagram
 | Module | Topics | Mode |
 |---|---|---|
 | `authImportEvents.js` | `passbolt.background.verify-account-kit`, `passbolt.auth-import.verify-passphrase`, `passbolt.auth-import.import-account` | import |
-| `authEvents.js` | `passbolt.auth.login`, `verify-server-key`, `get-server-key`, `replace-server-key`, `verify-passphrase`, `post-login-redirect` | auth, workspace |
+| `authEvents.js` | `passbolt.auth.login`, `verify-server-key`, `get-server-key`, `replace-server-key`, `verify-passphrase`, `post-login-redirect`, `check-status`, `logout`, `is-mfa-required` | auth, workspace |
 | `desktopEvents.js` | `passbolt.auth.logout`, `passbolt.background.store-passphrase`, `passbolt.auth-import.sign-in`, `passbolt.rendered.is-ready` | auth, workspace |
 | `localeEvents.js` | `passbolt.locale.get`, `passbolt.locale.update-user-locale` | auth, workspace |
 | `accountRecoveryEvents.js` | `passbolt.account-recovery.get-organization-policy`, `get-user-requests`, `get-request`, `review-request`, `validate-organization-private-key`, `has-user-postponed-user-setting-invitation` | workspace |

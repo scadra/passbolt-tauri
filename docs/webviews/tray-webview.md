@@ -131,3 +131,29 @@ The entry point changes two styleguide methods before it mounts the app:
 
 `TrayErrorBoundary` catches a render error of the styleguide tree, logs it and shows
 `ExtQuickAccess crashed: ...` instead of an empty popup.
+
+## Capability, isolation and CSP
+
+`src-tauri/capabilities/tray-popup.json` (identifier `tray-popup`, window `tray-popup`):
+
+| Permission | Scope |
+|---|---|
+| `core:default`, `opener:default` | |
+| `core:event:allow-listen`, `core:event:allow-emit` | windows `tray-popup` |
+| `opener:allow-open-url` | `https://help.passbolt.com/*`, `https://www.passbolt.com/*` |
+
+The isolation hook (`src/isolation/index.js`) accepts `tray-ipc-message` and `tray-ipc-forward`
+among its six event names. Like for the other webviews, it checks the name, not which webview
+uses it.
+
+The CSP is the Rendered one (`generate_rendered_csp`) with the `Tray` mode:
+
+| Directive | Value |
+|---|---|
+| `default-src`, `base-uri`, `object-src`, `form-action` | `'none'` |
+| `script-src` | `BASE`, the asset base `passbolt://<TRAY_UUID>.passbolt.localhost/apps/rendered-webview/` |
+| `style-src` | `'self' 'unsafe-inline' BASEdist/themes/` |
+| `font-src` | `BASEfonts/` |
+| `img-src` | `BASEimg/ data:` (no trusted domain) |
+| `connect-src` | The three IPC URLs and the page origin |
+| `frame-src` | The isolation iframe |

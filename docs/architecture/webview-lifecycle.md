@@ -144,31 +144,50 @@ quick access popup with `toggle_tray_popup()`. See [Tray popup webview](../webvi
 
 ## Navigation
 
-`handlers::navigate_webview(app, label, url)` converts the URL with `config::to_navigation_url()`, finds the window by label and calls `window.navigate()`. It logs `[NAV] LABEL → URL`, and a warning if the webview does not exist or the navigation fails.
+`handlers::navigate_webview(app, label, url)` converts the URL with `config::to_navigation_url()`,
+finds the window by label and calls `window.navigate()`. It logs `[NAV] LABEL → URL`, and a warning
+if the webview does not exist or the navigation fails.
 
 ### Rendered guard
 
 `rendered_navigation_starting()` returns `true` to allow a navigation:
 
 1. A URL on Rendered's own origin is allowed.
-2. Otherwise, the URL is allowed only while `mfa_active` is true and `mfa_service::is_mfa_url()` accepts it: same origin as the trusted domain, and a path starting with `/mfa/verify/` or equal to `/`.
-3. A refused URL whose path ends with `/auth/login` means the session expired on the server: the guard calls `auth_service::logout()`.
-4. During MFA, a URL for which `mfa_service::has_mfa_completed()` is true (the root of the trusted domain) calls `handle_mfa_completed_from_page_load()` and is blocked, so the MFA page stays until the workspace is ready.
+2. Otherwise, the URL is allowed only while `mfa_active` is true and `mfa_service::is_mfa_url()`
+   accepts it: same origin as the trusted domain, and a path starting with `/mfa/verify/` or equal
+   to `/`.
+3. A refused URL whose path ends with `/auth/login` means the session expired on the server: the
+   guard calls `auth_service::handle_session_expiry()`, which calls `logout()`.
+4. During MFA, a URL for which `mfa_service::has_mfa_completed()` is true (the root of the trusted
+   domain) calls `auth_service::handle_mfa_completed()` and is blocked, so the MFA page stays until
+   the workspace is ready.
 
-`on_page_load` `Finished` also checks `has_mfa_completed()` while MFA is active, as a second path to the same handler.
+`on_page_load` `Finished` also checks `has_mfa_completed()` while MFA is active, as a second path to
+the same handler (`handle_mfa_completed_from_page_load()`).
 
 ### Background guard
 
-`background_navigation_starting()` allows only Background's own origin and logs every other URL as `Background blocked`.
+`background_navigation_starting()` allows only Background's own origin and logs every other URL as
+`Background blocked`.
+
+### Tray popup
+
+The popup has no navigation guard and no new-window handler. Rust navigates it only from
+`auth_service::redirect_to_workspace()`, to its own `index-tray.html`.
 
 ### New windows
 
-Both webviews deny every new window. For Rendered, `handle_new_window_requested()` first opens the URL in the system browser with the opener plugin if it starts with `https://help.passbolt.com/` or `https://www.passbolt.com/`, or equals `https://en.wikipedia.org/wiki/Phishing`. The JS `externalLinkPolyfill` handles `window.open()` before it reaches Rust; this handler mostly catches `target="_blank"` links.
+Rendered and Background deny every new window. For Rendered, `handle_new_window_requested()` first
+opens the URL in the system browser with the opener plugin if it starts with
+`https://help.passbolt.com/` or `https://www.passbolt.com/`, or equals
+`https://en.wikipedia.org/wiki/Phishing`. The JS `externalLinkPolyfill` handles `window.open()`
+before it reaches Rust; this handler mostly catches `target="_blank"` links.
 
 ## Related
 
 - [Startup sequence](startup-sequence.md)
 - [Modes](modes.md)
 - [Application state](application-state.md)
+- [Tray popup webview](../webviews/tray-webview.md)
 - [IPC](../ipc/README.md)
 - [Security](../security/README.md)

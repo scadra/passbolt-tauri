@@ -110,6 +110,38 @@ why the account kit is sent only after `passbolt.background.listener-ready`, and
 after `passbolt.background.is-ready`.
 :::
 
+## Close and hide
+
+Closing the main window does not quit the app. `handle_rendered_window_event` handles the window
+events of Rendered:
+
+| Event | Platform | Effect |
+|---|---|---|
+| `WindowEvent::CloseRequested` | all | `api.prevent_close()`, then `window.hide()`. |
+| `WindowEvent::Resized` while `is_minimized()` | Windows only | `window.hide()`. |
+
+On Windows, a minimized window lets the OS suspend the process after a few seconds, which would stop
+Background; hiding it keeps the process active. The window comes back from the tray menu
+(**Open Passbolt**) or the popup (`passbolt.tray.show-main-window`). The Background window and the
+popup stay alive the whole run.
+
+## The system tray
+
+`tray_service::init()` runs in `setup`, before the IPC listeners and the webviews. It builds the
+tray icon (`TRAY_ID` `passbolt-tray`) from the default window icon, with the tooltip `Passbolt`
+and a menu. A failure is logged as `[Setup] Tray init failed` (`AppError::TrayInit`) and the app
+starts without a tray. It needs the `tray-icon` feature of `tauri` (see
+[Tauri configuration](tauri-configuration.md)).
+
+| Menu item | Id | Effect |
+|---|---|---|
+| **Open Passbolt** | `tray_open` | `show_main_window()`: unminimizes, shows and focuses Rendered. |
+| **Lock** | `tray_lock` | `auth_service::logout()`: navigates Rendered and Background to auth mode and clears the cookie jar. Background does not call the server's logout, and the popup is not reloaded. |
+| **Quit** | `tray_quit` | `app.exit(0)`. This is the way to end the process. |
+
+`show_menu_on_left_click(false)`: the menu opens with a right click. A left click toggles the
+quick access popup with `toggle_tray_popup()`. See [Tray popup webview](../webviews/tray-webview.md).
+
 ## Navigation
 
 `handlers::navigate_webview(app, label, url)` converts the URL with `config::to_navigation_url()`, finds the window by label and calls `window.navigate()`. It logs `[NAV] LABEL → URL`, and a warning if the webview does not exist or the navigation fails.

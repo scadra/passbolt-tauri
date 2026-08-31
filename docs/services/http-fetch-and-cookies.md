@@ -14,7 +14,7 @@ Neither webview talks to the network. The Background CSP has no HTTPS origin in 
 ```mermaid
 sequenceDiagram
     participant BG as Background fetch polyfill
-    participant H as handle_http_fetch
+    participant H as handle_fetch_from_ipc
     participant F as handle_fetch
     participant C as CookieState
     participant S as Passbolt server
@@ -29,10 +29,11 @@ sequenceDiagram
     H->>BG: IpcMessage::success on requestId
 ```
 
-`handle_http_fetch` in `src-tauri/src/services/topics/background_handlers.rs`:
+`handle_http_fetch` in `src-tauri/src/services/topics/background_handlers.rs` hands the message to `http_fetch_service::handle_fetch_from_ipc`, which:
 
 - ignores a message without `requestId`;
 - answers `IpcMessage::error(requestId, "Missing request data")` when `message` is absent, and `"Invalid request data"` when it does not parse as `HttpFetchRequest` (after `unwrap_ipc_array`);
+- logs `[HTTP] METHOD URL` at info level;
 - clones the trusted domain, the `CookieState` and the shared `reqwest::Client` from `AppState`, then runs `handle_fetch` in `tauri::async_runtime::spawn`;
 - always answers with `IpcMessage::success`, even for 403 or 502: the HTTP status is inside the `FetchResponse`.
 
@@ -66,7 +67,7 @@ Steps, in order:
 | Copy every response header whose value is valid text | none |
 | `response.text().await` | `502`, body `Body read error: ...` |
 
-The response body is always read as text. Debug builds print each request and its status with `eprintln!`; release builds log `[HTTP] METHOD URL` at info level from the handler.
+The response body is always read as text. Debug builds also print each request, its header count, its status and the body size with `eprintln!`, and the names of harvested cookies; never a value or a body.
 
 ### RequestOrigin and classify_origin
 
@@ -111,7 +112,7 @@ The origin of a request is checked once, on the URL Background gave. The policy 
 
 ## CookieState
 
-`src-tauri/src/state/cookie_state.rs` is the in-memory cookie jar, `state.cookies`. It wraps `Arc<Mutex<HashMap<String, String>>>`, so a clone shares the same jar (the HTTP task and the MFA task each take one).
+`src-tauri/src/state/cookie_state.rs` is the in-memory cookie jar, `state.cookies`. It wraps `Arc<RwLock<HashMap<String, String>>>` (the poison-free `RwLock` of `utils/sync.rs`), so a clone shares the same jar (the HTTP task and the MFA task each take one). Every request reads it; only `Set-Cookie`, MFA and logout write it.
 
 | Method | Description |
 |---|---|
@@ -119,7 +120,7 @@ The origin of a request is checked once, on the URL Background gave. The policy 
 | `get_cookie(name) -> Option<String>` | Read one value. |
 | `get_all_cookies() -> Vec<(String, String)>` | All pairs, for injection into a webview. |
 | `to_cookie_header() -> Option<String>` | `name=value; name=value`, or `None` when empty. |
-| `clear()` | Called by `auth_service::logout`. |
+| `clear()` | Called by `navigation_service::navigate_both_webviews` whenever it enters `AppMode::Auth` (logout, tray **Lock**, session expiry, reload in auth mode) and by `account_service::save_account`. The server rotates a `passbolt_mfa` cookie on pre-auth responses; echoing a stale one back makes it refuse every request. |
 
 The jar holds names and values only: no domain, path or expiry. It is never written to disk and dies with the process.
 
@@ -145,7 +146,7 @@ Triggered by `passbolt.background.get-cookie`. The Background cookie polyfill se
 pub fn inject_cookies_into_webview(webview: &WebviewWindow, cookies: &CookieState, domain: &str)
 ```
 
-Called by `auth_service::require_mfa` before Rendered navigates to the MFA page. Strips `https://` or `http://` from the domain, then sets each cookie with path `/`, `secure`, `http_only` and `SameSite::Strict`. A failure is logged per cookie.
+Called by `auth_service::require_mfa` before Rendered navigates to the MFA page. Strips `https://` or `http://` from the domain, then sets each cookie with path `/`, `secure`, `http_only` and `SameSite::Lax`. A failure is logged per cookie. It then reads back what the webview holds for `https://DOMAIN/` with `cookies_for_url` and logs the count and the names (`DIAG` lines, info level), never the values.
 
 ### extract_cookies_from_webview
 
@@ -153,11 +154,11 @@ Called by `auth_service::require_mfa` before Rendered navigates to the MFA page.
 pub fn extract_cookies_from_webview(webview: &WebviewWindow, cookie_state: &CookieState, domain: &str) -> usize
 ```
 
-Called after MFA by `navigation_service::handle_mfa_completed_from_page_load`, in an async task. Reads `webview.cookies_for_url(domain)` and stores each name and value. Returns the count, 0 on any error.
+Called after MFA by `auth_service::handle_mfa_completed`, in an async task: `cookies_for_url` deadlocks on the Windows main thread. Reads `webview.cookies_for_url(domain)` and stores each name and value. Returns the count, 0 on any error.
 
 ## Tests
 
-19 inline tests in `src-tauri/src/services/http_fetch_service.rs`:
+19 tests in `src-tauri/tests/services/http_fetch_service.rs`, plus 8 in `src-tauri/tests/state/cookie_state.rs` for the jar:
 
 | Group | Tests |
 |---|---|

@@ -130,7 +130,7 @@ Returns a `Promise` that resolves with the `message` of a `SUCCESS` answer and r
 
 What it does:
 
-1. Waits for a free slot: at most `_maxConcurrentRequests` (1) request is in flight per webview; others wait in `_requestQueue`.
+1. Waits for a free slot: at most `_maxConcurrentRequests` (1) request is in flight per `IPCHandler`; others wait in `_requestQueue`.
 2. Generates `requestId = uuidv4()` and adds it to `_pendingRequestIds`.
 3. Starts a 1 second timer that releases the slot if no answer came (`_releaseRequestSlot`), to avoid a deadlock. The Promise keeps waiting.
 4. Registers `once(requestId, (status, ...args) => ...)`.
@@ -147,17 +147,40 @@ const settings = await this.props.port.request("passbolt.organization-settings.g
 `apps/background-webview/src/polyfill/fetchPolyfill.js` replaces `window.fetch`:
 
 ```js
-const result = await IPCHandler.getInstance().request("passbolt.http.fetch", {url, method, headers, body});
-return new Response(result.body, {status: result.status, headers: new Headers(result.headers || {})});
+const result = await ipc.request("passbolt.http.fetch", {url, method, headers, body});
 ```
 
 :::caution
-Because of the 1 second slot release, a slow request does not block the queue forever, but several requests can then be in flight at once. A request that never gets an answer leaves its Promise pending.
+Because of the 1 second slot release, a slow request does not block the queue forever, but several requests can then be in flight at once. A request that never gets an answer leaves its Promise pending: Rust drops a response after 30 minutes, and some topics, such as `passbolt.rendered.is-ready`, never get one.
 :::
 
 ## destroy
 
-Each file defines `destroy()` twice in the class; the second definition is the one in effect. It calls the Tauri unlisten function, calls every function in `_eventListeners`, clears `_eventListeners` and empties `_listeners`. It is called on `beforeunload`.
+Calls the Tauri unlisten function, empties `_listeners`, `_eventListeners` and `_pendingRequestIds`, and drops the queued requests. It is called on `beforeunload`.
+
+## Logging
+
+### `describeMessage`
+
+Each copy defines `describeMessage(message)`, a module function that describes a message by its shape and size, never by its content: a message may hold a passphrase, a private key or decrypted secrets.
+
+| `message` | Description |
+|---|---|
+| `null` or `undefined` | `"null"` or `"undefined"` |
+| a string | `string(<length>)` |
+| an array | `array(<length>)` |
+| an object with a string `body` (a `FetchResponse`) | `response(status <status>, body <length>B)` |
+| any other object | `object(<number of keys> keys)` |
+
+`_onMessage` uses it in the line it logs for every message it receives. The Rendered `emit` logs the topic, the request ID and the status, not the message.
+
+### `Logger`
+
+`apps/rendered-webview/src/shared/Logger.js` and `apps/background-webview/src/shared/Logger.js` export `Logger` with `debug`, `info`, `warn` and `error`. Each prefixes the line with `[Rendered]` or `[Background]` and writes to the matching `console` method, only when `process.env.NODE_ENV` is not `production`. The rule `.claude/rules/use-logger-not-console.md` asks for `Logger` in `apps/*/src/`, with a bracketed area tag.
+
+:::caution
+The two `IPCHandler` files still log with `console.log` and `console.error`; only the missing envelope warning of Background goes through `Logger`. The Rendered `request` logs the arguments of an `ERROR` answer as they are. Both `webpack.config.js` set `mode: "development"`, and the `build` scripts pass no other mode, so `Logger` writes in the current builds too.
+:::
 
 ## Code that wraps `IPCHandler`
 
@@ -169,13 +192,13 @@ Each file defines `destroy()` twice in the class; the second definition is the o
 | `src/polyfill/cookiePolyfill.js` | `request` | `passbolt.background.get-cookie`: `chrome.cookies.get`. |
 | `src/polyfill/storagePolyfill.js` | Tauri `emit` directly | `passbolt.background.localstorage-update`, `-delete`, `-clear`. |
 | `src/services/alarm/authSessionCheckService.js` | `emit` | `passbolt.auth.after-logout` when the session check finds the user signed out. |
-| `src/services/workspaceAccountService.js` | `once`, `emit` | Waits for `passbolt.account.set-current`, answers its request ID. |
-| `src/main-workspace.js` | `emit` | `passbolt.background.clipboard-set-text` from the overridden `navigator.clipboard.writeText`, and `passbolt.background.is-ready`. |
-| `src/controllers/*`, `src/events/*` | `on`, `emit`, `request` | The desktop controllers: `passbolt.auth.after-login`, `passbolt.auth.redirect-to-mfa`, `passbolt.background.authentication-error`, `passbolt.background.save-account`, `passbolt.background.rotate-private-key`, `passbolt.background.download-file`, `passbolt.background.set-theme`, `passbolt.background.set-locale`, `passbolt.background.set-security-token`. |
+| `src/main-auth.js` | `on`, `emit` | Waits for `passbolt.account.set-current`, then runs `DesktopSetAccountController`. Answers `passbolt.sso.get-local-configured-provider` with `null` (no SSO on desktop) and `passbolt.quickaccess.prepare-resource` with an empty resource, for the tray. |
+| `src/main-workspace.js` | `on`, `emit` | `passbolt.background.clipboard-set-text` from the overridden `navigator.clipboard.writeText`, the `passbolt.quickaccess.prepare-resource` stub, and `passbolt.background.is-ready`. |
+| `src/controllers/*`, `src/events/*`, `src/services/exportResourcesFilesService.js` | `on`, `emit`, `request` | The desktop controllers: `passbolt.auth.after-login`, `passbolt.auth.redirect-to-mfa`, `passbolt.auth.logout`, `passbolt.background.authentication-error`, `passbolt.background.save-account`, `passbolt.background.rotate-private-key`, `passbolt.background.download-file`, `passbolt.background.set-theme`, `passbolt.background.set-locale`, `passbolt.background.set-security-token`. |
 
 The constants of these topics are in `apps/background-webview/src/enumerations/appEventEnumeration.js`.
 
-### Rendered
+### Rendered and the tray
 
 | File | Uses | Topic |
 |---|---|---|
@@ -183,7 +206,8 @@ The constants of these topics are in `apps/background-webview/src/enumerations/a
 | `src/shared/WebviewStorage.js` | `renderedStore` | Reads the storage copy that `_handleEarlyStorageSync` fills. |
 | `src/components/RenderedWebview.js` | `on`, `request` | The three `passbolt.rendered.localstorage-*` topics; `passbolt.rendered.is-ready` on the first `resources` update. |
 | `src/AppAuthentication.js` | `on`, `emit`, `request` | `passbolt.background.is-ready`, `passbolt.rendered.is-ready`, `passbolt.organization-settings.get`, `passbolt.addon.get-version`, `passbolt.locale.get`. |
-| `src/AppWorkspace.js`, `src/AppImport.js` | `emit`, `request` | `passbolt.rendered.is-ready`. |
+| `src/AppImport.js` | `request` | `passbolt.rendered.is-ready`. |
+| `index-tray.js` | `once`, `emit` | `passbolt.tray.is-ready`, then waits for `passbolt.background.is-ready` before it mounts `ExtQuickAccess`, which sends its own topics through the same port. |
 
 :::note
 The asset fetch polyfill matches `.passbolt.local/apps/rendered-webview/dist/` in the URL, while `config::DOMAIN_SUFFIX` is `.passbolt.localhost`. A URL that does not match falls through to the original `fetch`.
@@ -191,16 +215,18 @@ The asset fetch polyfill matches `.passbolt.local/apps/rendered-webview/dist/` i
 
 ## Differences between the two copies
 
-| Point | Rendered | Background |
+| Point | Rendered and tray | Background |
 |---|---|---|
-| Instance | `new IPCHandler()` per page | `IPCHandler.getInstance()` |
+| Instance | `new IPCHandler(options)` per page | `IPCHandler.getInstance()` |
+| Channels | Set by `forwardEvent` and `messageEvent` | Fixed |
+| `ready` Promise | Yes | No |
 | `listener-ready` | Not sent | Sent from `initListener` |
 | `emit` with several arguments | Keeps the first | Sends them as an array |
 | `emit` payload | Sent as is | Deep-copied through JSON |
 | Storage flush before a response | No | Yes, `_flush()` |
 | Storage sync | `_handleEarlyStorageSync` fills `renderedStore` before dispatch | None |
 | Extra export | `renderedStore` | None |
-| Logging | `describeMessage` logs the shape and size of a message, never its content | Same |
+| Logging | `describeMessage` on receive; topic, request ID and status on emit | `describeMessage` on receive |
 
 ## Related
 

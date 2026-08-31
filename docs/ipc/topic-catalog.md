@@ -278,7 +278,15 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 
 | Constant | Topic | Notes |
 |---|---|---|
-| `FIND_ME` | `passbolt.rbacs.find-me` | From Rendered: forwarded, and the response gets the desktop deny rules. |
+| `FIND_ME` | `passbolt.rbacs.find-me` | From Rendered or the tray: forwarded, and the response gets the desktop deny rules. |
+
+## Remember me
+
+`src-tauri/src/topics/remember_me_topics.rs`, struct `RememberMeTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_USER_LATEST_CHOICE` | `passbolt.remember-me.get-user-latest-choice` | Forwarded to Background. Answered in the auth mode by `RememberMeEvents` of the extension. |
 
 ## Resources
 
@@ -333,7 +341,7 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | Constant | Topic | Notes |
 |---|---|---|
 | `DECRYPT_SECRET` | `passbolt.secret.find-by-resource-id` | Forwarded to Background. |
-| `PASSPHRASE_REQUEST` | `passbolt.passphrase.request` | From Rendered: forwarded. From Background: a request to the user, relayed to Rendered; the answer is routed back once. |
+| `PASSPHRASE_REQUEST` | `passbolt.passphrase.request` | From Rendered or the tray: forwarded. From Background: a request to the user, relayed to Rendered only; the answer of Rendered is routed back once. |
 
 ## Settings
 
@@ -343,7 +351,8 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 |---|---|---|
 | `GET` | `passbolt.organization-settings.get` | Forwarded to Background. |
 | `GET_VERSION` | `passbolt.addon.get-version` | Forwarded to Background. |
-| `PASSWORD_GENERATOR_SETTINGS` | `passbolt.password-generator.settings` | Declared twice, see `PasswordGeneratorTopics::GET_SETTINGS`. |
+| `IS_CONFIGURED` | `passbolt.addon.is-configured` | Forwarded to Background. |
+| `PASSWORD_GENERATOR_SETTINGS` | `passbolt.password-generator.settings` | Declared twice, see `PasswordGeneratorTopics::GET_SETTINGS`. Forwarded to Background. |
 
 ## Sharing
 
@@ -355,6 +364,14 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `SAVE_RESOURCES` | `passbolt.share.resources.save` | Forwarded to Background. |
 | `SAVE_FOLDERS` | `passbolt.share.folders.save` | Forwarded to Background. |
 | `SEARCH_AROS` | `passbolt.share.search-aros` | Forwarded to Background. |
+
+## SSO
+
+`src-tauri/src/topics/sso_topics.rs`, struct `SsoTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `GET_LOCAL_CONFIGURED_PROVIDER` | `passbolt.sso.get-local-configured-provider` | Forwarded to Background. `main-auth.js` answers `null`: SSO is not supported on desktop. |
 
 ## Tags
 
@@ -376,6 +393,21 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 |---|---|---|
 | `FIND_ALL` | `passbolt.themes.find-all` | Forwarded to Background. |
 | `CHANGE` | `passbolt.themes.change` | Forwarded to Background. |
+
+## Tray
+
+`src-tauri/src/topics/tray_topics.rs`, struct `TrayTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `SHOW_MAIN_WINDOW` | `passbolt.tray.show-main-window` | Rust unminimizes, shows and focuses the main window. Not forwarded, no answer. |
+| `LOCK_SESSION` | `passbolt.tray.lock-session` | No arm in `RenderedTopicService`: forwarded to Background, which has no listener for it. The **Lock** item of the tray menu calls `auth_service::logout` directly. |
+| `SHOW_POPUP` | `passbolt.tray.show-popup` | No arm in `RenderedTopicService`: forwarded to Background, which has no listener for it. |
+| `HIDE_POPUP` | `passbolt.tray.hide-popup` | Rust hides the `tray-popup` window. Not forwarded, no answer. |
+| `IS_READY` | `passbolt.tray.is-ready` | Sent by `index-tray.js`. Rust sets `tray_ready`, drains the tray buffer, and sends `passbolt.background.is-ready` to the tray if Background is ready. Not forwarded. |
+| `OPEN_GETTING_STARTED` | `passbolt.tabs.open-website-getting-started-page` | Topic of the browser extension. Rust opens `https://www.passbolt.com/start` in the system browser and answers the origin with an empty `SUCCESS`. |
+| `OPEN_TRUSTED_DOMAIN` | `passbolt.tabs.open-trusted-domain` | Topic of the browser extension. Rust shows and focuses the main window and answers the origin with an empty `SUCCESS`. |
+| `ACTIVE_TAB_CLOSE` | `passbolt.active-tab.close` | Topic of the browser extension. Rust hides the `tray-popup` window and answers the origin with an empty `SUCCESS`. |
 
 ## Users
 
@@ -401,7 +433,7 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 
 | Constant | Topic | Direction | What Rust does |
 |---|---|---|---|
-| `BACKGROUND_READY` | `passbolt.background.is-ready` | Background to Rust; Rust to Rendered | Reserved. Sets `background_ready`, resolves a pending account import, delivers the cached passphrase, sends the handshake. |
+| `BACKGROUND_READY` | `passbolt.background.is-ready` | Background to Rust; Rust to Rendered and to the tray | Reserved. Sets `background_ready`, resolves a pending account import, delivers the cached passphrase, sends the handshake to Rendered and the ready signal to the tray. |
 | `RENDERED_READY` | `passbolt.rendered.is-ready` | Rendered to Rust; Rust to Background | Sets `rendered_ready`, drains the buffer, sends the handshake. |
 | `BACKGROUND_LISTENER_READY` | `passbolt.background.listener-ready` | Background to Rust | Reserved. Sends the account kit. |
 | `BACKGROUND_STORE_PASSPHRASE` | `passbolt.background.store-passphrase` | Rust to Background | Reserved. Carries the passphrase cached at login to the workspace Background. |
@@ -409,18 +441,18 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `BACKGROUND_SET_THEME` | `passbolt.background.set-theme` | Background to Rust to Rendered | Reserved. Writes the theme to the keyring, then relays. |
 | `BACKGROUND_SET_LOCALE` | `passbolt.background.set-locale` | Background to Rust to Rendered | Reserved. Writes the locale to the keyring, then relays. |
 | `BACKGROUND_SET_SECURITY_TOKEN` | `passbolt.background.set-security-token` | Background to Rust to Rendered | Reserved. Writes the security token to the keyring, then relays. |
-| `BACKGROUND_ROTATE_KEY` | `passbolt.background.rotate-private-key` | Background to Rust | Reserved. Validates and stores the rotated private key. |
+| `BACKGROUND_ROTATE_KEY` | `passbolt.background.rotate-private-key` | Background to Rust | Reserved. Validates and stores the rotated private key, then replaces the cached one. |
 | `BACKGROUND_DOWNLOAD_FILE` | `passbolt.background.download-file` | Background to Rust | Reserved. Saves a file to the downloads folder. |
 | `BACKGROUND_GET_COOKIE` | `passbolt.background.get-cookie` | Background to Rust, answered | Reserved. Returns a cookie value from `CookieState`. |
-| `BACKGROUND_CLIPBOARD` | `passbolt.clipboard.copy` | Background to Rust; Rendered to Background | From Background: writes the system clipboard. From Rendered: forwarded. |
-| `ACCOUNT_SET_CURRENT` | `passbolt.account.set-current` | Rust to Background | Reserved. Carries the account kit, with a request ID Rust registers. |
+| `BACKGROUND_CLIPBOARD` | `passbolt.clipboard.copy` | Background to Rust; Rendered or tray to Background | From Background: writes the system clipboard. From Rendered or the tray: forwarded. |
+| `ACCOUNT_SET_CURRENT` | `passbolt.account.set-current` | Rust to Background | Reserved. Carries the account kit, with a request ID Rust registers for Rendered. |
 | `SAVE_ACCOUNT` | `passbolt.background.save-account` | Background to Rust | Reserved. Writes the imported account to the keyring. |
 | `BACKGROUND_HTTP_FETCH` | `passbolt.http.fetch` | Background to Rust, answered | Reserved. Proxies an HTTP call through `reqwest`. |
-| `RENDERED_ASSET_FETCH` | `passbolt.rendered.asset-fetch` | Rendered to Rust, answered | Returns an embedded asset of the Rendered bundle. |
+| `RENDERED_ASSET_FETCH` | `passbolt.rendered.asset-fetch` | Rendered or tray to Rust, answered | Returns an embedded asset of the Rendered bundle to the origin. |
 | `ERROR` | `passbolt.error` | None | Reserved. In the whitelist, handled by neither topic service. |
 | `BACKGROUND_IMPORT` | `passbolt.background.import` | None | Reserved. In the whitelist, handled by neither topic service. |
 | `BACKGROUND_AFTER_LOGOUT` | `passbolt.auth.after-logout` | Background to Rust to Rendered | Reserved. Sets the auth mode, then relays the session expiry. |
-| `RENDERED_RELOAD` | `passbolt.tab.reload` | Rendered to Rust | Reloads both webviews in the current mode. |
+| `RENDERED_RELOAD` | `passbolt.tab.reload` | Rendered to Rust | Reloads Rendered and Background in the current mode. |
 | `BACKGROUND_CLIPBOARD_SET_TEXT` | `passbolt.background.clipboard-set-text` | Background to Rust | Reserved. Writes the system clipboard. |
 
 ## Related
@@ -428,4 +460,4 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 - [Topic system](topic-system.md)
 - [Add a topic](add-a-topic.md)
 - [Background to Rendered](background-to-rendered.md)
-- [Rendered to Background](rendered-to-background.md)
+- [Rendered and tray to Background](rendered-to-background.md)

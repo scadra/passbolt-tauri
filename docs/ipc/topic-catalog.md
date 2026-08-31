@@ -9,11 +9,11 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 
 ## How to read the tables
 
-- The 33 module sections hold the 137 entries declared with `define_topics!` in `src-tauri/src/topics/`. The last section holds the 21 native constants of `src-tauri/src/config.rs`. Together they make the 155 distinct topics of the `AllowedTopics` whitelist.
-- **Forwarded to Background** means: when Rendered sends it, Rust checks it against the whitelist, registers its `requestId`, and forwards it unchanged. Background answers with the request ID as topic.
-- **Reserved** means Rendered may not send it (`is_allowed_from_rendered` refuses it). See [Rendered to Background](rendered-to-background.md).
+- The 37 module sections hold the 153 entries declared with `define_topics!` in `src-tauri/src/topics/`. The last section holds the 21 native constants of `src-tauri/src/config.rs`. Together they make the 171 distinct topics of the `AllowedTopics` whitelist.
+- **Forwarded to Background** means: when Rendered or the tray sends it, Rust checks it against the whitelist, registers its `requestId` with the origin, and forwards it unchanged. Background answers with the request ID as topic, and Rust sends the answer back to the webview that asked.
+- **Reserved** means neither Rendered nor the tray may send it (`is_allowed_from_rendered` refuses it). See [Rendered and tray to Background](rendered-to-background.md).
 - **From Background** describes what `BackgroundTopicService` does when Background sends it. A topic with no such note is dropped when Background sends it without being a response. See [Background to Rendered](background-to-rendered.md).
-- A topic is only useful if a listener exists for it in Background (the extension or `apps/background-webview/src/events/`) or in Rendered. The catalog lists what Rust allows, not what each mode listens to: the import and auth modes register far fewer listeners than the workspace.
+- A topic is only useful if a listener exists for it in Background (the extension or `apps/background-webview/src/events/`), in Rendered or in the tray. The catalog lists what Rust allows, not what each mode listens to: the import and auth modes register far fewer listeners than the workspace.
 
 ## Account recovery
 
@@ -66,12 +66,14 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `DESKTOP_AUTHENTICATE` | `passbolt.auth.login` | Forwarded to Background. |
 | `AFTER_LOGIN` | `passbolt.auth.after-login` | Reserved. From Background: Rust caches the passphrase and switches to the workspace. |
 | `IS_AUTHENTICATED` | `passbolt.auth.is-authenticated` | Forwarded to Background. |
+| `CHECK_STATUS` | `passbolt.auth.check-status` | Forwarded to Background. |
 | `VERIFY_SERVER` | `passbolt.auth.verify-server-key` | Forwarded to Background. |
 | `GET_SERVER_KEY` | `passbolt.auth.get-server-key` | Forwarded to Background. |
 | `SET_SERVER_KEY` | `passbolt.auth.replace-server-key` | Forwarded to Background. |
-| `LOG_OUT` | `passbolt.auth.logout` | From Rendered: forwarded. From Background: Rust clears the cookies and goes to the auth mode. |
+| `LOG_OUT` | `passbolt.auth.logout` | From Rendered or the tray: forwarded. From Background: Rust clears the cookies and goes to the auth mode. |
 | `POST_LOGIN_REDIRECT` | `passbolt.auth.post-login-redirect` | Forwarded to Background. |
-| `REQUIRE_MFA` | `passbolt.auth.redirect-to-mfa` | Reserved. From Background: Rust navigates Rendered to the MFA page. |
+| `REQUIRE_MFA` | `passbolt.auth.redirect-to-mfa` | Reserved. From Background: Rust hides the tray popup and navigates Rendered to the MFA page. |
+| `IS_MFA_REQUIRED` | `passbolt.auth.is-mfa-required` | Forwarded to Background. |
 | `DESKTOP_AUTHENTICATE_DESKTOP` | `passbolt.desktop.authenticate` | Forwarded to Background. |
 
 ## Clipboard
@@ -81,7 +83,7 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | Constant | Topic | Notes |
 |---|---|---|
 | `CLIPBOARD_COPY_TEMPORARILY_EVENT` | `passbolt.clipboard.copy-temporarily` | Forwarded to Background. |
-| `CLIPBOARD_COPY_EVENT` | `passbolt.clipboard.copy` | From Rendered: forwarded. From Background: Rust writes the system clipboard. Also `config::BACKGROUND_CLIPBOARD`. |
+| `CLIPBOARD_COPY_EVENT` | `passbolt.clipboard.copy` | From Rendered or the tray: forwarded. From Background: Rust writes the system clipboard. Also `config::BACKGROUND_CLIPBOARD`. |
 | `CLIPBOARD_CANCEL_FLUSH_EVENT` | `passbolt.clipboard.cancel-content-flush` | Forwarded to Background. |
 
 ## Comments
@@ -115,7 +117,7 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `OPEN_DIALOG` | `passbolt.folders.move-by-id` | Forwarded to Background. |
 | `UPDATE_LOCALSTORAGE` | `passbolt.folders.update-local-storage` | Forwarded to Background. |
 | `SELECT_AND_SCROLL_TO` | `passbolt.folders.select-and-scroll-to` | Forwarded to Background. |
-| `MOVE_STRATEGY_REQUEST` | `passbolt.folders.move-strategy.request` | From Rendered: forwarded. From Background: a request to the user, relayed to Rendered; the answer is routed back once. |
+| `MOVE_STRATEGY_REQUEST` | `passbolt.folders.move-strategy.request` | From Rendered or the tray: forwarded. From Background: a request to the user, relayed to Rendered only; the answer of Rendered is routed back once. |
 | `FIND_DETAILS` | `passbolt.folders.find-details` | Forwarded to Background. |
 
 ## Groups
@@ -161,12 +163,12 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 
 | Constant | Topic | Notes |
 |---|---|---|
-| `BACKGROUND_LOCALSTORAGE_UPDATE` | `passbolt.background.localstorage-update` | Reserved. From Background: relayed to Rendered as `passbolt.rendered.localstorage-update`. |
-| `BACKGROUND_LOCALSTORAGE_CLEAR` | `passbolt.background.localstorage-clear` | Reserved. From Background: relayed to Rendered as `passbolt.rendered.localstorage-clear`. |
-| `BACKGROUND_LOCALSTORAGE_DELETE` | `passbolt.background.localstorage-delete` | Reserved. From Background: relayed to Rendered as `passbolt.rendered.localstorage-delete`. |
-| `RENDERED_LOCALSTORAGE_UPDATE` | `passbolt.rendered.localstorage-update` | Sent by Rust to Rendered, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered, forwarded. |
-| `RENDERED_LOCALSTORAGE_CLEAR` | `passbolt.rendered.localstorage-clear` | Sent by Rust to Rendered, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered, forwarded. |
-| `RENDERED_LOCALSTORAGE_DELETE` | `passbolt.rendered.localstorage-delete` | Sent by Rust to Rendered, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered, forwarded. |
+| `BACKGROUND_LOCALSTORAGE_UPDATE` | `passbolt.background.localstorage-update` | Reserved. From Background: relayed to Rendered and the tray as `passbolt.rendered.localstorage-update`. |
+| `BACKGROUND_LOCALSTORAGE_CLEAR` | `passbolt.background.localstorage-clear` | Reserved. From Background: relayed to Rendered and the tray as `passbolt.rendered.localstorage-clear`. |
+| `BACKGROUND_LOCALSTORAGE_DELETE` | `passbolt.background.localstorage-delete` | Reserved. From Background: relayed to Rendered and the tray as `passbolt.rendered.localstorage-delete`. |
+| `RENDERED_LOCALSTORAGE_UPDATE` | `passbolt.rendered.localstorage-update` | Sent by Rust to Rendered and the tray, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered or the tray, forwarded. |
+| `RENDERED_LOCALSTORAGE_CLEAR` | `passbolt.rendered.localstorage-clear` | Sent by Rust to Rendered and the tray, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered or the tray, forwarded. |
+| `RENDERED_LOCALSTORAGE_DELETE` | `passbolt.rendered.localstorage-delete` | Sent by Rust to Rendered and the tray, renamed from the `passbolt.background.*` topic. Not reserved: from Rendered or the tray, forwarded. |
 
 ## Locale
 
@@ -186,6 +188,7 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 | `GET_OR_FIND_METADATA_TYPES_SETTINGS` | `passbolt.metadata.get-or-find-metadata-types-settings` | Forwarded to Background. |
 | `SHARE_MISSING_METADATA_PRIVATE_KEYS_WITH_USER` | `passbolt.metadata.share-missing-metadata-private-keys-with-user` | Forwarded to Background. |
 | `GET_OR_FIND_METADATA_KEYS_SETTINGS` | `passbolt.metadata.get-or-find-metadata-keys-settings` | Forwarded to Background. |
+| `METADATA_KEY_TRUST_CONFIRM` | `passbolt.metadata-key.trust-confirm` | Forwarded to Background. |
 
 ## Multi-factor authentication
 
@@ -219,7 +222,7 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 
 | Constant | Topic | Notes |
 |---|---|---|
-| `GET_SETTINGS` | `passbolt.password-generator.settings` | Declared twice, see `SettingTopics::PASSWORD_GENERATOR_SETTINGS`. |
+| `GET_SETTINGS` | `passbolt.password-generator.settings` | Declared twice, see `SettingTopics::PASSWORD_GENERATOR_SETTINGS`. Forwarded to Background. |
 
 ## Password policies
 
@@ -255,10 +258,19 @@ This page lists every topic string the Rust side knows, grouped by module, with 
 
 | Constant | Topic | Notes |
 |---|---|---|
-| `PROGRESSOPENDIALOG` | `passbolt.progress.open-progress-dialog` | From Rendered: forwarded. From Background: relayed to Rendered. |
-| `PROGRESSUPDATEGOALS` | `passbolt.progress.update-goals` | From Rendered: forwarded. From Background: relayed to Rendered. |
-| `PROGRESSCLOSEDIALOG` | `passbolt.progress.close-progress-dialog` | From Rendered: forwarded. From Background: relayed to Rendered. |
-| `PROGRESSUPDATE` | `passbolt.progress.update` | From Rendered: forwarded. From Background: relayed to Rendered. |
+| `PROGRESSOPENDIALOG` | `passbolt.progress.open-progress-dialog` | From Rendered or the tray: forwarded. From Background: relayed to Rendered. |
+| `PROGRESSUPDATEGOALS` | `passbolt.progress.update-goals` | From Rendered or the tray: forwarded. From Background: relayed to Rendered. |
+| `PROGRESSCLOSEDIALOG` | `passbolt.progress.close-progress-dialog` | From Rendered or the tray: forwarded. From Background: relayed to Rendered. |
+| `PROGRESSUPDATE` | `passbolt.progress.update` | From Rendered or the tray: forwarded. From Background: relayed to Rendered. |
+
+## Quick access
+
+`src-tauri/src/topics/quickaccess_topics.rs`, struct `QuickAccessTopics`.
+
+| Constant | Topic | Notes |
+|---|---|---|
+| `UPDATE_WINDOW_HEIGHT` | `passbolt.quickaccess.update-window-height` | Sent by the tray with `port.emit` (`ManageQuickAccessMode`). Rust resizes the `tray-popup` window to the height in `message`. Not forwarded, no answer. |
+| `PREPARE_RESOURCE` | `passbolt.quickaccess.prepare-resource` | Forwarded to Background. `main-auth.js` and `main-workspace.js` answer with an empty resource, since there is no browser tab to read from. |
 
 ## RBAC
 

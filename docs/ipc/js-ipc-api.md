@@ -5,13 +5,14 @@ sidebar_position: 8
 
 # JS IPC API
 
-This page documents `IPCHandler`, the class each webview uses to send and receive IPC messages, with the code that wraps it.
+This page documents `IPCHandler`, the class each webview uses to send and receive IPC messages, the way it logs, and the code that wraps it.
 
 ## Two copies of one class
 
 | File | Listens on | Emits on | Instance |
 |---|---|---|---|
-| `apps/rendered-webview/src/shared/IPCHandler.js` | `rendered-ipc-forward` | `rendered-ipc-message` | `new IPCHandler()` in `index-import.js`, `index-auth.js`, `index-workspace.js`, passed to the React app as the `port` prop. |
+| `apps/rendered-webview/src/shared/IPCHandler.js` | `rendered-ipc-forward` by default | `rendered-ipc-message` by default | `new IPCHandler()` in `index-import.js`, `index-auth.js`, `index-workspace.js`, passed to the React app as the `port` prop. |
+| same file, tray popup | `tray-ipc-forward` | `tray-ipc-message` | `new IPCHandler({forwardEvent: "tray-ipc-forward", messageEvent: "tray-ipc-message", debugLabel: "tray"})` in `index-tray.js`, passed to `ExtQuickAccess` as `port`. |
 | `apps/background-webview/src/shared/IPCHandler.js` | `background-ipc-forward` | `background-ipc-message` | `IPCHandler.getInstance()`, a singleton, wrapped as `{port: IPCHandler.getInstance()}` in `main-import.js`, `main-auth.js`, `main-workspace.js`. |
 
 The API is the `port` API of the passbolt browser extension (`on`, `once`, `emit`, `request`), so the controllers of `passbolt-browser-extension` and the components of `passbolt-styleguide` run unchanged. The two copies differ in a few points, listed at the end of this page.
@@ -20,11 +21,21 @@ Both import `listen` and `emit` from `@tauri-apps/api/event`, and `v4` from `uui
 
 ## Constructor and `initListener`
 
-The constructor sets up the listener table and the request queue, then calls `initListener()`, which:
+The Rendered constructor takes one optional object:
 
-1. Calls `listen("<webview>-ipc-forward", event => this._onMessage(event))` and keeps the unlisten function in `_globalUnlisten`.
+| Option | Default | Description |
+|---|---|---|
+| `forwardEvent` | `"rendered-ipc-forward"` | The Tauri event the listener subscribes to, Rust to webview. |
+| `messageEvent` | `"rendered-ipc-message"` | The Tauri event `emit` uses, webview to Rust. |
+| `debugLabel` | `"rendered"` | The label of the log lines, `[IPC rendered]` or `[IPC tray]`. |
+
+The Background constructor takes none. Both set up the listener table and the request queue, then call `initListener()`, which:
+
+1. Calls `listen(<forward event>, event => this._onMessage(event))` and keeps the unlisten function in `_globalUnlisten`.
 2. Adds a `beforeunload` listener that calls `destroy()`, so that the listener of the old page does not leak across mode transitions.
 3. In Background only: emits `{topic: "passbolt.background.listener-ready"}`. Rust answers with the account kit. See [Buffering and the ready handshake](buffering-and-ready.md).
+
+The Rendered copy stores the Promise of `initListener()` in `ready`. The tray awaits `channel.ready` before it sends `passbolt.tray.is-ready`, so that no message from Rust arrives before the listener exists.
 
 Background uses a singleton to avoid two `listener-ready` signals and a double account kit delivery.
 
@@ -67,7 +78,7 @@ port.on("passbolt.rendered.localstorage-update", ({key, value}) => {
 Same as `on`, but the listener is removed after its first call. `request` uses it on the request ID.
 
 ```js
-port.once("passbolt.account.set-current", (requestId, accountKit) => resolve({requestId, accountKit}));
+channel.once("passbolt.background.is-ready", resolve);
 ```
 
 ## emit
@@ -85,19 +96,25 @@ await port.emit(envelope);
 |---|---|
 | `emit(topic)` | `{topic, status: null, message: null}` in Background, `{topic, status: null, message: undefined}` in Rendered. |
 | `emit(topic, value)` | `{topic, status: null, message: value}` |
-| `emit(topic, a, b)` | Background: `message: [a, b]`. Rendered: `message: a`, the other arguments are dropped. |
+| `emit(topic, first, second)` | Background: `message: [first, second]`. Rendered: `message: first`, the other arguments are dropped. |
 | `emit(id, "SUCCESS", result)` | `{topic: id, status: "SUCCESS", message: result}` |
 | `emit(id, "ERROR", error)` | `{topic: id, status: "ERROR", message: error}` |
 | `emit({...})` | The object as is. `request` uses this form. |
 
-Background passes `message` through `JSON.parse(JSON.stringify(...))`, so it sends plain JSON. When `status` is set, Background first awaits `window.chrome.storage.local._flush()`, so pending storage updates reach Rendered before the response.
+Background passes `message` through `JSON.parse(JSON.stringify(...))`, so it sends plain JSON, and drops a call with no envelope (`emit()` or `emit(null)`) with a `Logger.warn`. When `status` is set, Background first awaits `window.chrome.storage.local._flush()`, so pending storage updates leave before the response.
 
 Returns a Promise that resolves when Tauri has accepted the emit.
 
 ### Announce the workspace is ready
 
 ```js
-this.worker.port.emit("passbolt.background.is-ready");
+this.worker.port.emit(BACKGROUND_READY);
+```
+
+### Report the height of the tray popup
+
+```js
+this.props.context.port.emit("passbolt.quickaccess.update-window-height", height);
 ```
 
 ## request

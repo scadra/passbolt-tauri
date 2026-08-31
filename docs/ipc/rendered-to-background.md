@@ -1,55 +1,63 @@
 ---
-title: Rendered to Background
+title: Rendered and tray to Background
 sidebar_position: 5
 ---
 
-# Rendered to Background
+# Rendered and tray to Background
 
-This page follows a message from the UI through `RenderedTopicService`: the checks it passes, the topics Rust handles itself, and the forward to Background.
+This page follows a message from the UI or from the tray popup through `RenderedTopicService`: the checks it passes, the topics Rust handles itself, and the forward to Background.
 
 ## Where it enters
 
-`register_rendered_listener` (`src-tauri/src/services/ipc_listener_service.rs`) is called by `webview_service::create_webviews` on the Rendered window, right after it is built and hardened. It listens on `rendered-ipc-message` with `webview.listen`, parses the payload with `parse_ipc_payload`, and calls `RenderedTopicService::handle`.
+`register_listeners` (`src-tauri/src/services/ipc_listener_service.rs`) runs once in the `setup` of `src-tauri/src/main.rs`. Two of its listeners lead here:
 
-`RenderedTopicService` is created once per listener with `RenderedTopicService::default()`, which builds its `AllowedTopics` whitelist: the whitelist is computed once at startup, not per message.
+| Listener | Channel | Calls |
+|---|---|---|
+| `register_rendered_listener` | `rendered-ipc-message` | `RenderedTopicService::handle(app, state, ipc, WebviewOrigin::Rendered)` |
+| `register_tray_listener` | `tray-ipc-message` | `RenderedTopicService::handle(app, state, ipc, WebviewOrigin::Tray)` |
+
+Each listener parses the payload with `parse_ipc_payload` and owns its own `RenderedTopicService::default()`, which builds its `AllowedTopics` whitelist once, at startup, not per message.
+
+Rendered and the tray get the same checks and the same routes. The origin changes three things: who may answer a prompt of Background, where the answer of Background goes, and where Rust sends its own answers.
 
 ## The decision path
 
 ```mermaid
 flowchart TD
-  A["message from Rendered"] --> B{"topic is a UUID that Background waits for?"}
+  A["message from Rendered or the tray"] --> B{"origin Rendered and topic is a UUID that Background waits for?"}
   B -- "yes" --> F1["forward_to_background, done"]
   B -- "no" --> C{"is_allowed_from_rendered topic?"}
-  C -- "no" --> D1["drop: Topic not allowed from Rendered"]
+  C -- "no" --> D1["drop: topic not allowed from Rendered or Tray"]
   C -- "yes" --> E{"requestId present?"}
   E -- "no" --> G["route by topic"]
   E -- "yes" --> H{"is_valid_uuid requestId?"}
   H -- "no" --> D2["drop: Invalid requestId"]
-  H -- "yes" --> I["add_request_id"] --> G
+  H -- "yes" --> I["add_request_id with the origin"] --> G
   G --> J{"topic"}
-  J -- "passbolt.rendered.is-ready" --> K1["handle_rendered_ready"]
-  J -- "passbolt.rendered.asset-fetch" --> K2["handle_asset_fetch"]
-  J -- "passbolt.tab.reload" --> K3["handle_reload"]
-  J -- "passbolt.rbacs.find-me" --> K4["handle_rbac_request"]
+  J -- "readiness" --> K1["handle_rendered_ready or handle_tray_ready"]
+  J -- "assets, reload, RBAC" --> K2["rendered_handlers.rs"]
+  J -- "tray window and tabs topics" --> K3["rendered_handlers.rs, tray_handlers.rs"]
   J -- "any other allowed topic" --> K5["forward_to_background"]
 ```
 
 ### Step 1: answers to Background prompts
 
-If the topic is a valid UUID **and** `state.ipc.proceed_background_request_id(topic)` returns `true`, the message is the answer of the user to a prompt of Background (`passbolt.passphrase.request` or `passbolt.folders.move-strategy.request`). It is forwarded to Background at once, and the ID is consumed. See [Request and response](request-response.md).
+If the origin is `WebviewOrigin::Rendered`, the topic is a valid UUID **and** `state.ipc.proceed_background_request_id(topic)` returns `true`, the message is the answer of the user to a prompt of Background (`passbolt.passphrase.request` or `passbolt.folders.move-strategy.request`). It is forwarded to Background at once, and the ID is consumed. Background sends these prompts to Rendered only, so an answer from the tray is never accepted. See [Request and response](request-response.md).
 
 ### Step 2: the whitelist
 
 `AllowedTopics::is_allowed_from_rendered(topic)` returns `true` only when the topic is in the whitelist and not in the reserved set:
 
-```rust
+```rust title="src-tauri/src/models/messaging.rs"
 pub fn is_allowed_from_rendered(&self, topic: &str) -> bool {
     self.is_allowed(topic) && !self.reserved_topics.contains(topic)
 }
 ```
 
-- The whitelist (`topics`) is every value of the 33 topic modules plus 21 native constants of `config.rs`, 155 distinct strings in all. See [Topic system](topic-system.md).
-- The reserved set (`reserved_topics`) is 22 topics that Rendered has no reason to send: Rust sends them to Background, or Background sends them to Rust or to Rendered.
+- The whitelist (`topics`) is every value of the 37 topic modules plus the 21 native constants of `config.rs`, 171 distinct strings in all. See [Topic system](topic-system.md).
+- The reserved set (`reserved_topics`) is 22 topics that neither Rendered nor the tray has a reason to send: Rust sends them to Background, or Background sends them to Rust or to Rendered.
+
+A refused topic is logged with `DROP topic not allowed from Rendered or Tray`, the origin and the request ID.
 
 #### Reserved topics
 

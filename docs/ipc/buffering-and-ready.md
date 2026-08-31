@@ -119,8 +119,9 @@ sequenceDiagram
 
 1. `state.navigation.set_background_ready(true)`.
 2. `take_pending_request_by_topic("passbolt.background.save-account")`: when an account import is waiting, send `IpcMessage::success(request_id, None)` to Rendered.
-3. `auth_service::deliver_cached_passphrase`: when `AuthState` holds a passphrase (after login or MFA), take it, send `passbolt.background.store-passphrase` with a fresh request ID to Background, and navigate Rendered to the current mode.
-4. When `rendered_ready` is true, send the handshake.
+3. `auth_service::deliver_cached_passphrase`: when `AuthState` holds a passphrase (after login or MFA), take it (still wrapped in `Zeroizing`), send `passbolt.background.store-passphrase` with a fresh request ID to Background, and navigate Rendered to the current mode.
+4. When `rendered_ready` is true, send the bilateral handshake.
+5. When `tray_ready` is true, send `passbolt.background.is-ready` to the tray.
 
 ## `handle_rendered_ready` in full
 
@@ -128,7 +129,15 @@ sequenceDiagram
 
 1. `state.navigation.set_rendered_ready(true)`.
 2. `drain_pending_messages()`, each message sent with `forward_to_rendered`.
-3. When `background_ready` is true, send the handshake.
+3. When `background_ready` is true, send the bilateral handshake.
+
+## `handle_tray_ready` in full
+
+`src-tauri/src/services/topics/tray_handlers.rs`, in order:
+
+1. `state.navigation.set_tray_ready(true)`.
+2. `drain_pending_messages_tray()`, each message sent with `forward_to_tray`.
+3. When `background_ready` is true, send `passbolt.background.is-ready` to the tray.
 
 ## The login to workspace transition
 
@@ -140,28 +149,36 @@ sequenceDiagram
   participant R as Rust
   participant BGW as Background, workspace
   participant RV as Rendered
+  participant TR as Tray popup
   BGA->>R: passbolt.auth.after-login, passphrase
   R->>R: cache passphrase in AuthState, reset_for_navigation, mode Workspace
   R->>BGW: navigate Background to index-workspace.html
+  R->>TR: reload index-tray.html
   BGW->>R: passbolt.background.listener-ready
   R->>BGW: passbolt.account.set-current
+  TR->>R: passbolt.tray.is-ready
   BGW->>R: passbolt.background.is-ready
   R->>BGW: passbolt.background.store-passphrase
   R->>RV: navigate Rendered to index-workspace.html
+  R->>TR: passbolt.background.is-ready
   RV->>R: passbolt.rendered.is-ready
   R->>RV: buffered messages, then the handshake
 ```
 
-The workspace Background listens for `passbolt.account.set-current` from its constructor (`waitForAccountKit`), because Rust sends the kit once, as soon as the listener is ready. It uses the kit only when its configuration has no trusted domain (`ensureWorkspaceAccount`), and waits at most `ACCOUNT_KIT_TIMEOUT` (10 seconds). It then writes `_passbolt_data` again (`publishAccountData`) so that Rendered receives the account data through the storage sync, held in the buffer until Rendered is ready.
+`redirect_to_workspace` reloads the tray popup because `ExtQuickAccess` decides between the login screen and the home screen once, when it mounts.
+
+The workspace Background does not listen for `passbolt.account.set-current`: Rust still sends the kit when the listener is ready, and nobody answers it. The workspace reads the account from `_passbolt_data`, which the storage polyfill of Background also keeps in `sessionStorage`, so it survives the navigation from the auth page to the workspace page.
 
 ## The storage sync
 
-The three `passbolt.background.localstorage-*` topics keep a copy of the storage of Background in Rendered:
+The three `passbolt.background.localstorage-*` topics keep a copy of the storage of Background in Rendered and in the tray:
 
-1. The storage polyfill of Background (`apps/background-webview/src/polyfill/storagePolyfill.js`) batches writes for 50 ms, keeps the latest value per key, and emits one `passbolt.background.localstorage-update` per key with `{key, value}`. `remove` emits `passbolt.background.localstorage-delete` with the key, `clear` emits `passbolt.background.localstorage-clear`.
-2. Before it emits a response, Background's `IPCHandler.emit` calls `chrome.storage.local._flush()`, so the storage updates reach Rendered before the response that depends on them.
-3. Rust renames them `passbolt.rendered.localstorage-*` and relays them.
-4. Rendered's `IPCHandler._handleEarlyStorageSync` writes them into `renderedStore` (a `Map`) before any listener runs, copies `_passbolt_data` to `sessionStorage`, and dispatches a `storage` event. `WebviewStorage` reads from `renderedStore`.
+1. The storage polyfill of Background (`apps/background-webview/src/polyfill/storagePolyfill.js`) batches writes for 50 ms, keeps the latest value per key, and emits one `passbolt.background.localstorage-update` per key with `{key, value}`, with the Tauri `emit` directly. `remove` emits `passbolt.background.localstorage-delete` with the key, `clear` emits `passbolt.background.localstorage-clear`.
+2. Before it emits a response, Background's `IPCHandler.emit` calls `chrome.storage.local._flush()`, so the storage updates leave Background before the response that depends on them.
+3. Rust renames them `passbolt.rendered.localstorage-*` and relays them to Rendered and to the tray.
+4. The Rendered `IPCHandler._handleEarlyStorageSync`, in both Rendered and the tray, writes them into `renderedStore` (a `Map`) before any listener runs, copies `_passbolt_data` to `sessionStorage`, and dispatches a `storage` event. `WebviewStorage` reads from `renderedStore`, then from `sessionStorage`.
+
+Rust emits each message in its own task, so the order of step 2 is not guaranteed on arrival. See [Background to Rendered](background-to-rendered.md).
 
 ## Related
 

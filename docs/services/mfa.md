@@ -55,7 +55,7 @@ sequenceDiagram
     participant RV as Rendered
     participant S as Passbolt server
     BG->>R: passbolt.auth.redirect-to-mfa with passphrase and provider
-    R->>R: mark_signed_in, auth.set_passphrase
+    R->>R: mark_signed_in, hide the tray popup, auth.set_passphrase
     R->>RV: inject_cookies_into_webview
     R->>R: navigation.set_mfa_active true
     R->>RV: navigate to /mfa/verify/PROVIDER?redirect=/
@@ -63,7 +63,7 @@ sequenceDiagram
     S-->>RV: 302 to the domain root
     RV->>R: on_navigation with the root URL
     R->>R: has_mfa_completed is true, block the redirect
-    R->>R: handle_mfa_completed_from_page_load
+    R->>R: auth_service::handle_mfa_completed
     R->>R: set_mfa_active false, redirect_to_workspace
     R->>RV: extract_cookies_from_webview, async
     BG->>R: passbolt.background.is-ready in workspace mode
@@ -75,8 +75,9 @@ sequenceDiagram
 
 `auth_service::require_mfa` receives an `MfaRequest` (`passphrase`, `provider` defaulting to `totp`). It marks the account as signed in, because the server already accepted the key and the passphrase, then:
 
+- hides the tray popup, which cannot host the MFA page if the sign-in started there;
 - caches the passphrase in `AuthState` for the later workspace transition;
-- copies every cookie of `CookieState` into the Rendered webview for the trusted domain (`secure`, `http_only`, `SameSite::Strict`, path `/`), so the server recognises the session;
+- copies every cookie of `CookieState` into the Rendered webview for the trusted domain (`secure`, `http_only`, `SameSite::Lax`, path `/`), so the server recognises the session. It then reads the cookies back with `cookies_for_url` and logs their names at info level (`DIAG` lines), to show whether the injection finished before the navigation;
 - sets `NavigationState::mfa_active` to true, which opens the navigation guard to MFA URLs;
 - navigates Rendered to `build_mfa_url(domain, provider)`.
 
@@ -90,10 +91,10 @@ Two places detect `has_mfa_completed`, both only while `mfa_active` is true:
 
 | Where | When | What it does |
 |---|---|---|
-| `rendered_navigation_starting` | The 302 to the root is about to load | Calls `handle_mfa_completed_from_page_load` and returns false, so the user stays on the MFA page until the workspace is ready. |
-| `on_page_load` `Finished` in `webview_service::create_webviews` | A root page finished loading | Calls `handle_mfa_completed_from_page_load`. |
+| `rendered_navigation_starting` | The 302 to the root is about to load | Calls `auth_service::handle_mfa_completed` and returns false, so the user stays on the MFA page until the workspace is ready. |
+| `check_mfa_completion`, from `on_page_load` `Finished` of the Rendered webview | A root page finished loading | Calls `navigation_service::handle_mfa_completed_from_page_load`, which calls `auth_service::handle_mfa_completed`. |
 
-`handle_mfa_completed_from_page_load` sets `mfa_active` to false, calls `auth_service::redirect_to_workspace`, and, in an async task, calls `cookie_service::extract_cookies_from_webview` to copy the MFA cookies back into `CookieState`. The task runs off the main thread because `cookies_for_url` deadlocks on the Windows main thread.
+`auth_service::handle_mfa_completed` sets `mfa_active` to false, calls `auth_service::redirect_to_workspace`, and, in an async task, calls `cookie_service::extract_cookies_from_webview` to copy the MFA cookies back into `CookieState`. The task runs off the main thread because `cookies_for_url` deadlocks on the Windows main thread.
 
 ### 4. Reset
 
@@ -115,4 +116,5 @@ The supported providers are whatever the server accepts in `/mfa/verify/PROVIDER
 - [Authentication and account](auth-and-account.md): `require_mfa` and the passphrase relay.
 - [HTTP fetch and cookies](http-fetch-and-cookies.md): the cookie jar copied in and out of the webview.
 - [Navigation and webviews](navigation-and-webviews.md): the guard that allows MFA URLs.
+- [System tray](tray.md): signing in from the tray popup, then finishing MFA in the main window.
 - [Validation helpers](validation.md): `is_trusted_origin`.

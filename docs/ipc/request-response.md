@@ -5,64 +5,68 @@ sidebar_position: 4
 
 # Request and response
 
-This page explains how a reply finds its request: the `requestId`, the one-shot whitelist in Rust, and the requests Rust holds back to post-process.
+This page explains how a reply finds its request: the `requestId` and the webview it came from, the one-shot whitelist in Rust, and the requests Rust holds back to post-process.
 
 ## The rule: the reply topic is the request ID
 
 A request carries a fresh UUID in `requestId`. The receiver answers with a message whose `topic` is that UUID and whose `status` is `SUCCESS` or `ERROR`. The sender has registered a one-time listener on that UUID (`IPCHandler.once(requestId, ...)`), which resolves or rejects the Promise.
 
-Rust sits in the middle and decides whether a reply may pass. That state lives in `IpcState` (`src-tauri/src/state/ipc_state.rs`), field `ipc` of `AppState`.
+Rust sits in the middle and decides whether a reply may pass, and where it goes. That state lives in `IpcState` (`src-tauri/src/state/ipc_state.rs`), field `ipc` of `AppState`.
 
-## The four collections of `IpcState`
+## The collections of `IpcState`
 
 | Field | Type | Holds | Filled by | Emptied by |
 |---|---|---|---|---|
-| `request_ids` | `Mutex<HashMap<String, Instant>>` | Requests of Rendered (and of Rust) waiting for an answer from Background. | `add_request_id` | `proceed_request_id`, `claim_response`, TTL cleanup |
+| `request_ids` | `RwLock<HashMap<String, RequestEntry>>` | Requests of Rendered, of the tray and of Rust waiting for an answer from Background. A `RequestEntry` holds `created_at` and `origin`. | `add_request_id(id, origin)` | `proceed_request_id`, `claim_response`, TTL cleanup |
 | `background_request_ids` | `Mutex<HashMap<String, Instant>>` | Requests of Background waiting for an answer from the user in Rendered. | `add_background_request_id` | `proceed_background_request_id`, TTL cleanup |
-| `pending_requests` | `Mutex<HashMap<String, String>>` | Request ID to original topic, for replies Rust must post-process. | `add_pending_request` | `claim_response`, `take_pending_request_by_topic`, `remove_pending_request` |
+| `pending_requests` | `RwLock<HashMap<String, String>>` | Request ID to original topic, for replies Rust must post-process. | `add_pending_request` | `claim_response`, `take_pending_request_by_topic`, `remove_pending_request`, TTL cleanup |
 | `pending_messages` | `Mutex<Vec<IpcMessage>>` | Messages for Rendered held while it is not ready. | `push_pending_message` | `drain_pending_messages`, `clear_pending_messages` |
+| `pending_messages_tray` | `Mutex<Vec<IpcMessage>>` | Storage updates for the tray held while it is not ready. | `push_pending_message_tray` | `drain_pending_messages_tray`, `clear_pending_messages_tray` |
 
-`pending_messages` is covered in [Buffering and the ready handshake](buffering-and-ready.md).
+`RwLock` and `Mutex` are the poison-free wrappers of `src-tauri/src/utils/sync.rs`. The two buffers are covered in [Buffering and the ready handshake](buffering-and-ready.md).
 
-## Requests from Rendered to Background
+## Requests from Rendered and the tray to Background
 
 ```mermaid
 sequenceDiagram
-  participant RV as Rendered
+  participant RV as Rendered or tray
   participant R as Rust
   participant S as IpcState.request_ids
   participant BG as Background
   RV->>R: topic T, requestId X
   R->>R: is_allowed_from_rendered(T), is_valid_uuid(X)
-  R->>S: add_request_id(X), cleanup of expired IDs
+  R->>S: add_request_id(X, origin), cleanup of expired IDs
   R->>BG: forward
   BG->>R: topic X, status SUCCESS
   R->>R: is_valid_uuid(X)
-  R->>S: claim_response(X) removes X
-  R->>RV: forward
+  R->>S: claim_response(X) removes X, returns the origin
+  R->>RV: forward_to_origin
   BG->>R: topic X again
   R->>S: claim_response(X) finds nothing
   Note over R: dropped, warning logged
 ```
 
-1. `RenderedTopicService::handle` validates the topic, then, when `requestId` is present, checks it with `is_valid_uuid` and calls `state.ipc.add_request_id(id)`. An invalid `requestId` drops the whole message.
+1. `RenderedTopicService::handle` validates the topic, then, when `requestId` is present, checks it with `is_valid_uuid` and calls `state.ipc.add_request_id(id, origin)`. The origin is `WebviewOrigin::Rendered` or `WebviewOrigin::Tray`, from the channel the message came on. An invalid `requestId` drops the whole message.
 2. A message from Background whose topic is not one of the topics `BackgroundTopicService` matches falls into the catch-all arm. A topic that is not a UUID is dropped there.
-3. `handle_response_forward` calls `state.ipc.claim_response(&ipc.topic)`. It returns `None` when the ID is unknown, expired or already used: the message is dropped with `Response to an unknown request, dropping`.
-4. Otherwise the message goes to Rendered through `forward_to_rendered`.
+3. `handle_response_forward` calls `state.ipc.claim_response(&ipc.topic)`. It returns `None` when nobody waits for this response: the ID is unknown, expired or already used. The message is dropped with `Response to an unknown request, dropping`.
+4. Otherwise `forward_to_origin` sends the message to the webview that made the request: `forward_to_rendered` for `Rendered`, `forward_to_tray` for `Tray`.
 
-`claim_response` is the one-shot point: it calls `proceed_request_id`, which removes the ID, and then takes the matching `pending_requests` entry, if any.
+### `claim_response` and `ClaimedResponse`
 
-```rust
+`claim_response` is the one-shot point. It consumes the request ID with `proceed_request_id`, then takes the matching `pending_requests` entry, if any:
+
+```rust title="src-tauri/src/state/ipc_state.rs"
 pub fn claim_response(&self, request_id: &str) -> Option<ClaimedResponse> {
-    if !self.proceed_request_id(request_id) {
-        return None;
-    }
-    let original_topic = self.pending_requests.lock().unwrap().remove(request_id);
-    Some(ClaimedResponse { original_topic })
+    let origin = self.proceed_request_id(request_id)?;
+    let original_topic = self.pending_requests.write().remove(request_id);
+    Some(ClaimedResponse { origin, original_topic })
 }
 ```
 
-So Background cannot answer a request Rendered never made, nor answer the same request twice.
+| Field of `ClaimedResponse` | Meaning |
+|---|---|
+| `origin` | The `WebviewOrigin` that emitted the request: where the response goes back to. |
+| `original_topic` | The topic of the request, when it was registered for post-processing (`passbolt.rbacs.find-me`). |
 
 Rust registers one ID of its own the same way: `send_account_kit` calls `add_request_id` before it sends `passbolt.account.set-current` to Background. The reply of Background (`worker.port.emit(requestId, "SUCCESS")`) is then claimed and forwarded to Rendered like any other response.
 

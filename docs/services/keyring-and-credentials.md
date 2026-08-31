@@ -71,13 +71,13 @@ Every `update_*` method fails with `AppError::CredentialError("No account to upd
 
 `src-tauri/src/state/credential_cache.rs` keeps the account in memory, as `state.credentials`, so the keyring (and the macOS Keychain prompt) is read once per run.
 
-A single `Mutex<Inner>` holds `metadata: Option<AccountMetadata>` and `secret: Option<AccountSecret>`, so `clear()` is atomic.
+A single `RwLock<Inner>` (the poison-free wrapper of `utils/sync.rs`) holds `metadata: Option<AccountMetadata>` and `secret: Option<AccountSecret>`, so `clear()` is atomic and readers do not block each other. `get_metadata` and `get_secret` log a `trace!` hit or miss line, never the value.
 
 | Method | Description |
 |---|---|
 | `set_metadata(metadata)` / `get_metadata()` | Store or clone the metadata. |
 | `set_secret(secret)` / `get_secret()` | Store or clone the secret. Each clone is a new allocation of the key, wiped on drop by `ZeroizeOnDrop`. |
-| `with_secret(callback)` | Lend `Option<&AccountSecret>` to a callback without cloning. |
+| `with_secret(callback)` | Lend `Option<&AccountSecret>` to a callback without cloning. The callback runs under the read guard: it must not `await`. |
 | `replace_private_key(armored_key) -> bool` | Zeroize the old key in place, then store the new one. Returns false and changes nothing when no secret is cached. |
 | `clear()` | Drop both values; the secret is wiped on drop. |
 
@@ -132,11 +132,11 @@ flowchart TD
 | Test file | Tests |
 |---|---|
 | `src-tauri/tests/services/keyring_service.rs` | 11 tests on a real OS keyring with per-test service names: `has_account_returns_false_when_empty`, `create_account_then_has_account_returns_true`, `get_metadata_returns_saved_data`, `get_secret_returns_saved_data`, `remove_account_clears_all`, `update_theme_persists`, `update_locale_persists`, `update_security_token_persists`, `update_private_key_persists`, `create_account_overwrites_existing`, `update_theme_without_account_returns_error`. |
-| `src-tauri/tests/state/credential_cache.rs` | 7 tests: get before set, set and get, atomic `clear`, overwrite, `with_secret`, `replace_private_key` with and without a cached secret. |
-| `src-tauri/src/services/key_validation.rs` | The rotation checks, see [Validation helpers](validation.md). |
+| `src-tauri/tests/state/credential_cache.rs` | 18 tests: get before set, set and get, atomic `clear` (also on an empty cache), overwrite, `with_secret` with and without a secret, `default` and `new` alike, `replace_private_key` with and without a cached secret. |
+| `src-tauri/tests/services/key_validation.rs` | The rotation checks, see [Validation helpers](validation.md). |
 
 :::caution
-The keyring tests need a working keyring: Keychain on macOS, a Secret Service daemon on Linux. On a headless CI runner without one they fail.
+The keyring tests need a working keyring: Keychain on macOS, a Secret Service daemon on Linux. On a headless runner without one they fail; the `test:rust` job of `.gitlab-ci.yml` starts `dbus-launch` and an unlocked `gnome-keyring-daemon` for them, the GitHub `sonarqube.yml` workflow does not.
 :::
 
 ## Related

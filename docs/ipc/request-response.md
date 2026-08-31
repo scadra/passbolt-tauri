@@ -68,7 +68,13 @@ pub fn claim_response(&self, request_id: &str) -> Option<ClaimedResponse> {
 | `origin` | The `WebviewOrigin` that emitted the request: where the response goes back to. |
 | `original_topic` | The topic of the request, when it was registered for post-processing (`passbolt.rbacs.find-me`). |
 
-Rust registers one ID of its own the same way: `send_account_kit` calls `add_request_id` before it sends `passbolt.account.set-current` to Background. The reply of Background (`worker.port.emit(requestId, "SUCCESS")`) is then claimed and forwarded to Rendered like any other response.
+So Background cannot answer a request Rendered or the tray never made, nor answer the same request twice, nor send the answer of one webview to the other.
+
+### What Rust registers itself
+
+`send_account_kit` (`src-tauri/src/services/auth_service.rs`) registers its own ID with `add_request_id(&request_id, WebviewOrigin::Rendered)` before it sends `passbolt.account.set-current` to Background. In the auth mode, `DesktopSetAccountController` answers with `worker.port.emit(requestId, "SUCCESS")`; the reply is claimed and forwarded to Rendered, which has no listener for it. The workspace Background does not listen for `passbolt.account.set-current`, so that ID stays until the TTL removes it.
+
+Rust also sends `passbolt.background.is-ready`, `passbolt.rendered.is-ready` and `passbolt.background.store-passphrase` with a fresh `requestId` it does **not** register: the controllers of Background emit a reply on any request ID, and an `emit` without one crashed `IPCHandler.emit`. The replies of Background to these messages are responses nobody waits for, and Rust drops them.
 
 ### Format of a valid request ID
 
@@ -82,7 +88,7 @@ Lowercase hexadecimal, version digit 0 to 5, variant digit `0`, `8`, `9`, `a` or
 
 ### Expiry
 
-`REQUEST_ID_TTL_SECONDS` is `1800` (30 minutes). There is no timer: `add_request_id` first calls `cleanup_expired_request_ids`, which drops the IDs older than the TTL. `add_background_request_id` does the same on its own map. The long TTL covers slow operations such as importing a large file or sharing a large folder.
+`REQUEST_ID_TTL_SECONDS` is `1800` (30 minutes). There is no timer: `add_request_id` first calls `cleanup_expired_request_ids`, which drops the IDs older than the TTL and their `pending_requests` entries. `add_background_request_id` does the same on its own map. The long TTL covers slow operations such as importing a large file, sharing a large folder or updating a large group.
 
 ## Requests from Background to the user
 
@@ -104,13 +110,14 @@ sequenceDiagram
   R->>RV: buffer_or_forward_to_rendered
   RV->>RV: the user types the passphrase
   RV->>R: topic Y, status SUCCESS, message passphrase
-  R->>R: is_valid_uuid(Y)
+  R->>R: origin is Rendered, is_valid_uuid(Y)
   R->>S: proceed_background_request_id(Y) removes Y
   R->>BG: forward_to_background
 ```
 
 - `handle_request_to_rendered` registers the ID only when it is a valid UUID; without one it logs `without a valid requestId, no answer expected` and still forwards the prompt.
-- On the way back, `RenderedTopicService::handle` checks this case **first**, before the whitelist: a UUID topic that Background is waiting for goes straight to Background. Any other UUID topic from Rendered is not in the whitelist and is dropped.
+- The prompt goes to Rendered only. `buffer_or_forward_to_rendered` copies the storage sync to the tray, not the prompts.
+- On the way back, `RenderedTopicService::handle` checks this case **first**, before the whitelist, and only when the origin is `WebviewOrigin::Rendered`: a UUID topic that Background is waiting for goes straight to Background. The same UUID from the tray is not in the whitelist and is dropped, so the tray cannot answer a prompt.
 
 ## Requests Rust post-processes
 
@@ -118,9 +125,9 @@ sequenceDiagram
 
 ### RBAC: `passbolt.rbacs.find-me`
 
-1. Rendered sends `passbolt.rbacs.find-me` with a request ID. `handle_rbac_request` (`rendered_handlers.rs`) calls `add_pending_request(id, "passbolt.rbacs.find-me")`, then forwards.
+1. Rendered or the tray sends `passbolt.rbacs.find-me` with a request ID. `handle_rbac_request` (`rendered_handlers.rs`) calls `add_pending_request(id, "passbolt.rbacs.find-me")`, then forwards.
 2. Background answers with the RBAC list of the user.
-3. `claim_response` returns `original_topic` `passbolt.rbacs.find-me`, so `handle_response_forward` calls `rbac_service::inject_desktop_denies(&mut ipc.message)` before forwarding.
+3. `claim_response` returns `original_topic` `passbolt.rbacs.find-me`, so `handle_response_forward` calls `rbac_service::inject_desktop_denies(&mut ipc.message)` before forwarding to the origin.
 
 `inject_desktop_denies` sets `control_function` to `Deny` for these UI actions, adding the entry when it is missing:
 
@@ -138,23 +145,26 @@ sequenceDiagram
 The import of an account kit answers Rendered only after a full reload into the auth mode:
 
 1. Rendered requests `passbolt.auth-import.import-account` with ID `R`.
-2. Background (`ImportAccountController`) sends `passbolt.background.save-account` with the account kit and `requestId: R` inside the payload.
-3. `account_service::save_account` writes the account to the keyring, calls `add_pending_request(R, "passbolt.background.save-account")`, then navigates both webviews to the auth mode.
+2. Background (`ImportAccountController`) calls `port.request("passbolt.background.save-account", {...accountKit, requestId: R})`: the request has an ID of its own, and `R` travels inside the payload.
+3. `account_service::save_account` writes the account to the keyring, sets `import_pending`, calls `add_pending_request(R, "passbolt.background.save-account")`, then navigates both webviews to the auth mode.
 4. When the new Background signals `passbolt.background.is-ready`, `handle_background_ready` calls `take_pending_request_by_topic("passbolt.background.save-account")` and sends `IpcMessage::success(R, None)` to Rendered.
 
-If saving fails, `handle_save_account` sends `IpcMessage::error` to Rendered with the error text, using the `requestId` of the `save-account` message itself.
+Rust never answers the `save-account` request of Background itself. If saving fails, `handle_save_account` sends `IpcMessage::error` with the error text to **Rendered**, using the `requestId` of the `save-account` message: that is the ID of the request of Background, not `R`, so no listener in Rendered waits for it.
 
 ## Requests Rust answers itself
 
-Some requests never reach the other webview. Rust replies with `IpcMessage::success(request_id, ...)` to the sender:
+Some requests never reach another webview. Rust replies with `IpcMessage::success(request_id, ...)` to the sender:
 
 | Topic | Sender | Reply |
 |---|---|---|
 | `passbolt.http.fetch` | Background | `FetchResponse` as JSON, after an async `reqwest` call; `IpcMessage::error` with `Missing request data` or `Invalid request data` on a bad payload. |
 | `passbolt.background.get-cookie` | Background | The cookie value, or `null`. |
-| `passbolt.rendered.asset-fetch` | Rendered | `FetchResponse` with the embedded asset, base64 or utf8. |
+| `passbolt.rendered.asset-fetch` | Rendered or tray | `FetchResponse` with the embedded asset, base64 or utf8, sent with `forward_to_origin`. |
+| `passbolt.tabs.open-website-getting-started-page` | Rendered or tray | An empty `SUCCESS`, after the page opens in the system browser. |
+| `passbolt.tabs.open-trusted-domain` | Rendered or tray | An empty `SUCCESS`, after the main window is shown. |
+| `passbolt.active-tab.close` | Rendered or tray | An empty `SUCCESS`, after the tray popup is hidden. |
 
-These replies go through `forward_to_background` or `forward_to_rendered` directly. The IDs of Background requests are not registered in `request_ids`: Rust answers them itself.
+The replies to Background go through `forward_to_background`, the others through `forward_to_origin`. The IDs of Background requests are not registered in `request_ids`: Rust answers them itself. The IDs of Rendered and tray requests are registered before routing, like any other request, and stay registered after Rust answers.
 
 A request with an ID that Rust registers but never answers stays in `request_ids` until the TTL removes it. `passbolt.rendered.is-ready` sent with `port.request` (in `AppImport.js` and `RenderedWebview.js`) is one: Rust handles the topic and sends no reply.
 
@@ -164,7 +174,7 @@ A request with an ID that Rust registers but never answers stays in `request_ids
 
 ## Related
 
-- [Rendered to Background](rendered-to-background.md)
+- [Rendered and tray to Background](rendered-to-background.md)
 - [Background to Rendered](background-to-rendered.md)
 - [Wire envelope](wire-envelope.md)
 - [Security](../security/README.md)

@@ -70,28 +70,29 @@ When a request passes, `add_request_id(id, origin)` stores the origin with the r
 
 | File | What it does |
 |---|---|
-| `src-tauri/src/services/ipc_listener_service.rs` | Registers one listener per webview (`webview.listen`), parses the JSON payload into an `IpcMessage`, calls the topic service. |
-| `src-tauri/src/services/rendered_topic_service.rs` | `RenderedTopicService::handle`: validates messages from Rendered (whitelist, reserved topics, `requestId` format) and routes them. Also holds `is_valid_uuid`. |
+| `src-tauri/src/services/ipc_listener_service.rs` | `register_listeners`: one `app.listen` per channel, parses the JSON payload into an `IpcMessage` (`parse_ipc_payload`), calls the topic service with the origin. |
+| `src-tauri/src/services/rendered_topic_service.rs` | `RenderedTopicService::handle`: validates messages from Rendered and the tray (whitelist, reserved topics, `requestId` format) and routes them. Also holds `is_valid_uuid`. |
 | `src-tauri/src/services/background_topic_service.rs` | `BackgroundTopicService::handle`: routes messages from Background, handles the native topics, forwards responses. |
-| `src-tauri/src/services/topics/handlers.rs` | `forward_to_rendered`, `forward_to_background`, `buffer_or_forward_to_rendered`, `navigate_webview`. |
-| `src-tauri/src/services/topics/rendered_handlers.rs` | Handlers for the topics Rust answers for Rendered: ready, asset fetch, reload, RBAC. |
+| `src-tauri/src/services/topics/handlers.rs` | `forward_to_rendered`, `forward_to_tray`, `forward_to_origin`, `forward_to_background`, `buffer_or_forward_to_rendered`, `navigate_webview`. |
+| `src-tauri/src/services/topics/rendered_handlers.rs` | Handlers for the topics Rust answers for Rendered and the tray: ready, asset fetch, reload, RBAC, the tray window actions. |
+| `src-tauri/src/services/topics/tray_handlers.rs` | `handle_tray_ready` and `handle_update_window_height`. |
 | `src-tauri/src/services/topics/background_handlers.rs` | Handlers for the topics Rust answers for Background: ready, login, MFA, account, vault writes, clipboard, download, cookie, HTTP fetch, prompts, responses. |
 | `src-tauri/src/models/ipc_message.rs` | `IpcMessage`, the wire envelope, and `unwrap_ipc_array`. |
 | `src-tauri/src/models/messaging.rs` | `AllowedTopics`, the whitelist and the reserved topics. |
-| `src-tauri/src/state/ipc_state.rs` | `IpcState`: request IDs, pending requests, the message buffer. |
-| `src-tauri/src/topics/*.rs` | 33 topic modules declared with `define_topics!`. |
+| `src-tauri/src/state/ipc_state.rs` | `IpcState`, `WebviewOrigin`, `ClaimedResponse`: request IDs, pending requests, the two message buffers. |
+| `src-tauri/src/topics/*.rs` | 37 topic modules declared with `define_topics!`. |
 
 ## The JS side
 
 | File | What it does |
 |---|---|
-| `apps/rendered-webview/src/shared/IPCHandler.js` | Listens on `rendered-ipc-forward`, emits on `rendered-ipc-message`. One instance per page, created in `index-import.js`, `index-auth.js`, `index-workspace.js` and passed as the `port` prop. |
+| `apps/rendered-webview/src/shared/IPCHandler.js` | Listens on a forward channel and emits on a message channel, `rendered-ipc-*` by default. One instance per page: `new IPCHandler()` in `index-import.js`, `index-auth.js`, `index-workspace.js`, and `new IPCHandler({forwardEvent: "tray-ipc-forward", messageEvent: "tray-ipc-message", debugLabel: "tray"})` in `index-tray.js`. |
 | `apps/background-webview/src/shared/IPCHandler.js` | Listens on `background-ipc-forward`, emits on `background-ipc-message`. A singleton (`IPCHandler.getInstance()`) wrapped as `worker.port`. |
-| `src/isolation/index.js` | The Tauri isolation hook. Only lets the event commands and the four event names through, and checks the envelope shape. |
+| `src/isolation/index.js` | The Tauri isolation hook. Only lets the event commands and the opener through, only the six event names, and checks the envelope shape. |
 
 ## One round trip, end to end
 
-The example is a request from the UI for the organization settings, `passbolt.organization-settings.get`, as `AppAuthentication.js` sends it.
+The example is a request from the UI for the organization settings, `passbolt.organization-settings.get`, as `AppAuthentication.js` sends it. A request from the tray takes the same path with `tray-ipc-message`, origin `Tray` and `tray-ipc-forward`.
 
 ```mermaid
 sequenceDiagram
@@ -110,32 +111,33 @@ sequenceDiagram
   ISO->>ISO: command, event name and envelope shape checked
   ISO->>RL: event delivered
   RL->>RL: parse_ipc_payload into IpcMessage
-  RL->>RTS: handle(app, state, ipc)
+  RL->>RTS: handle(app, state, ipc, WebviewOrigin::Rendered)
   RTS->>RTS: is_allowed_from_rendered(topic)
   RTS->>RTS: is_valid_uuid(requestId)
-  RTS->>ST: add_request_id(requestId)
+  RTS->>ST: add_request_id(requestId, Rendered)
   RTS->>BG: forward_to_background, event "background-ipc-forward"
   BG->>BG: listener(requestId, ...args) of the extension
   BG->>BG: chrome.storage.local._flush() before a response
   BG->>BTS: emit "background-ipc-message" with topic = requestId, status SUCCESS
   BTS->>BTS: topic is not a known topic, is_valid_uuid(topic)
-  BTS->>ST: claim_response(requestId), one-shot
-  BTS->>UI: forward_to_rendered, event "rendered-ipc-forward"
+  BTS->>ST: claim_response(requestId), one-shot, returns origin Rendered
+  BTS->>UI: forward_to_origin, event "rendered-ipc-forward"
   UI->>UI: once listener for requestId resolves the Promise
 ```
 
 The key points:
 
 1. The reply topic **is** the `requestId`. Background answers with `worker.port.emit(requestId, "SUCCESS", result)`.
-2. Rust only forwards a reply whose ID it registered when the request passed, and only once.
+2. Rust only forwards a reply whose ID it registered when the request passed, only once, and only to the webview that sent the request.
 3. Rust never reads the payload of a business request: it routes on `topic` and `requestId`.
 
 ## Messages that do not follow the round trip
 
-- **Native topics**: Rust handles them itself and does not forward them, or forwards them after doing something. See [Background to Rendered](background-to-rendered.md) and [Rendered to Background](rendered-to-background.md).
-- **Requests to Rust**: Background calls `request("passbolt.http.fetch", ...)` or `request("passbolt.background.get-cookie", ...)`; Rendered calls `request("passbolt.rendered.asset-fetch", ...)`. Rust answers directly with `IpcMessage::success`.
-- **Requests from Background to the user**: `passbolt.passphrase.request` and `passbolt.folders.move-strategy.request` go from Background to Rendered, and the answer comes back. See [Request and response](request-response.md).
-- **Events**: storage sync (`passbolt.background.localstorage-*`) and progress dialogs (`passbolt.progress.*`) flow from Background to Rendered with no answer.
+- **Native topics**: Rust handles them itself and does not forward them, or forwards them after doing something. See [Background to Rendered](background-to-rendered.md) and [Rendered and tray to Background](rendered-to-background.md).
+- **Requests to Rust**: Background calls `request("passbolt.http.fetch", ...)` or `request("passbolt.background.get-cookie", ...)`; Rendered and the tray call `request("passbolt.rendered.asset-fetch", ...)`. Rust answers directly with `IpcMessage::success`.
+- **Requests from Background to the user**: `passbolt.passphrase.request` and `passbolt.folders.move-strategy.request` go from Background to Rendered, and only Rendered may answer. See [Request and response](request-response.md).
+- **Events**: storage sync (`passbolt.background.localstorage-*`) flows from Background to Rendered and to the tray, progress dialogs (`passbolt.progress.*`) to Rendered only, with no answer.
+- **The tray menu**: **Open Passbolt**, **Lock** and **Quit** (`src-tauri/src/services/tray_service.rs`) call Rust directly, with no IPC message. **Lock** runs `auth_service::logout`.
 
 ## Related
 

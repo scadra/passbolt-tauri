@@ -5,38 +5,66 @@ sidebar_position: 2
 
 # Traffic overview
 
-This page shows how a message travels between the two webviews and Rust, with the four event names and one full round trip.
+This page shows how a message travels between the three webviews and Rust, with the six event channels, the origin tag of a request, and one full round trip.
 
-## The three parties
+## The four parties
 
 | Party | Label | Role on the wire |
 |---|---|---|
-| Rendered | `rendered-webview` | The visible React UI. Sends requests, receives responses, storage updates and prompts. |
+| Rendered | `rendered-webview` | The visible React UI of the main window. Sends requests, receives responses, storage updates and prompts. |
+| Tray | `tray-popup` | The quick access popup opened from the system tray icon. Runs `ExtQuickAccess` of `passbolt-styleguide` (`apps/rendered-webview/index-tray.js`). Sends requests, receives responses and storage updates. |
 | Background | `background-webview` | The hidden worker running `passbolt-browser-extension`. Answers requests, calls the API through Rust, sends storage updates. |
-| Rust | the Tauri process | Receives every message, validates it, handles some topics itself, and forwards the rest to the other webview. |
+| Rust | the Tauri process | Receives every message, validates it, handles some topics itself, and forwards the rest to the right webview. |
 
-The two webviews never talk to each other directly. Every message goes through Rust.
+The webviews never talk to each other directly. Every message goes through Rust. The labels are the constants `RENDERED_WEBVIEW_LABEL`, `TRAY_WEBVIEW_LABEL` and `BACKGROUND_WEBVIEW_LABEL` of `src-tauri/src/config.rs`.
 
-## The four event names
+## The six event channels
 
-The IPC rides on the Tauri event system (`@tauri-apps/api/event`). The event names are constants in `src-tauri/src/config.rs`.
+The IPC rides on the Tauri event system (`@tauri-apps/api/event`). Each webview has its own pair of channels, declared in `src-tauri/src/config.rs`.
 
 | Constant | Event name | Direction | Who emits | Who listens |
 |---|---|---|---|---|
-| `RENDERED_IPC_MESSAGE` | `rendered-ipc-message` | Rendered to Rust | Rendered JS (`emit`) | Rust, `register_rendered_listener` |
-| `BACKGROUND_IPC_MESSAGE` | `background-ipc-message` | Background to Rust | Background JS (`emit`) | Rust, `register_background_listener` |
-| `RENDERED_IPC_FORWARD` | `rendered-ipc-forward` | Rust to Rendered | Rust (`emit_to("rendered-webview", ...)`) | Rendered `IPCHandler` |
-| `BACKGROUND_IPC_FORWARD` | `background-ipc-forward` | Rust to Background | Rust (`emit_to("background-webview", ...)`) | Background `IPCHandler` |
+| `RENDERED_IPC_MESSAGE` | `rendered-ipc-message` | Rendered to Rust | Rendered `IPCHandler` | Rust, `register_rendered_listener` |
+| `TRAY_IPC_MESSAGE` | `tray-ipc-message` | Tray to Rust | Tray `IPCHandler` | Rust, `register_tray_listener` |
+| `BACKGROUND_IPC_MESSAGE` | `background-ipc-message` | Background to Rust | Background `IPCHandler`, storage polyfill | Rust, `register_background_listener` |
+| `RENDERED_IPC_FORWARD` | `rendered-ipc-forward` | Rust to Rendered | Rust, `emit_to("rendered-webview", ...)` | Rendered `IPCHandler` |
+| `TRAY_IPC_FORWARD` | `tray-ipc-forward` | Rust to Tray | Rust, `emit_to("tray-popup", ...)` | Tray `IPCHandler` |
+| `BACKGROUND_IPC_FORWARD` | `background-ipc-forward` | Rust to Background | Rust, `emit_to("background-webview", ...)` | Background `IPCHandler` |
 
 ```mermaid
 flowchart LR
-  RV["Rendered webview"] -- "rendered-ipc-message" --> RT["RenderedTopicService"]
+  RV["Rendered webview"] -- "rendered-ipc-message" --> RT["RenderedTopicService, origin Rendered"]
+  TR["Tray popup"] -- "tray-ipc-message" --> TT["RenderedTopicService, origin Tray"]
   RT -- "background-ipc-forward" --> BG["Background webview"]
+  TT -- "background-ipc-forward" --> BG
   BG -- "background-ipc-message" --> BT["BackgroundTopicService"]
   BT -- "rendered-ipc-forward" --> RV
-  RT -. "native topics" .-> RN["rendered_handlers.rs"]
+  BT -- "tray-ipc-forward" --> TR
+  RT -. "native topics" .-> RN["rendered_handlers.rs, tray_handlers.rs"]
+  TT -. "native topics" .-> RN
   BT -. "native topics" .-> BN["background_handlers.rs"]
 ```
+
+## Why one channel pair per webview
+
+`register_listeners` (`src-tauri/src/services/ipc_listener_service.rs`) runs once, in the `setup` of `src-tauri/src/main.rs`, and registers one `app.listen` per `*-ipc-message` channel. The listener that fires knows which webview the event came from, because each webview emits on its own channel name.
+
+The JS `emit` of Tauri broadcasts to every listener of an event name, and `webview.listen` filters on the target of an event, not on its source. When the main window and the tray popup shared `rendered-ipc-message`, every emit ran both handlers, and a request such as `passbolt.auth.login` ran twice (the second stage 2 POST got a 409). The module comment of `ipc_listener_service.rs` records this history.
+
+:::caution
+The channel name is the only identity Rust has for a sender. Nothing in the isolation hook or in the capabilities binds a channel to a webview: see [Isolation hook and capabilities](isolation-hook.md).
+:::
+
+## `WebviewOrigin`: where the answer goes
+
+Rendered and the tray speak the same topics and go through the same service, `RenderedTopicService`. Its `handle` takes a `WebviewOrigin` (`src-tauri/src/state/ipc_state.rs`):
+
+| Variant | Passed by | Answers go to |
+|---|---|---|
+| `WebviewOrigin::Rendered` | `register_rendered_listener` | `forward_to_rendered`, event `rendered-ipc-forward` |
+| `WebviewOrigin::Tray` | `register_tray_listener` | `forward_to_tray`, event `tray-ipc-forward` |
+
+When a request passes, `add_request_id(id, origin)` stores the origin with the request ID. When Background answers, `claim_response` returns it, and `forward_to_origin` (`src-tauri/src/services/topics/handlers.rs`) picks the channel. Background itself has no origin: it has its own service, `BackgroundTopicService`.
 
 ## The Rust side, file by file
 

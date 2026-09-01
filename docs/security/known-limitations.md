@@ -57,31 +57,40 @@ Ideas to close them:
 
 | Gap | Where | Idea |
 |---|---|---|
-| Windows and Linux get no native hardening: `apply_windows_settings` and `apply_linux_settings` only log | `webview_security.rs` | Implement the WebView2 settings listed in the module (`SetIsPasswordAutosaveEnabled(false)`, `SetAreHostObjectsAllowed(false)`, `SetAreDefaultScriptDialogsEnabled(false)`, `SetAreDefaultContextMenusEnabled(false)`, `SetAreBrowserAcceleratorKeysEnabled(false)`, `SetIsSwipeNavigationEnabled(false)`) and the WebKitGTK equivalents |
-| A failed `harden()` is logged and the webview is shown anyway | `webview_service::create_webviews` | Fail closed: do not show the window |
-| `opener:default` grants `allow-default-urls` (`http://*`, `https://*`, `mailto:*`, `tel:*`) and `allow-reveal-item-in-dir` next to the narrow `opener:allow-open-url` scope | `capabilities/rendered-webview.json` | Drop `opener:default` and keep only the scoped `opener:allow-open-url` |
-| Both CSPs allow `style-src 'unsafe-inline'` | `local_folder_service.rs` | Hashes or nonces for the styles the bundles inject |
-| The `tauri` dependency enables the `test` feature in normal builds | `Cargo.toml` | Move it to `[dev-dependencies]` |
+| Linux gets no native hardening: `apply_linux_settings` only logs | `webview_security.rs` | WebKitGTK settings: disable developer extras, context menu, back-forward gestures |
+| On Windows, the settings of `ICoreWebView2Settings3` to `6` (accelerator keys, autofill, password autosave, pinch zoom, swipe) are skipped when the WebView2 runtime is too old, with a debug line only; the setters' results are ignored | `apply_windows_settings` | Log at `warn!`, or refuse to start below a minimum runtime |
+| A failed `harden()` is logged and the webview is shown anyway | `webview_service` | Fail closed: do not show the window |
+| `opener:default` grants `allow-default-urls` (`http://*`, `https://*`, `mailto:*`, `tel:*`) and `allow-reveal-item-in-dir` next to the narrow `opener:allow-open-url` scope, in the Rendered and the tray capabilities | `capabilities/rendered-webview.json`, `capabilities/tray-popup.json` | Drop `opener:default` and keep only the scoped `opener:allow-open-url` |
+| The Rendered CSP (main window and popup) allows `style-src 'unsafe-inline'`, and so does the Background CSP | `local_folder_service.rs` | Hashes or nonces for the styles the bundles inject |
+| The `tauri` dependency enables the `test` and `devtools` features in normal builds | `Cargo.toml` | Move `test` to `[dev-dependencies]`; enable `devtools` in debug builds only |
 
 ## Protocol and navigation
 
 | Gap | Where | Idea |
 |---|---|---|
 | The webview is identified with `host.starts_with(uuid)`, not an exact host match | `ProtocolService::handle_request` | Compare the host with `UUID.passbolt.localhost` exactly |
+| Any `index-MODE.html` is generated on request, whatever the current mode | `parse_index_mode` | Serve only the page of the current mode (and `tray` for the tray UUID) |
 | The external link whitelist is a prefix match on the raw string | `navigation_service::handle_new_window_requested` | Parse the URL and compare scheme and host, as `is_trusted_origin` does |
 
 ## Secrets in memory
 
 | Gap | Where | Idea |
 |---|---|---|
-| The passphrase and the account kit travel as `serde_json::Value` in `IpcMessage`; `deliver_cached_passphrase` copies the passphrase into a `Value::String`; `send_account_kit` copies the secret into a `json!` value. These copies are not zeroized. | `auth_service.rs`, `background_handlers.rs` | Serialize directly from the `Zeroizing` value, or zeroize the built strings after emitting |
-| `AccountSecret` and `MfaRequest` derive `Debug`, which prints the key or the passphrase if a `{:?}` ever logs them | `models/account_secret.rs`, `models/mfa_request.rs` | Implement `Debug` by hand with redacted fields |
-| `CredentialCache` is not cleared on logout: the metadata and the encrypted private key stay in memory until exit | `auth_service::logout` | Clear it if the auth screen can read the keyring again |
-| JavaScript strings in both webviews cannot be wiped | Background, Rendered | Keep the time a passphrase stays in the Rendered webview short |
+| The passphrase and the account kit travel as `serde_json::Value` in `IpcMessage`; `deliver_cached_passphrase` copies the passphrase into a `Value::String`; `send_account_kit` copies the secret into a `json!` value; `after_login` copies it out of the message. These copies are not zeroized. | `auth_service.rs`, `background_handlers.rs` | Serialize directly from the `Zeroizing` value, or zeroize the built strings after emitting |
+| `AccountSecret` and `MfaRequest` derive `Debug`, which prints the key or the passphrase if a `{:?}` ever logs them. `tests/models/account_secret.rs` expects a redacted output but is not compiled | `models/account_secret.rs`, `models/mfa_request.rs`, `tests/models.rs` | Implement `Debug` by hand with redacted fields, and declare the test |
+| `CredentialCache` is not cleared on logout or **Lock**: the metadata and the encrypted private key stay in memory until exit | `auth_service::logout` | Clear it if the auth screen can read the keyring again |
+| JavaScript strings in the three webviews cannot be wiped | Background, Rendered, tray popup | Keep the time a passphrase or a secret stays in a visible webview short |
 
 ## Logging
 
-The parse-error branch of `ipc_listener_service` logs the full raw payload at `error!` level, printed even without `RUST_LOG`. Log the payload length instead. See [Logging and secrets hygiene](logging.md).
+| Gap | Where | Idea |
+|---|---|---|
+| The three listeners log the full raw payload at `error!` level when it does not parse, printed even without `RUST_LOG` | `ipc_listener_service` | Log the payload length instead |
+| `env_logger::init()` runs in every build; `debug_service::init_logger`, which would skip it in release, is never called | `main.rs` | Call `init_logger`, or cap the release level |
+| The JavaScript `Logger` and the `NODE_ENV` checks are never silent: both `webpack.config.js` set `mode: 'development'`. The Rendered bundles also embed an inline source map (`devtool: "inline-source-map"`) | `apps/*/webpack.config.js` | Build release bundles with `mode: 'production'` |
+| Most JavaScript files still call `console.*` directly, against `.claude/rules/use-logger-not-console.md` | `apps/*/src/` | Move them to `Logger` |
+
+See [Logging and secrets hygiene](logging.md).
 
 ## Network
 
@@ -89,7 +98,7 @@ The parse-error branch of `ipc_listener_service` logs the full raw payload at `e
 |---|---|---|
 | No certificate pinning: the server is trusted through the system trust store | `build_http_client` | Optional pinning of the server certificate or public key recorded at import |
 | `CookieState` stores only `name=value` and sends every cookie to the trusted origin: path, expiry and `Secure` attributes are dropped | `cookie_state.rs`, `harvest_cookies` | Use a cookie jar that honours the attributes, such as `reqwest`'s `cookie_store` |
-| The proxied response body is read fully as text, without a size limit | `handle_fetch` | Cap the body size |
+| The proxied response body is read fully as text, without a size limit, and the client sets no timeout | `handle_fetch`, `build_http_client` | Cap the body size; set a timeout long enough for large imports |
 
 ## Native side effects
 
@@ -97,16 +106,32 @@ The parse-error branch of `ipc_listener_service` logs the full raw payload at `e
 |---|---|---|
 | The clipboard is never cleared after a copy | `clipboard_service.rs` | Clear it after a delay if it still holds the copied secret |
 | Download content has no size limit; after 99 name clashes the original file is overwritten | `download_service.rs` | Cap the size; fail instead of overwriting |
-| `pending_requests` and `pending_messages` have no TTL | `ipc_state.rs` | Sweep them like `request_ids` |
+| `pending_requests`, `pending_messages` and `pending_messages_tray` have no TTL and no size limit | `ipc_state.rs` | Sweep them like `request_ids` |
+
+## Robustness
+
+| Gap | Where | Idea |
+|---|---|---|
+| A failed account save is answered with `IpcMessage::error` on the `requestId` of Background's own message, which no Rendered listener waits for: the import screen never hears about it | `background_handlers::handle_save_account` | Answer on the `requestId` inside the payload, the one Rendered registered |
+| `AuthState` still uses `std::sync::Mutex` with `.lock().unwrap()`, and some service code unwraps (`is_valid_uuid` compiles its regex on each call, `navigate_webview` and `to_webview_url` parse URLs, `protocol_service` builds responses), against `.claude/rules/no-unwrap-in-services.md` and `prefer-rwlock.md` | `state/auth_state.rs`, services | Use `utils::sync`, a `LazyLock<Regex>`, and `let ... else` |
+| Background registers `passbolt.auth.logout` twice, in `events/desktopEvents.js` and `events/authEvents.js` | Background webview | Keep one listener |
+| A message sent to Background while its page loads is dropped, not buffered | `handlers::forward_to_background` | Buffer it like the Rendered messages |
 
 ## Account data
 
 - RBAC denies injected by `rbac_service` only hide features in the UI; the server remains the authority.
 - Rust has no topic that updates `server_public_armored_key` in the keyring after a server key replacement. See [Key verification](key-verification.md).
 
+## Closed since the previous review
+
+- WebView2 hardening is applied on Windows (`apply_windows_settings`): context menus, script dialogs, zoom, status bar, host objects, DevTools, accelerator keys, autofill, password autosave, pinch zoom, swipe navigation.
+- The Rust tests no longer use the old `.passbolt.local` suffix.
+- Request IDs carry their origin, so a response goes back only to the webview that asked, and only Rendered may answer a Background prompt.
+
 ## Related
 
 - [Security model and threat model](threat-model.md)
 - [Webview isolation](webview-isolation.md)
 - [IPC whitelisting and response interception](ipc-whitelisting.md)
+- [System tray](../services/tray.md)
 - [Contributing](../contributing/README.md)

@@ -51,20 +51,11 @@ The page-loaded flags matter to IPC: `handlers::forward_to_rendered` buffers and
 
 | Function | Event | Effect |
 |---|---|---|
-| Label | `rendered-webview` | `background-webview` |
-| Title | `Passbolt` | `Passbolt Background` |
-| Size | 1024 x 768 | default |
-| Visible | created hidden, shown after hardening | always hidden, `skip_taskbar(true)` |
-| DevTools | `devtools(cfg!(debug_assertions))`, opened automatically in debug | same |
-| `use_https_scheme` | true on Windows only | same |
-| `on_navigation` | `navigation_service::rendered_navigation_starting` | `navigation_service::background_navigation_starting` |
-| `on_new_window` | `navigation_service::handle_new_window_requested`, then `NewWindowResponse::Deny` | `NewWindowResponse::Deny` |
-| `on_page_load` Started / Finished | `set_rendered_page_loaded(false / true)`, plus MFA completion check on Finished | `set_background_page_loaded(false / true)` |
-| After build | `webview_security::harden`, `ipc_listener_service::register_rendered_listener`, `show()` | `webview_security::harden`, `ipc_listener_service::register_background_listener` |
+| `handle_rendered_window_event` | `CloseRequested` | `api.prevent_close()`, then `window.hide()`: closing the main window hides it in the tray, the app keeps running. |
+| `handle_rendered_window_event` | `Resized` while minimized, Windows only | `window.hide()`. A minimized window lets Windows suspend the process; a hidden one does not. |
+| `handle_tray_popup_window_event` | `Focused(false)`, release builds only | `window.hide()`: the popup closes when it loses focus. Debug builds keep it open for the DevTools. |
 
-The initial URL is `WebviewUrl::CustomProtocol(passbolt://...)` on macOS and Linux, and `WebviewUrl::External(https://passbolt....)` on Windows, built with `config::to_navigation_url`.
-
-The page-loaded flags matter to IPC: `handlers::forward_to_rendered` buffers and `forward_to_background` drops a message while the target page is loading.
+The app quits only from the **Quit** item of the tray menu (`app.exit(0)`).
 
 ### build_webview_url
 
@@ -72,7 +63,7 @@ The page-loaded flags matter to IPC: `handlers::forward_to_rendered` buffers and
 pub fn build_webview_url(webview_dir: &str, uuid: &str, mode: &AppMode) -> String
 ```
 
-Returns `passbolt://UUID.passbolt.localhost/apps/WEBVIEW_DIR/index-MODE.html`, where `MODE` is `import`, `auth` or `workspace`.
+Returns `passbolt://UUID.passbolt.localhost/apps/WEBVIEW_DIR/index-MODE.html`, where `MODE` is `import`, `auth`, `workspace` or `tray`.
 
 ```text
 passbolt://3f2c1a9e-0000-4000-8000-000000000001.passbolt.localhost/apps/rendered-webview/index-auth.html
@@ -96,7 +87,7 @@ Returns `config::browser_origin(uuid)`: `passbolt://UUID.passbolt.localhost/` on
 pub fn navigate_both_webviews(app: &AppHandle, state: &AppState, mode: AppMode)
 ```
 
-Calls `state.reset_for_navigation()` (ready flags, page-loaded flags, `mfa_active`, pending messages), sets the mode, and navigates Background then Rendered to their `index-MODE.html` with `handlers::navigate_webview`. Used by `auth_service::redirect_to_auth` and `navigate_to_current_mode`.
+Clears the cookie jar when `mode` is `AppMode::Auth`, calls `state.reset_for_navigation()` (ready flags, page-loaded flags, `mfa_active`, both message buffers), sets the mode, and navigates Background then Rendered to their `index-MODE.html` with `handlers::navigate_webview`. The tray popup is not navigated. Used by `auth_service::redirect_to_auth` and `navigate_to_current_mode`.
 
 ### navigate_to_current_mode
 
@@ -104,7 +95,7 @@ Calls `state.reset_for_navigation()` (ready flags, page-loaded flags, `mfa_activ
 pub fn navigate_to_current_mode(app: &AppHandle, state: &AppState)
 ```
 
-Triggered by `passbolt.tab.reload` from Rendered (the retry button of the unexpected-error screen, or **Sign in** after a session expiry). It navigates to `index-MODE.html` rather than reloading, because React Router paths such as `/app/passwords` are not real assets.
+Triggered by `passbolt.tab.reload` (the retry button of the unexpected-error screen, or **Sign in** after a session expiry). It navigates to `index-MODE.html` rather than reloading, because React Router paths such as `/app/passwords` are not real assets.
 
 ### rendered_navigation_starting
 
@@ -118,10 +109,10 @@ flowchart TD
     B -- yes --> OK["allow"]
     B -- no --> C{"mfa_active and is_mfa_url?"}
     C -- no --> D{"path ends with /auth/login?"}
-    D -- yes --> L["auth_service::logout"] --> NO["block"]
+    D -- yes --> L["auth_service::handle_session_expiry"] --> NO["block"]
     D -- no --> NO
     C -- yes --> E{"mfa_active and has_mfa_completed?"}
-    E -- yes --> M["handle_mfa_completed_from_page_load"] --> NO
+    E -- yes --> M["auth_service::handle_mfa_completed"] --> NO
     E -- no --> OK
 ```
 
@@ -145,10 +136,10 @@ Opens the URL in the system browser with `tauri_plugin_opener` when it is allowl
 
 | List | Match | Entries |
 |---|---|---|
-| `ALLOWED_EXTERNAL_PREFIXES` | prefix | `https://help.passbolt.com/`, `https://www.passbolt.com/` |
+| `ALLOWED_EXTERNAL_PREFIXES` | prefix on the raw string | `https://help.passbolt.com/`, `https://www.passbolt.com/` |
 | `ALLOWED_EXTERNAL_EXACT` | exact | `https://en.wikipedia.org/wiki/Phishing` |
 
-The same three URLs are the `opener:allow-open-url` scope of `src-tauri/capabilities/rendered-webview.json`. The JavaScript `externalLinkPolyfill` handles `window.open()` first; this handler mostly catches `target="_blank"` links.
+The same three URLs are the `opener:allow-open-url` scope of `src-tauri/capabilities/rendered-webview.json`. The JavaScript `externalLinkPolyfill` handles `window.open()` and link clicks first; this handler mostly catches what it misses.
 
 ### handle_mfa_completed_from_page_load
 
@@ -156,7 +147,7 @@ The same three URLs are the `opener:allow-open-url` scope of `src-tauri/capabili
 pub fn handle_mfa_completed_from_page_load(app: &AppHandle, _state: &AppState)
 ```
 
-Sets `mfa_active` to false, calls `auth_service::redirect_to_workspace`, and extracts the webview cookies into `CookieState` in an async task. See [MFA](mfa.md).
+Called by `webview_service::check_mfa_completion` when a page of the trusted domain root finishes loading during MFA. It calls `auth_service::handle_mfa_completed`. See [MFA](mfa.md).
 
 ### handlers::navigate_webview
 
@@ -166,7 +157,7 @@ Sets `mfa_active` to false, calls `auth_service::redirect_to_workspace`, and ext
 pub fn navigate_webview(app: &AppHandle, label: &str, url: &str)
 ```
 
-It converts the URL with `config::to_navigation_url` (a no-op except on Windows), parses it, and calls `window.navigate`. A missing webview or a navigation error is logged as a warning.
+It converts the URL with `config::to_navigation_url` (a no-op except on Windows), parses it with `.unwrap()`, and calls `window.navigate`. A missing webview or a navigation error is logged as a warning.
 
 ## webview_security
 
@@ -176,13 +167,13 @@ It converts the URL with `config::to_navigation_url` (a no-op except on Windows)
 pub fn harden(window: &WebviewWindow) -> Result<(), String>
 ```
 
-Runs platform code through `window.with_webview` between `build()` and `show()`. An error is logged by the caller; the webview is still shown.
+Runs platform code through `window.with_webview` between `build()` and `show()`, for all three webviews. An error is logged by the caller; the webview is still shown.
 
 | Platform | What `harden` does |
 |---|---|
 | macOS (WKWebView) | `setAllowsBackForwardNavigationGestures(false)`, `setAllowsMagnification(false)`, `setAllowsLinkPreview(false)`, and `disable_wkcontent_view_context_menu`: replaces `menuForEvent:` (returns nil) and `willOpenMenu:withEvent:` (no-op) on the private `WKContentView` class with `class_replaceMethod`, once per process (`std::sync::Once`). |
-| Windows (WebView2) | Nothing yet: a TODO lists `SetIsSwipeNavigationEnabled`, `SetIsPasswordAutosaveEnabled`, `SetAreHostObjectsAllowed`, `SetAreDefaultScriptDialogsEnabled`, `SetAreDefaultContextMenusEnabled`, `SetAreBrowserAcceleratorKeysEnabled`, all to false. |
-| Linux (WebKitGTK) | Nothing yet (debug log). |
+| Windows (WebView2) | `apply_windows_settings`, through `webview2-com`, on `CoreWebView2().Settings()`: see the table below. |
+| Linux (WebKitGTK) | Nothing (`apply_linux_settings` logs "not yet implemented"). |
 
 DevTools are controlled by the builder, and keyboard shortcuts by the JavaScript `keyboardSecurityPolyfill.js`.
 

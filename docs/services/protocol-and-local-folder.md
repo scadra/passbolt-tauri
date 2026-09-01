@@ -5,7 +5,7 @@ sidebar_position: 10
 
 # Protocol and local folder
 
-This page summarises `protocol_service` and `local_folder_service`, which serve every page and asset of both webviews from the binary over the `passbolt://` scheme.
+This page summarises `protocol_service` and `local_folder_service`, which serve every page and asset of the three webviews from the binary over the `passbolt://` scheme.
 
 The design (per-webview origins, CSP per mode) is explained in [Architecture](../architecture/README.md) and [Security](../security/README.md); this page lists the functions and rules.
 
@@ -19,7 +19,7 @@ Four `rust-embed` structs, paths relative to `src-tauri/`:
 
 | Struct | Folder | Served to |
 |---|---|---|
-| `RenderedDistAssets` | `../apps/rendered-webview/dist` | Rendered, and `asset_service` |
+| `RenderedDistAssets` | `../apps/rendered-webview/dist` | Rendered and the tray popup, and `asset_service` |
 | `RenderedSrcAssets` | `../apps/rendered-webview/src` | Rendered, under `src/` |
 | `RenderedImgAssets` | `../apps/rendered-webview/img` | Rendered, under `img/` |
 | `BackgroundDistAssets` | `../apps/background-webview/dist` | Background |
@@ -45,13 +45,15 @@ impl ProtocolService {
 | URL parses | `400 Invalid URL` |
 | Parsed path contains `..` (catches `%2e%2e`) | `403 Path traversal detected` |
 | Host ends with `.passbolt.localhost` (`config::DOMAIN_SUFFIX`) | `403 Invalid domain` |
-| Host starts with the Rendered or Background UUID from `NavigationState` | `404 Unknown webview origin` |
+| Host starts with the Rendered, tray or Background UUID from `NavigationState`, checked in that order | `404 Unknown webview origin` |
+
+The tray UUID maps to `WebviewTarget::Rendered`: the popup reads the Rendered embeds, from its own origin. The check is `host.starts_with(uuid)`, not an exact host match.
 
 Then `handle_webview_request` strips `apps/WEBVIEW_DIR/` and routes:
 
 | Path | Response |
 |---|---|
-| `index-import.html`, `index-auth.html`, `index-workspace.html` | Generated HTML, `Content-Security-Policy` header, `Cache-Control: no-cache, no-store, must-revalidate` |
+| `index-import.html`, `index-auth.html`, `index-workspace.html`, `index-tray.html` | Generated HTML, `Content-Security-Policy` header, `Cache-Control: no-cache, no-store, must-revalidate` |
 | `dist/...` | Embedded dist file, with a `locales/passbolt-` fallback for `locales/...` |
 | `src/...` | `RenderedSrcAssets`, Rendered only |
 | `img/...` | `RenderedImgAssets`, Rendered only |
@@ -63,7 +65,7 @@ Embedded files get `Cache-Control: public, max-age=31536000, immutable`; a missi
 
 | Function | Description |
 |---|---|
-| `handle_protocol_request(url, _mode, trusted_domain, isolation_schema, background_uuid, rendered_uuid)` | The same checks without `AppState`, for the tests. |
+| `handle_protocol_request(url, _mode, trusted_domain, isolation_schema, background_uuid, rendered_uuid)` | The same checks without `AppState`, for the tests. It knows no tray UUID. |
 | `mime_type_for_path(path) -> &'static str` | Extension to MIME: `js`, `css`, `html`, `json`, `woff2`, `woff`, `ttf`, `png`, `jpg`/`jpeg`, `svg`, `ico`, `map`; else `application/octet-stream`. Also used by `asset_service`. |
 
 ## local_folder_service
@@ -85,7 +87,7 @@ pub fn generate_index_html(ctx: &IndexContext) -> String;
 pub fn generate_csp(ctx: &IndexContext) -> String;
 ```
 
-The generated page has the CSP in a `meta` tag (and `protocol_service` also sends it as a header), a `meta name="instance-uuid"`, a style that hides the `#__tauri_isolation__` iframe, and the bundle `dist/rendered-MODE.js` or `dist/background-MODE.js`. Rendered also gets `src/js/Stylesheet.js` with `data-file` set to `ext_authentication.min.css` (import, auth) or `ext_app.min.css` (workspace).
+The generated page has the CSP in a `meta` tag (and `protocol_service` also sends it as a header), a `meta name="instance-uuid"`, a style that hides the `#__tauri_isolation__` iframe, and the bundle `dist/rendered-MODE.js` or `dist/background-MODE.js`. Rendered also gets `src/js/Stylesheet.js` with `data-file` set to `ext_authentication.min.css` (import, auth), `ext_app.min.css` (workspace) or `ext_quickaccess.min.css` (tray). The page served for any webview is chosen from the path: the handler does not check that the mode matches `NavigationState::current_mode`.
 
 ### CSP directives
 
@@ -98,8 +100,8 @@ The generated page has the CSP in a `meta` tag (and `protocol_service` also send
 | `script-src` | `BASE` | `BASE` |
 | `style-src` | `'self' 'unsafe-inline' BASEdist/themes/` | `'unsafe-inline'` |
 | `font-src` | `BASEfonts/` | not set |
-| `img-src` | import: `BASEimg/`; auth: plus the trusted domain; workspace: plus the domain, `data:` and `blob:` | not set |
-| `connect-src` | import: `IPC`; auth and workspace: `IPC` plus the webview origin | `IPC` plus the webview origin |
+| `img-src` | import: `BASEimg/`; auth: plus the trusted domain; workspace: plus the domain, `data:` and `blob:`; tray: `BASEimg/ data:` | not set |
+| `connect-src` | import: `IPC`; auth, workspace and tray: `IPC` plus the webview origin | `IPC` plus the webview origin |
 
 The Passbolt server is never in `connect-src`: all API traffic goes through `passbolt.http.fetch`.
 
@@ -111,9 +113,7 @@ The Passbolt server is never in `connect-src`: all API traffic goes through `pas
 | `src-tauri/tests/services/local_folder_service.rs` | 29 tests: bundle per webview and mode, doctype, charset, `instance-uuid`, isolation `frame-src`, IPC in every `connect-src`, no API domain in `connect-src`, `img-src` per mode, `default-src 'none'`, `form-action 'none'`, `script-src`, `style-src`, `font-src`. |
 | `src-tauri/tests/security.rs` | 3 tests on domain suffix and path traversal strings. |
 
-:::caution
-`src-tauri/tests/services/protocol_service.rs`, `src-tauri/tests/services/webview_service.rs` and `src-tauri/tests/security.rs` still write hosts as `.passbolt.local`, while `config::DOMAIN_SUFFIX` is now `.passbolt.localhost`. Several of their URL assertions and expected status codes no longer match the code (a host ending in `.passbolt.local` now gets `403 Invalid domain`); see [Rust test suite](testing.md).
-:::
+No test covers the `Tray` mode of the CSP or the tray UUID in the protocol handler.
 
 ## Related
 

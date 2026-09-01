@@ -10,7 +10,8 @@ This page explains how the Rust tests are organised, what they cover and how to 
 ## Prerequisites
 
 - A Rust toolchain at least `1.80.0` (`rust-version` in `src-tauri/Cargo.toml`).
-- The webview bundles. `protocol_service` embeds `apps/rendered-webview/dist`, `src`, `img` and `apps/background-webview/dist` with `rust-embed`; build them once with `npm run build:all` (or `npm run build:webviews` when the dependencies are installed).
+- The system libraries of Tauri on Linux (`libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `libsoup-3.0-dev`, `libjavascriptcoregtk-4.1-dev`, `libssl-dev`, `libdbus-1-dev`): the test binaries link the whole crate.
+- The webview bundles. `protocol_service` embeds `apps/rendered-webview/dist`, `src`, `img` and `apps/background-webview/dist` with `rust-embed`; build them once with `npm run build:all` (or `npm run build:webviews` when the dependencies are installed). CI only creates the `dist` folders with one placeholder bundle each.
 - For `tests/services/keyring_service.rs`: a working OS keyring (Keychain on macOS, a Secret Service daemon such as GNOME Keyring on Linux, Credential Locker on Windows).
 
 ## 1. Run every test
@@ -29,36 +30,42 @@ cargo test --manifest-path=src-tauri/Cargo.toml http_fetch_service
 cargo test --manifest-path=src-tauri/Cargo.toml --test state
 ```
 
-`--test NAME` runs one integration test binary: `models`, `security`, `services` or `state`. `--lib` runs only the inline unit tests.
+`--test NAME` runs one integration test binary: `models`, `security`, `services`, `state` or `utils`.
 
 ## 3. Lint
 
 ```bash
-cargo clippy --manifest-path=src-tauri/Cargo.toml
+cargo clippy --manifest-path=src-tauri/Cargo.toml -- -D warnings
 ```
+
+The pre-push hook and CI use `-D warnings`: a warning fails them.
 
 ## How the tests are organised
 
-The crate is a library (`passbolt`, `src-tauri/src/lib.rs`) plus a binary (`main.rs`). Integration tests import the library: `use passbolt::state::AppState;`.
-
-### Integration tests
+The crate is a library (`passbolt`, `src-tauri/src/lib.rs`) plus a binary (`main.rs`). Every test is an integration test that imports the library: `use passbolt::state::AppState;`. There is no `#[cfg(test)]` module in `src-tauri/src/`.
 
 Each top-level file in `src-tauri/tests/` is one test binary that declares its sub-modules:
 
 ```rust title="src-tauri/tests/services.rs"
 mod services {
     mod background_topic;
-    mod rendered_topic;
-    mod uuid_validation;
-    mod local_folder_service;
-    mod protocol_service;
-    mod webview_service;
+    mod download_service;
+    mod http_fetch_service;
     mod ipc_listener_service;
+    mod key_validation;
     mod keyring_service;
+    mod local_folder_service;
     mod mfa_service;
     mod navigation_service;
+    mod protocol_service;
+    mod rendered_topic;
+    mod url_validation;
+    mod uuid_validation;
+    mod webview_service;
 }
 ```
+
+A file that its binary does not declare is not compiled.
 
 | Binary | File | Tests | Covers |
 |---|---|---|---|

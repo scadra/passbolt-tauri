@@ -84,3 +84,37 @@ One difference: only `WebviewOrigin::Rendered` may answer a prompt of Background
 The three `passbolt.tabs.*` and `passbolt.active-tab.close` topics are what `ExtQuickAccess` sends in a browser to open or close tabs; they are declared in `TrayTopics` so that `AllowedTopics` accepts them. `passbolt.tray.lock-session` and `passbolt.tray.show-popup` are declared too, but have no handler and are forwarded to Background.
 
 These handlers do not check the origin: the main Rendered webview may send them too.
+
+## Ready handshake and storage sync
+
+```mermaid
+sequenceDiagram
+    participant TR as Tray popup
+    participant R as Rust
+    participant BG as Background
+    TR->>R: passbolt.tray.is-ready
+    R->>R: tray_ready = true, drain pending_messages_tray
+    alt Background already ready
+        R->>TR: passbolt.background.is-ready
+    end
+    BG->>R: passbolt.background.is-ready
+    R->>TR: passbolt.background.is-ready, if tray_ready
+    BG->>R: passbolt.background.localstorage-update
+    R->>TR: passbolt.rendered.localstorage-update, or buffered
+```
+
+- The popup mounts `ExtQuickAccess` only after `passbolt.background.is-ready`, so its first requests do not reach Background before Background listens.
+- The popup keeps its own storage, so `handlers::buffer_or_forward_to_rendered` sends the three `localstorage` sync topics to the tray as well as to Rendered, or buffers them in `pending_messages_tray`. Other topics (vault writes, progress dialogs, session expiry) go to Rendered only.
+- `reset_ready_flags` sets `tray_ready` to false on every mode change. Only `redirect_to_workspace` reloads the popup, so that `ExtQuickAccess` re-checks the sign-in and opens on its home screen.
+- `require_mfa` hides the popup: MFA runs in the main window.
+
+## Tests
+
+No Rust test covers `tray_service`, `tray_handlers` or the tray routing: they need a running app.
+
+## Related
+
+- [Navigation and webviews](navigation-and-webviews.md): how the popup is created next to the other two webviews.
+- [Authentication and account](auth-and-account.md): `logout`, called by **Lock**, and `redirect_to_workspace`, which reloads the popup.
+- [Application state](state.md): `tray_ready`, `tray_uuid`, `pending_messages_tray`.
+- [Webview isolation](../security/webview-isolation.md): the `tray-popup` capability.

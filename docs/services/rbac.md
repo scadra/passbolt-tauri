@@ -28,7 +28,7 @@ The Rendered webview runs the same React UI as the browser extension. The UI sho
 
 ```mermaid
 sequenceDiagram
-    participant RV as Rendered
+    participant RV as Rendered or tray popup
     participant R as Rust
     participant BG as Background
     RV->>R: passbolt.rbacs.find-me with requestId
@@ -37,12 +37,12 @@ sequenceDiagram
     BG->>R: response, topic = requestId
     R->>R: ipc.claim_response gives original_topic find-me
     R->>R: rbac_service::inject_desktop_denies
-    R->>RV: forward the modified response
+    R->>RV: forward the modified response to its origin
 ```
 
-1. `RenderedTopicService::handle` registers the `requestId` as an awaited response, like every request.
+1. `RenderedTopicService::handle` registers the `requestId` as an awaited response with its `WebviewOrigin`, like every request. The tray popup goes through the same path.
 2. `rendered_handlers::handle_rbac_request` also calls `state.ipc.add_pending_request(request_id, "passbolt.rbacs.find-me")`, then forwards to Background.
-3. When Background answers, `background_handlers::handle_response_forward` calls `state.ipc.claim_response(topic)`. If the returned `ClaimedResponse::original_topic` is `passbolt.rbacs.find-me`, it calls `inject_desktop_denies(&mut ipc.message)` before forwarding to Rendered.
+3. When Background answers, `background_handlers::handle_response_forward` calls `state.ipc.claim_response(topic)`. If the returned `ClaimedResponse::original_topic` is `passbolt.rbacs.find-me`, it calls `inject_desktop_denies(&mut ipc.message)` before forwarding the response to `ClaimedResponse::origin`.
 
 ## inject_desktop_denies
 

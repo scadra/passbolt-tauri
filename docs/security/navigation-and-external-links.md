@@ -9,7 +9,7 @@ Learn where each webview may navigate, how the MFA pages of the server are let i
 
 ## Navigation guards
 
-Each webview is built with an `on_navigation` callback that returns `true` to allow a navigation and `false` to cancel it. Both are in `src-tauri/src/services/navigation_service.rs`.
+The Rendered and Background webviews are built with an `on_navigation` callback that returns `true` to allow a navigation and `false` to cancel it. Both are in `src-tauri/src/services/navigation_service.rs`. The tray popup has none, see [below](#the-tray-popup).
 
 ### Background: its own origin only
 
@@ -25,10 +25,10 @@ flowchart TD
   B -- yes --> OK1["Allow"]
   B -- no --> C{"MFA active and URL is an MFA URL of the trusted domain?"}
   C -- no --> D{"path ends with /auth/login?"}
-  D -- yes --> L["auth_service::logout, refuse"]
+  D -- yes --> L["auth_service::handle_session_expiry, refuse"]
   D -- no --> X["Refuse"]
   C -- yes --> E{"MFA completed: root URL of the trusted domain?"}
-  E -- yes --> M["handle_mfa_completed_from_page_load, refuse"]
+  E -- yes --> M["auth_service::handle_mfa_completed, refuse"]
   E -- no --> OK2["Allow"]
 ```
 
@@ -39,7 +39,7 @@ flowchart TD
 
 When Background reports `passbolt.auth.redirect-to-mfa`, `auth_service::require_mfa`:
 
-1. caches the passphrase and marks the account as signed in;
+1. caches the passphrase, marks the account as signed in, and hides the tray popup;
 2. copies the session cookies into the Rendered webview with `inject_cookies_into_webview`;
 3. sets `mfa_active` to true;
 4. navigates the Rendered webview to `mfa_service::build_mfa_url`: `DOMAIN/mfa/verify/PROVIDER?redirect=/`.
@@ -51,11 +51,11 @@ The Rendered webview then shows the server's own MFA page, under the server's ow
 | `mfa_service::is_mfa_url` | A URL on the trusted origin (`is_trusted_origin`) whose path starts with `/mfa/verify/`, or the completion URL |
 | `mfa_service::has_mfa_completed` | A URL on the trusted origin whose path is `/` or empty |
 
-When the server redirects to its root, the guard refuses that navigation and calls `handle_mfa_completed_from_page_load`. The same function also runs from `on_page_load(Finished)` if the root page loads. It sets `mfa_active` to false, navigates Background to the workspace, and copies the cookies back into `CookieState` on an async task. The Rendered webview goes to the workspace when Background is ready (see [Secrets lifecycle](secrets-lifecycle.md)). `NavigationState::reset_ready_flags`, called on every mode change, also sets `mfa_active` to false.
+When the server redirects to its root, the guard refuses that navigation and calls `auth_service::handle_mfa_completed`. The same function also runs, through `handle_mfa_completed_from_page_load`, from `on_page_load(Finished)` if the root page loads. It sets `mfa_active` to false, navigates Background to the workspace, and copies the cookies back into `CookieState` on an async task. The Rendered webview goes to the workspace when Background is ready (see [Secrets lifecycle](secrets-lifecycle.md)). `NavigationState::reset_ready_flags`, called on every mode change, also sets `mfa_active` to false.
 
 ## New windows and external links
 
-Neither webview may open a window. Both builders return `NewWindowResponse::Deny` from `on_new_window`.
+Neither Rendered nor Background may open a window: both builders return `NewWindowResponse::Deny` from `on_new_window`.
 
 For the Rendered webview, `handle_new_window_requested` first checks the URL against two lists and, if it matches, opens it in the system browser with the opener plugin:
 
@@ -76,11 +76,24 @@ The Rendered webview's `externalLinkPolyfill.js`, imported in every Rendered ent
 
 That command is governed by the `rendered-webview` capability: `opener:allow-open-url` scoped to the same three URLs as above. The capability also lists `opener:default`, which in `tauri-plugin-opener` 2.5.3 includes `allow-default-urls` (`http://*`, `https://*`, `mailto:*`, `tel:*`) and `allow-reveal-item-in-dir`. Tauri merges the scopes of the permissions granted to a window, so the narrow scope is not the only one that applies. See [Known limitations](known-limitations.md).
 
+## The tray popup
+
+`webview_service::create_tray_popup` sets no `on_navigation`, no `on_new_window` and no `on_page_load` callback. The popup is not held to its origin by Rust: what keeps it there is its CSP (`form-action 'none'`, `base-uri 'none'`, scripts from its own path only) and the JavaScript of `ExtQuickAccess`. New window requests get the platform's default behaviour.
+
+The popup opens pages in two ways:
+
+| Way | Where | Scope |
+|---|---|---|
+| `passbolt.tabs.open-website-getting-started-page` | `rendered_handlers::handle_open_getting_started` | Rust opens `https://www.passbolt.com/start` itself, with the opener plugin; capabilities do not apply to Rust calls. |
+| `plugin:opener\|open_url` from the popup's JavaScript | `tray-popup` capability | `opener:allow-open-url` for `https://help.passbolt.com/*` and `https://www.passbolt.com/*`, plus everything `opener:default` grants. |
+
+`passbolt.tabs.open-trusted-domain` opens nothing: it shows the main window, where the MFA page is. `index-tray.js` does not load `externalLinkPolyfill.js`, so a link in the popup is not routed to the opener by the app's own code.
+
 ## Other native side effects
 
 ### Downloads
 
-`passbolt.background.download-file` (reserved) carries `{filename, content}`, where `content` is a data URL. `download_service::download` decodes the base64 part and writes the file straight to the user's Downloads folder (`dirs::download_dir()`), without a dialog.
+`passbolt.background.download-file` (reserved) carries `{filename, content}`, where `content` is a data URL. `download_service::download_from_ipc` parses it and `download` decodes the base64 part and writes the file straight to the user's Downloads folder (`dirs::download_dir()`), without a dialog.
 
 | Protection | How |
 |---|---|
@@ -91,11 +104,11 @@ There is no size limit on `content`, and after 99 clashes the last candidate is 
 
 ### Clipboard
 
-`passbolt.clipboard.copy` and `passbolt.background.clipboard-set-text`, when sent by Background, go to `clipboard_service::write_to_clipboard`, which uses `arboard`. The secret goes from Background to Rust to the OS clipboard and never through the Rendered webview. An empty text is refused; the log line gives the length only.
+`passbolt.clipboard.copy` and `passbolt.background.clipboard-set-text`, when sent by Background, go to `clipboard_service::write_from_ipc`, which calls `write_to_clipboard` (`arboard`). The secret goes from Background to Rust to the OS clipboard and never through the Rendered webview. An empty text is refused; the log line gives the length only.
 
 There is no size limit and no automatic clearing of the clipboard after a delay.
 
-`passbolt.clipboard.copy` is not reserved: when the Rendered webview sends it, `RenderedTopicService` forwards it to Background like any other topic; only Background's copy reaches the native handler. `passbolt.background.clipboard-set-text` is reserved.
+`passbolt.clipboard.copy` is not reserved: when Rendered or the tray popup sends it, `RenderedTopicService` forwards it to Background like any other topic; only Background's copy reaches the native handler. `passbolt.background.clipboard-set-text` is reserved.
 
 ## Related
 

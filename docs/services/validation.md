@@ -7,7 +7,7 @@ sidebar_position: 5
 
 This page documents the two pure validation modules: `url_validation` (origin comparison) and `key_validation` (a minimal OpenPGP packet reader).
 
-Both live in `src-tauri/src/services/`, read no state, and carry their unit tests inline.
+Both live in `src-tauri/src/services/`, read no state, and are tested in `src-tauri/tests/services/url_validation.rs` and `src-tauri/tests/services/key_validation.rs`.
 
 ## url_validation
 
@@ -39,7 +39,7 @@ It replaces a `starts_with` comparison, which `https://passbolt.example.com.atta
 
 Callers: `http_fetch_service::classify_origin` (Passbolt server and `https://api.pwnedpasswords.com`), `mfa_service::is_mfa_url` and `mfa_service::has_mfa_completed`.
 
-Inline tests (11): `test_matching_origin`, `test_matching_origin_with_trailing_slash`, `test_subdomain_attack_blocked`, `test_scheme_mismatch_blocked`, `test_different_host_blocked`, `test_malformed_candidate_returns_false`, `test_malformed_trusted_returns_false`, `test_empty_strings_return_false`, `test_pwnedpasswords_origin`, `test_pwnedpasswords_subdomain_attack_blocked`, `test_port_mismatch_blocked`.
+Tests (11, in `tests/services/url_validation.rs`): `test_matching_origin`, `test_matching_origin_with_trailing_slash`, `test_subdomain_attack_blocked`, `test_scheme_mismatch_blocked`, `test_different_host_blocked`, `test_malformed_candidate_returns_false`, `test_malformed_trusted_returns_false`, `test_empty_strings_return_false`, `test_pwnedpasswords_origin`, `test_pwnedpasswords_subdomain_attack_blocked`, `test_port_mismatch_blocked`.
 
 ## key_validation
 
@@ -125,7 +125,7 @@ Decodes the base64 body between `-----BEGIN PGP PUBLIC KEY BLOCK-----` (or `PRIV
 
 ### Tests
 
-22 inline tests build synthetic packets (`mpi`, `rsa_public_part`, `eddsa_public_part`, `packet`, `secret_key_packet`, `armor` helpers) and cover: encrypted and clear RSA private keys, an EdDSA public key, old-format packets, two-octet lengths, a version 6 key, CRLF without armor headers, wrong armor kind, wrong packet tag, missing END line, invalid base64, truncated packet and key material, partial length, unknown algorithm and version, the four outcomes of `check_rotated_private_key`, an unreadable account key, and an oversized block.
+22 tests in `tests/services/key_validation.rs` build synthetic packets (`mpi`, `rsa_public_part`, `eddsa_public_part`, `packet`, `secret_key_packet`, `armor` helpers) and cover: encrypted and clear RSA private keys, an EdDSA public key, old-format packets, two-octet lengths, a version 6 key, CRLF without armor headers, wrong armor kind, wrong packet tag, missing END line, invalid base64, truncated packet and key material, partial length, unknown algorithm and version, the four outcomes of `check_rotated_private_key`, an unreadable account key, and an oversized block.
 
 ```bash
 cargo test --manifest-path=src-tauri/Cargo.toml key_validation

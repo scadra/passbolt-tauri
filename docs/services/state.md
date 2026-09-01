@@ -7,7 +7,7 @@ sidebar_position: 11
 
 This page is a field-by-field reference of `AppState`, the thread-safe state every service reads and writes.
 
-`AppState` lives in `src-tauri/src/state/app_state.rs`. `main.rs` registers it with `.manage(AppState::default())`, and handlers reach it with `app.state::<AppState>()`.
+`AppState` lives in `src-tauri/src/state/app_state.rs`. `main.rs` registers it with `.manage(AppState::default())`, and handlers reach it with `app.state::<AppState>()`. Each part has its own module in `src-tauri/src/state/`.
 
 ```rust
 pub struct AppState {
@@ -22,14 +22,31 @@ pub struct AppState {
 
 | Field | File | Holds |
 |---|---|---|
-| `ipc` | `state/ipc_state.rs` | Request IDs, pending requests, buffered messages. |
-| `navigation` | `state/navigation_state.rs` | Mode, ready flags, trusted domain, webview UUIDs, MFA and import flags. |
+| `ipc` | `state/ipc_state.rs` | Request IDs tagged with their `WebviewOrigin`, pending requests, buffered messages for Rendered and for the tray. |
+| `navigation` | `state/navigation_state.rs` | Mode, ready and page-loaded flags, trusted domain, the three webview UUIDs, MFA and import flags. |
 | `auth` | `state/auth_state.rs` | The passphrase during the auth to workspace transition. |
 | `cookies` | `state/cookie_state.rs` | The session cookie jar. |
 | `credentials` | `state/credential_cache.rs` | The account metadata and secret read from the keyring. |
-| `http_client` | `services/http_fetch_service.rs` | The shared `reqwest::Client` with the same-origin redirect policy. |
+| `http_client` | built by `http_fetch_service::build_http_client` | The shared `reqwest::Client` with the same-origin redirect policy. |
 
-Each sub-state guards its fields with `std::sync::Mutex`, one per field except `CredentialCache` (one for both). No lock is held across an `await`.
+## Locks
+
+The sub-states use the poison-free wrappers of `src-tauri/src/utils/sync.rs`, not `std::sync` directly:
+
+| Wrapper | API | Behaviour |
+|---|---|---|
+| `utils::sync::RwLock<T>` | `read()`, `write()` return the guard | A lock poisoned by a panic is recovered with `into_inner()`, so one panic does not freeze every later access. |
+| `utils::sync::Mutex<T>` | `lock()` returns the guard | Same recovery. |
+
+| Sub-state | Lock |
+|---|---|
+| `NavigationState` | One `RwLock` per field. |
+| `IpcState` | `RwLock` for `request_ids` and `pending_requests` (read on lookups); `Mutex` for `background_request_ids`, `pending_messages` and `pending_messages_tray`, where every access writes. |
+| `CookieState` | `Arc<RwLock<HashMap<String, String>>>`, so a clone shares the jar. |
+| `CredentialCache` | One `RwLock<Inner>` for both fields. |
+| `AuthState` | `std::sync::Mutex<Option<Zeroizing<String>>>`, locked with `.lock().unwrap()`: the only part that still uses `std::sync` and can panic on a poisoned lock. |
+
+`IpcState::cleanup_expired_request_ids` and `take_pending_request_by_topic` scan under a read guard, drop it, then take the write guard and check again: `RwLock` has no upgrade. The cleanup takes `request_ids` before `pending_requests`; keep that lock order. No guard is held across an `await`.
 
 ### reset_for_navigation
 
@@ -37,11 +54,15 @@ Each sub-state guards its fields with `std::sync::Mutex`, one per field except `
 pub fn reset_for_navigation(&self)
 ```
 
-Calls `navigation.reset_ready_flags()` and `ipc.clear_pending_messages()`. Every mode transition goes through it: `redirect_to_workspace`, `navigate_both_webviews`, `rollback_import`.
+Calls `navigation.reset_ready_flags()`, `ipc.clear_pending_messages()` and `ipc.clear_pending_messages_tray()`. Every mode transition goes through it: `redirect_to_workspace`, `navigate_both_webviews`, `rollback_import`.
 
 ## AppMode
 
-`state/app_mode.rs`: `Import`, `Auth`, `Workspace`. The default mode is `Import`; `main.rs` sets the boot mode from the keyring.
+`state/app_mode.rs`: `Import`, `Auth`, `Workspace` and `Tray`. `Tray` is used only for the URL and the bundle of the tray popup; the main pair never loads it and `current_mode` never holds it. The default mode is `Import`; `main.rs` sets the boot mode from the keyring.
+
+:::note
+`src-tauri/src/models/app_mode.rs`, `models/index_context.rs` and `models/webview_target.rs` are copies of older types. `models/mod.rs` does not declare them, so they are not compiled; the live types are in `state/app_mode.rs` and `services/local_folder_service.rs`.
+:::
 
 ## IpcState
 

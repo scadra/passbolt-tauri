@@ -13,14 +13,13 @@ The server's OpenPGP public key is saved with the account at import, in `account
 
 | Topic | Background controller | Role |
 |---|---|---|
-| `passbolt.auth.verify-server-key` | `AuthVerifyServerKeyDesktopController` (`apps/background-webview/src/controllers/authVerifyServerKeyDesktopController.js`) | Runs the extension's `AuthVerifyServerKeyController`: GPGAuth verify stage against the stored server key. |
+| `passbolt.auth.verify-server-key` | `DesktopServerKeyVerifier` (`apps/background-webview/src/controllers/authVerifyServerKeyDesktopController.js`), registered in `events/authEvents.js` | Extends the extension's `AuthVerifyServerKeyController`: GPGAuth verify stage against the stored server key. |
 | `passbolt.auth.get-server-key` | Extension `GetServerKeyController` | Fetches the key the server presents now. |
 | `passbolt.auth.replace-server-key` | Extension `ReplaceServerKeyController` | Accepts a new server key after the user confirms. |
 
-The desktop controller adds two behaviours to the extension's:
+`DesktopServerKeyVerifier` overrides one method of the extension's controller: `onVerifyError` turns a `no user associated` error into an `AccountNotFoundError` ("The server does not know this account anymore: it may have been deleted, or its key replaced. Import the account again.") instead of removing its iframe and handing the tab over to the server, as the extension does in a browser. Any other error goes to the extension's own handling.
 
-- If the server says `x-gpgauth-authenticated should be set to false during the verify stage`, it logs the session out with `AuthModel.logout()` and verifies again.
-- `DesktopServerKeyVerifier.onVerifyError` turns a `no user associated` error into an `AccountNotFoundError` ("The server does not know this account anymore...") instead of handing the page over to the server, as the extension does in a browser tab.
+The same file also exports `AuthVerifyServerKeyDesktopController`, which logs the session out with `AuthModel.logout()` and verifies again when the server says `x-gpgauth-authenticated should be set to false during the verify stage`. No event listener uses it: `authEvents.js` instantiates `DesktopServerKeyVerifier` directly.
 
 All of these requests go through the Rust HTTP proxy, so they only reach the trusted domain (see [Network access](network-access.md)).
 

@@ -175,7 +175,15 @@ Runs platform code through `window.with_webview` between `build()` and `show()`,
 | Windows (WebView2) | `apply_windows_settings`, through `webview2-com`, on `CoreWebView2().Settings()`: see the table below. |
 | Linux (WebKitGTK) | Nothing (`apply_linux_settings` logs "not yet implemented"). |
 
-DevTools are controlled by the builder, and keyboard shortcuts by the JavaScript `keyboardSecurityPolyfill.js`.
+| WebView2 interface | Setting, all set to `false` |
+|---|---|
+| `ICoreWebView2Settings` | `SetAreDefaultContextMenusEnabled`, `SetAreDefaultScriptDialogsEnabled`, `SetIsZoomControlEnabled`, `SetIsStatusBarEnabled`, `SetAreHostObjectsAllowed`, `SetAreDevToolsEnabled` |
+| `ICoreWebView2Settings3` | `SetAreBrowserAcceleratorKeysEnabled` |
+| `ICoreWebView2Settings4` | `SetIsGeneralAutofillEnabled`, `SetIsPasswordAutosaveEnabled` |
+| `ICoreWebView2Settings5` | `SetIsPinchZoomEnabled` |
+| `ICoreWebView2Settings6` | `SetIsSwipeNavigationEnabled` |
+
+When the controller or its settings cannot be read, the whole step is skipped with a warning. When a newer interface (3 to 6) is missing from the installed runtime, its settings are skipped with a debug line. The return value of each setter is ignored. `SetAreDevToolsEnabled(false)` is applied in every build, so the DevTools that debug builds open are turned off on Windows.
 
 ## ipc_listener_service
 
@@ -183,25 +191,30 @@ DevTools are controlled by the builder, and keyboard shortcuts by the JavaScript
 
 | Function | Description |
 |---|---|
-| `register_rendered_listener(webview: &WebviewWindow)` | `webview.listen("rendered-ipc-message", ...)`, parses the payload and calls `RenderedTopicService::default().handle`. |
-| `register_background_listener(webview: &WebviewWindow)` | `webview.listen("background-ipc-message", ...)` into `BackgroundTopicService.handle`. |
+| `register_listeners(app: &AppHandle)` | Called once from `setup`. Registers the three listeners below with `app.listen()`. |
+| `register_rendered_listener` (private) | `rendered-ipc-message` into `RenderedTopicService::handle(..., WebviewOrigin::Rendered)`. |
+| `register_tray_listener` (private) | `tray-ipc-message` into another `RenderedTopicService::handle(..., WebviewOrigin::Tray)`. Logs the payload size, then the topic, `requestId` and status, never the payload. |
+| `register_background_listener` (private) | `background-ipc-message` into `BackgroundTopicService::handle`. |
 | `parse_ipc_payload(payload: &str) -> Option<Result<IpcMessage, serde_json::Error>>` | `None` for an empty or `null` payload, otherwise the `serde_json` parse result. |
 
-Listening on the webview, not the app, means an event is processed only when emitted by the JavaScript of that webview. A parse error is logged at error level.
+Each channel has exactly one Rust listener. The listeners used to be registered per webview, and a JavaScript `emit()` reached every one of them: a request ran twice and the second sign-in POST got a 409. With one listener per channel name, the channel tells Rust which webview the message is for; Tauri does not tell it which webview sent it (see [Known limitations](../security/known-limitations.md)).
+
+A parse error is logged at error level with the raw payload.
 
 ## Tests
 
 | Test file | Tests |
 |---|---|
-| `src-tauri/tests/services/webview_service.rs` | 8 tests on `build_webview_url`: each webview and mode, the `passbolt` scheme, UUID and domain in the URL. |
+| `src-tauri/tests/services/webview_service.rs` | 8 tests on `build_webview_url`: each webview and mode, the `passbolt` scheme, UUID and domain in the URL. No test covers the `tray` mode. |
 | `src-tauri/tests/services/navigation_service.rs` | 9 tests on the MFA allowlist through `AppState` and `mfa_service`, plus `auth_login_path_detected_as_session_expiry` and `mfa_url_not_detected_as_session_expiry`. |
 | `src-tauri/tests/services/ipc_listener_service.rs` | 7 tests on `parse_ipc_payload`: valid, minimal and full payloads, empty string, missing `topic`, invalid JSON, JSON array. |
 
-`create_webviews`, `harden` and the guards themselves need a running Tauri app and have no automated test.
+`create_webviews`, `create_tray_popup`, `harden`, the window events and the guards themselves need a running Tauri app and have no automated test.
 
 ## Related
 
 - [MFA](mfa.md): the external navigation the Rendered guard allows.
+- [System tray](tray.md): the tray icon and the popup webview.
 - [Protocol and local folder](protocol-and-local-folder.md): what the `passbolt://` URLs serve.
 - [Architecture](../architecture/README.md): why the webviews have separate origins.
 - [IPC](../ipc/README.md): what happens after the listeners.

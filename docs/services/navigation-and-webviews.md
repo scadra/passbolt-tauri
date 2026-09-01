@@ -5,15 +5,15 @@ sidebar_position: 7
 
 # Navigation and webviews
 
-This page documents how the two webviews are created (`webview_service`), hardened (`webview_security`), wired to IPC (`ipc_listener_service`) and kept on their own origin (`navigation_service`).
+This page documents how the webviews are created (`webview_service`), hardened (`webview_security`), wired to IPC (`ipc_listener_service`) and kept on their own origin (`navigation_service`).
+
+The third webview, the tray popup, is created by the same service; its specifics are in [System tray](tray.md).
 
 ## webview_service
 
 `src-tauri/src/services/webview_service.rs`.
 
-### create_webviews
-
-Create both webviews for the boot mode.
+### create_webviews and create_tray_popup
 
 ```rust
 pub fn create_webviews(
@@ -22,11 +22,34 @@ pub fn create_webviews(
     rendered_uuid: &str,
     background_uuid: &str,
 ) -> Result<(), tauri::Error>
+
+pub fn create_tray_popup(app: &AppHandle, uuid: &str) -> Result<(), tauri::Error>
 ```
 
-Called once from the `setup` hook in `src-tauri/src/main.rs`, inside `tauri::async_runtime::spawn`. A failure is logged with `[Setup] Failed to create webviews`.
+The `setup` hook of `src-tauri/src/main.rs` calls both, one after the other, inside `tauri::async_runtime::spawn`. A failure is logged with `[Setup] Failed to create webviews` or `[Setup] Failed to create tray popup`.
 
-| Setting | Rendered | Background |
+| Setting | Rendered | Background | Tray popup |
+|---|---|---|---|
+| Label | `rendered-webview` | `background-webview` | `tray-popup` |
+| Title | `Passbolt` | `Passbolt Background` | `Passbolt Quick Access` |
+| Size | 1024 x 768 | default | 380 x 600, then resized by the popup |
+| Visible | built hidden, shown after hardening | always hidden, `skip_taskbar(true)` | hidden until a tray click; `decorations(false)`, `always_on_top(true)`, `skip_taskbar(true)`, `resizable(false)` |
+| DevTools | `devtools(cfg!(debug_assertions))`, opened automatically in debug | same | same |
+| `use_https_scheme` | true on Windows only | same | same |
+| URL | `index-MODE.html` of `rendered-webview` | `index-MODE.html` of `background-webview` | `index-tray.html` of `rendered-webview`, on its own UUID |
+| `on_navigation` | `navigation_service::rendered_navigation_starting` | `navigation_service::background_navigation_starting` | none |
+| `on_new_window` | `navigation_service::handle_new_window_requested`, then `NewWindowResponse::Deny` | `NewWindowResponse::Deny` | none |
+| `on_page_load` Started / Finished | `set_rendered_page_loaded(false / true)`, plus `check_mfa_completion` on Finished | `set_background_page_loaded(false / true)` | none |
+| Window events | `handle_rendered_window_event` | none | `handle_tray_popup_window_event` |
+| After build | `webview_security::harden`, then `show()` | `webview_security::harden` | `webview_security::harden` |
+
+The initial URL comes from `utils::url::to_webview_url`: `WebviewUrl::CustomProtocol(passbolt://...)` on macOS and Linux, `WebviewUrl::External(https://passbolt....)` on Windows, built with `config::to_navigation_url`.
+
+The page-loaded flags matter to IPC: `handlers::forward_to_rendered` buffers and `forward_to_background` drops a message while the target page is loading. `forward_to_tray` emits at once.
+
+### Window events
+
+| Function | Event | Effect |
 |---|---|---|
 | Label | `rendered-webview` | `background-webview` |
 | Title | `Passbolt` | `Passbolt Background` |

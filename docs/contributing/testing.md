@@ -66,19 +66,7 @@ All Rust tests are integration tests that import the library crate (`passbolt::.
 
 A test file must be declared in its binary (`tests/services.rs`, `tests/models.rs`...) to run: `tests/models/account_secret.rs` is not, and never runs.
 
-| File | Tests | Covers |
-|---|---|---|
-| `src/services/http_fetch_service.rs` | 19 | Destination classification (trusted domain, pwnedpasswords, look-alike hosts), which cookies and credential headers go where, cookie storage, same-origin redirections only. |
-| `src/services/key_validation.rs` | 22 | The OpenPGP armor and packet reader, and the check that a rotated private key is the account key. |
-| `src/services/url_validation.rs` | 11 | Origin matching: subdomain attacks, scheme and port mismatches, malformed URLs. |
-| `src/services/download_service.rs` | 7 | `sanitize_filename`: traversal, absolute paths, empty names, extensions. |
-
-:::note
-`tests/security.rs` still uses the old `.passbolt.local` suffix while `config::DOMAIN_SUFFIX` is
-now `.passbolt.localhost`. `valid_domain_is_accepted` asserts that `abc123.passbolt.local` ends
-with `DOMAIN_SUFFIX`, which is no longer true: expect it to fail until the test is updated. The
-real domain checks are covered by `tests/services/protocol_service.rs`.
-:::
+No Rust test covers the tray (`tray_service`, `tray_handlers`), webview creation, hardening or the navigation guards: they need a running app.
 
 ## Run the JavaScript tests
 
@@ -130,22 +118,30 @@ sets `TextEncoder`, `TextDecoder`, `fetch` and an empty `window.chrome`.
 | File | Covers |
 |---|---|
 | `background-webview/src/main-import.test.js`, `main-auth.test.js`, `main-workspace.test.js` | Each mode's entry point listens to the browser extension events. |
+| `controllers/verifyPassphraseController.test.js` | Passphrase check. |
+| `controllers/updatePrivateKeyController.test.js` | Passphrase change and `passbolt.background.rotate-private-key`. |
 | `controllers/importAccountController.test.js` | Sending the account kit to Rust with `passbolt.background.save-account`. |
 | `controllers/verifyAccountKitController.test.js`, `services/verifyAccountKitService.test.js` | Account kit checks: base64, signed message, entity, signature. |
 | `controllers/desktopAuthenticateController.test.js`, `services/loginUserService.test.js` | Sign-in and the messages sent to Rust. |
-| `controllers/authVerifyServerKeyDesktopController.test.js` | Server key verification in the desktop flow. |
+| `controllers/authVerifyServerKeyDesktopController.test.js` | Server key verification, including `DesktopServerKeyVerifier.onVerifyError`. |
 | `controllers/authLogoutController.test.js` | Logout. |
 | `controllers/desktopPassphraseStorageController.test.js` | Storing the passphrase relayed by Rust. |
-| `controllers/desktopSetAccountController.test.js`, `services/workspaceAccountService.test.js` | Receiving the account kit on `passbolt.account.set-current`. |
+| `controllers/desktopSetAccountController.test.js` | Receiving the account kit on `passbolt.account.set-current`. |
 | `controllers/downloadUserPrivateKeyController.test.js`, `downloadUserPublicKeyController.test.js` | Key downloads through `passbolt.background.download-file`. |
 | `controllers/exportResourcesFilesController.test.js`, `services/exportResourcesFilesService.test.js` | Resource export. |
 | `entity/AuthImportEntity/authImportEntity.test.js`, `services/authImportStorageService.test.js` | The import state between steps. |
 | `polyfill/alarmPolyfill.test.js` | The `chrome.alarms` shim. |
 | `background-webview/src/shared/IPCHandler.test.js` | Emit, listen and request/response correlation over Tauri events. |
-| `rendered-webview/src/shared/IPCHandler.test.js` | The same for Rendered, the only test of that webview. |
+| `rendered-webview/src/shared/IPCHandler.test.js` | The same for Rendered. |
+| `rendered-webview/src/shared/WebviewStorage.test.js` | The storage shim fed by the `localstorage` sync topics. |
+| `rendered-webview/src/AppAuthentication.test.js`, `components/RenderedWebview.test.js`, `contexts/ResourcesWebviewContext.test.js` | The auth app, the workspace wrapper and the resources context. |
+| `rendered-webview/src/polyfill/browserSecurityPolyfill.test.js`, `dragAndDropPolyfill.test.js`, `externalLinkPolyfill.test.js`, `fetchPolyfill.test.js` | The Rendered polyfills. |
 
-The React components of `apps/rendered-webview` have no tests of their own; their behavior comes
-from `passbolt-styleguide`, which is tested in its repository.
+That is 22 test files in Background and 9 in Rendered. The tray entry point (`index-tray.js`) has no test; `ExtQuickAccess` is tested in `passbolt-styleguide`.
+
+## In CI
+
+The `test:background-webview`, `test:rendered-webview` and `test:rust` jobs of `.gitlab-ci.yml`, and the `js-tests` and `rust-tests` jobs of `.github/workflows/sonarqube.yml`, run `npm run test:coverage` and `cargo llvm-cov`, and pass the reports to SonarQube. See [Development workflow](development-workflow.md).
 
 ## Next steps
 

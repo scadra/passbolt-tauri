@@ -94,46 +94,42 @@ The suffix is `.passbolt.localhost` (`config::DOMAIN_SUFFIX`): on Windows only `
 
 | Event | Handler | Origin tag |
 |---|---|---|
-| macOS, Linux | `passbolt://<RENDERED_UUID>.passbolt.localhost/` | `passbolt://<BACKGROUND_UUID>.passbolt.localhost/` |
-| Windows | `https://passbolt.<RENDERED_UUID>.passbolt.localhost/` | `https://passbolt.<BACKGROUND_UUID>.passbolt.localhost/` |
+| `rendered-ipc-message` | `RenderedTopicService::handle` | `WebviewOrigin::Rendered` |
+| `tray-ipc-message` | `RenderedTopicService::handle` | `WebviewOrigin::Tray` |
+| `background-ipc-message` | `BackgroundTopicService::handle` | none |
 
-The suffix is `.passbolt.localhost` (`config::DOMAIN_SUFFIX`), not `.passbolt.local`: on Windows only `*.localhost` hosts are secure contexts in Chromium, which `crypto.subtle` and the isolation bridge need. The UUIDs never change during a run, so the same-origin policy of the platform webview keeps the two pages, their storage and their DOM apart. See [passbolt:// protocol hardening](protocol-hardening.md).
-
-## Per-webview IPC listeners
-
-`ipc_listener_service::register_rendered_listener` and `register_background_listener` use `webview.listen()` rather than `app.listen()`:
-
-| Listener | Event | Handler |
-|---|---|---|
-| Registered on the Rendered window | `rendered-ipc-message` | `RenderedTopicService::handle` |
-| Registered on the Background window | `background-ipc-message` | `BackgroundTopicService::handle` |
-
-The intent, stated in the module comment, is that only the Rendered webview can feed `RenderedTopicService` and only the Background webview can feed `BackgroundTopicService`.
+Rust answers on `rendered-ipc-forward`, `tray-ipc-forward` or `background-ipc-forward` with `emit_to`, aimed at the webview label. The channel a message arrived on is what Rust takes as its sender.
 
 :::caution
-In Tauri 2.10.3, the JavaScript `emit()` reaches Rust through the `plugin:event|emit` command, which calls `app.emit()` and carries no sender. `Listeners::emit` then calls every Rust handler registered for that event name, whatever target it was registered with. The listener registered with `webview.listen()` is therefore not a source filter. See [Known limitations](known-limitations.md).
+In Tauri 2.10.3, the JavaScript `emit()` reaches Rust through the `plugin:event|emit` command, which carries no sender, and `app.listen()` receives the event whichever webview emitted it. Since the isolation hook allows every webview to use all six names, the channel name does not prove the sender. See [Known limitations](known-limitations.md).
 :::
 
 ## Native hardening
 
-`webview_service::create_webviews` builds each webview with `visible(false)`, calls `webview_security::harden()`, registers the IPC listener, then shows it. The Background webview is never shown.
+`webview_service` builds each webview with `visible(false)`, calls `webview_security::harden()`, then shows the Rendered window. The Background webview is never shown; the tray popup is shown on a tray click.
 
 | Setting | How | macOS | Windows | Linux |
 |---|---|---|---|---|
-| DevTools | `.devtools(cfg!(debug_assertions))` on the builder | Release: off | Release: off | Release: off |
-| New windows | `.on_new_window(...)` returns `NewWindowResponse::Deny` | Yes | Yes | Yes |
-| Swipe back/forward | `setAllowsBackForwardNavigationGestures(false)` | Yes | Not yet | Not yet |
-| Pinch-to-zoom | `setAllowsMagnification(false)` | Yes | Not yet | Not yet |
-| Force-touch link preview | `setAllowsLinkPreview(false)` | Yes | Not yet | Not yet |
-| Native context menu | `class_replaceMethod` on `WKContentView` for `menuForEvent:` and `willOpenMenu:withEvent:`, once, behind a `std::sync::Once` | Yes | Not yet | Not yet |
+| DevTools | `.devtools(cfg!(debug_assertions))`; on Windows also `SetAreDevToolsEnabled(false)` | Off in release | Off in every build | Off in release |
+| New windows | `.on_new_window(...)` returns `NewWindowResponse::Deny` (Rendered, Background) | Yes | Yes | Yes |
+| Swipe back/forward | `setAllowsBackForwardNavigationGestures(false)` / `SetIsSwipeNavigationEnabled(false)` | Yes | Yes | No |
+| Pinch-to-zoom | `setAllowsMagnification(false)` / `SetIsPinchZoomEnabled(false)` | Yes | Yes | No |
+| Zoom controls | `SetIsZoomControlEnabled(false)` | n/a | Yes | No |
+| Force-touch link preview | `setAllowsLinkPreview(false)` | Yes | n/a | No |
+| Native context menu | `class_replaceMethod` on `WKContentView` for `menuForEvent:` and `willOpenMenu:withEvent:`, once / `SetAreDefaultContextMenusEnabled(false)` | Yes | Yes | No |
+| Browser accelerator keys (find, print, save, DevTools) | `SetAreBrowserAcceleratorKeysEnabled(false)` | n/a | Yes | No |
+| Autofill and password autosave | `SetIsGeneralAutofillEnabled(false)`, `SetIsPasswordAutosaveEnabled(false)` | n/a | Yes | No |
+| Default script dialogs | `SetAreDefaultScriptDialogsEnabled(false)` | n/a | Yes | No |
+| Host objects | `SetAreHostObjectsAllowed(false)` | n/a | Yes | No |
+| Status bar | `SetIsStatusBarEnabled(false)` | n/a | Yes | No |
 
-`apply_windows_settings` and `apply_linux_settings` only log a debug line. The module lists the WebView2 settings still to apply: `SetIsSwipeNavigationEnabled`, `SetIsPasswordAutosaveEnabled`, `SetAreHostObjectsAllowed`, `SetAreDefaultScriptDialogsEnabled`, `SetAreDefaultContextMenusEnabled` and `SetAreBrowserAcceleratorKeysEnabled`, all to `false`.
+On Windows, the settings of `ICoreWebView2Settings3` to `6` (accelerator keys, autofill, pinch zoom, swipe) are applied only when the installed WebView2 runtime exposes those interfaces; otherwise a debug line says which one was skipped. `apply_linux_settings` only logs "not yet implemented".
 
-If `harden()` fails, `create_webviews` logs the error and shows the webview anyway.
+If `harden()` fails, the error is logged and the webview is shown anyway.
 
 ## JavaScript hardening
 
-`browserSecurityPolyfill.js` is identical in both apps and is imported by every entry point (`index-import.js`, `index-auth.js`, `index-workspace.js`).
+`browserSecurityPolyfill.js` is identical in both apps and is imported by every entry point: `index-import.js`, `index-auth.js` and `index-workspace.js` of both apps, and `index-tray.js`.
 
 | Blocked | Keys |
 |---|---|

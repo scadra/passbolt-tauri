@@ -5,27 +5,43 @@ sidebar_position: 5
 
 # Security hardening
 
-Track the security work: what the D0 hardening already fixed, what comes next, and what the Rust
-worker adds.
+Track the security work: what this branch already does, what comes next, and what the Rust worker
+adds.
 
 Most items below can ship before the worker. Some disappear with it, and are marked so: fix them
 only if the worker is far away.
 
-## Done: the D0 hardening
+## Done
 
-Merged on `master` with `security/d0-hardening`, then the IPC log fix.
+This branch carries the code of passbolt-desktop, which brought the WebView2 hardening, and the
+D0 hardening of the old `master`, kept on top. [Fixes kept on top](../desktop/fixes-kept-on-top.md)
+gives the detail of each fix and what it changes.
 
-| Area | Fix | Commits |
+### From passbolt-desktop
+
+| Area | What | Where |
 |---|---|---|
-| HTTP proxy | Credential headers are dropped on third-party requests (`api.pwnedpasswords.com`). | `0e1fa7d` |
+| Webviews | WebView2 settings turned off on Windows: context menus, script dialogs, zoom control, status bar, host objects, devtools, accelerator keys, general autofill, password autosave, pinch zoom, swipe navigation. Applied to all three webviews. | `src-tauri/src/services/webview_security.rs` `apply_windows_settings` |
+| IPC | One listener per channel, registered once: the channel name tells Rust which webview sent a message, and a handler no longer runs once per window. | `src-tauri/src/services/ipc_listener_service.rs` |
+| IPC | The tray popup has its own channels, `tray-ipc-message` and `tray-ipc-forward`, and Background's responses go back to the webview that asked (`WebviewOrigin`). | `ipc_listener_service.rs`, `src-tauri/src/state/ipc_state.rs` |
+| Session | The cookie jar is cleared when the app enters the auth mode. | `navigation_service::navigate_both_webviews` |
+| State | Poison-free locks: a panic while a lock is held no longer breaks every later access. | `src-tauri/src/utils/sync.rs` |
+| Secrets | The credential cache lives under one lock, so `clear` is atomic; `AccountSecret` is zeroized on drop. | `src-tauri/src/state/credential_cache.rs` |
+
+### Kept from the old master
+
+| Area | Fix | Commits on master |
+|---|---|---|
+| HTTP proxy | Requests are classified as going to the Passbolt server or to `api.pwnedpasswords.com` (`classify_origin`); session cookies go to the server only. | `60d004a`, `65bbbb5` |
+| HTTP proxy | Credential headers are dropped on third-party requests. | `0e1fa7d` |
 | HTTP proxy | Cookies set by a third party are ignored. | `f9acff8` |
 | HTTP proxy | Only same-origin redirects are followed. | `5e7f6ac` |
 | Logs | Cookie values and response bodies stay out of debug logs. | `4c422cc` |
-| Logs | IPC message contents stay out of the logs. | `3659cfb` |
-| Account | An import is rolled back only while one is pending, and ends once the account signs in. | `98bdd23`, `db3fc04`, `d45f44f` |
-| IPC | Rendered may not send the reserved topics. | `ce6bc73`, `e869ea5` |
-| IPC | Request IDs expire after thirty minutes; a response nobody waits for is dropped; a response is claimed with its original topic. | `027a66a`, `b4e3206`, `6b8c639` |
-| IPC | Answers of Rendered to Background's prompts are tracked and delivered. | `37d68d7`, `d735038` |
+| Logs | IPC message contents stay out of the JavaScript logs; on this branch, tray payloads stay out of the Rust logs too. | `3659cfb` |
+| Account | An import is rolled back only while one is pending (`import_pending`), and ends once the account signs in: a failed sign-in no longer wipes the account. | `98bdd23`, `db3fc04`, `d45f44f` |
+| IPC | Rendered and the tray popup may not send the 22 reserved topics. | `ce6bc73`, `e869ea5` |
+| IPC | Request IDs expire after thirty minutes; a response nobody waits for is dropped; a response is claimed with its original topic and its origin. | `027a66a`, `b4e3206`, `6b8c639` |
+| IPC | Answers to Background's prompts are tracked and delivered once; only Rendered may answer. | `37d68d7`, `d735038` |
 | Secrets | The cached passphrase is handed out zeroized. | `8229a5a` |
 | Keys | A rotated private key must be the account's key, and the cached key is replaced. | `a61298f`, `67a2617`, `0e326fa`, `9e89010`, `f9e606d` |
 

@@ -27,22 +27,22 @@ The crate is `passbolt` 0.1.0, edition 2021, `rust-version = "1.80.0"`. It build
 
 | Crate | Declared | Locked | Features | Used in | Purpose |
 |---|---|---|---|---|---|
-| `tauri` | `2.10.3` | 2.10.3 | `isolation`, `test` | everywhere | The application framework: windows, webviews, events, the `passbolt://` asynchronous URI scheme, cookies. `isolation` enables the isolation pattern of `tauri.conf.json`. `test` enables `tauri::test` mocks; no test uses them today. |
-| `tauri-plugin-opener` | `2.5.3` | 2.5.3 | default | `main.rs`, `services/navigation_service.rs` | Opens whitelisted external links in the system browser (`app.opener().open_url`). The JS side calls it through `@tauri-apps/plugin-opener`; `capabilities/rendered-webview.json` limits `opener:allow-open-url` to `help.passbolt.com`, `www.passbolt.com` and one Wikipedia page. |
+| `tauri` | `2.10.3` | 2.10.3 | `isolation`, `test`, `devtools`, `tray-icon`, `image-png`, `image-ico` | everywhere | The application framework: windows, webviews, events, the `passbolt://` asynchronous URI scheme, cookies, the tray icon and its menu. `isolation` enables the isolation pattern of `tauri.conf.json`. `tray-icon` enables `TrayIconBuilder` (`services/tray_service.rs`); `image-png` and `image-ico` let it load the icon files. `devtools` allows the DevTools in release builds too; the builders still pass `devtools(cfg!(debug_assertions))`. `test` enables `tauri::test` mocks; no test uses them today. |
+| `tauri-plugin-opener` | `2.5.3` | 2.5.3 | default | `main.rs`, `services/navigation_service.rs`, `services/topics/rendered_handlers.rs` | Opens whitelisted external links and the getting-started page in the system browser (`app.opener().open_url`). The JS side calls it through `@tauri-apps/plugin-opener`; `capabilities/rendered-webview.json` and `capabilities/tray-popup.json` scope `opener:allow-open-url`, next to `opener:default`. |
 | `keyring` | `3` | 3.6.3 | `apple-native`, `windows-native`, `sync-secret-service`, `crypto-rust` | `services/keyring_service.rs` | The account store on macOS (Keychain) and Linux (Secret Service over D-Bus, session encrypted with pure-Rust crypto). On Windows the service calls `PasswordVault` instead, so `windows-native` is compiled but unused. |
 | `serde` | `1.0` | 1.0.228 | `derive` | `models/*.rs` | Serialization of the IPC envelope, the keyring JSON, the HTTP and download requests. |
 | `serde_json` | `1.0` | 1.0.140 | default | models, services, `error.rs` | JSON values of IPC payloads and keyring entries. |
 | `uuid` | `1.0` | 1.17.0 | `v4` | `state/navigation_state.rs`, services | Random origin of each webview (`passbolt://UUID.passbolt.localhost`) and request ids Rust creates. |
 | `thiserror` | `2` | 2.0.12 | default | `error.rs`, `services/key_validation.rs` | The `AppError` and `KeyCheckError` enums. (1.0.69 is also in the lockfile as a transitive dependency.) |
-| `log` | `0.4` | 0.4.27 | default | all services | `debug!`, `info!`, `warn!`, `error!`. |
-| `env_logger` | `0.11` | 0.11.9 | default | `main.rs` | Prints the `log` records, filtered by `RUST_LOG`. |
+| `log` | `0.4` | 0.4.27 | default | all services, `state/` | `trace!`, `debug!`, `info!`, `warn!`, `error!`. |
+| `env_logger` | `0.11` | 0.11.9 | default | `main.rs`, `services/debug_service.rs` | Prints the `log` records, filtered by `RUST_LOG`, in every build. |
 | `rust-embed` | `8.0` | 8.7.2 | `include-exclude` | `services/protocol_service.rs`, `services/asset_service.rs` | Embeds `apps/rendered-webview/{dist,src,img}` and `apps/background-webview/dist` in the binary (read from disk in debug builds). No `include`/`exclude` attribute is used yet. |
 | `url` | `2.5.8` | 2.5.8 | default | `protocol_service.rs`, `url_validation.rs`, `mfa_service.rs`, `http_fetch_service.rs` | Parses URLs for the protocol handler, origin checks, MFA detection and the HTTP proxy. |
 | `dirs` | `6.0.0` | 6.0.0 | default | `services/download_service.rs` | Finds the user's Downloads folder (`dirs::download_dir()`). |
 | `regex-lite` | `0.1` | 0.1.9 | default | `services/rendered_topic_service.rs` | `is_valid_uuid`: the lowercase UUID pattern request ids must match. |
 | `zeroize` | `1` | 1.8.2 | `derive`, `serde` | `models/account_secret.rs`, `models/mfa_request.rs`, `state/auth_state.rs`, `state/credential_cache.rs`, `services/key_validation.rs` | Wipes the passphrase and the private key from memory: `Zeroizing`, `ZeroizeOnDrop` on `AccountSecret`. |
 | `cookie` | `0.18` | 0.18.1 | default | `services/cookie_service.rs` | `SameSite` for the cookies injected into the Rendered webview before MFA. |
-| `reqwest` | `0.12` | 0.12.28 | `json` | `services/http_fetch_service.rs`, `state/app_state.rs` | The HTTP client of the proxy that runs every API call of Background (`passbolt.http.fetch`), with a same-origin redirect policy. Default TLS, hence OpenSSL on Linux. |
+| `reqwest` | `0.12` | 0.12.28 (0.13.2 also locked, as a transitive dependency) | `json` | `services/http_fetch_service.rs`, `state/app_state.rs` | The HTTP client of the proxy that runs every API call of Background (`passbolt.http.fetch`), with a same-origin redirect policy. Default TLS, hence OpenSSL on Linux. |
 | `base64` | `0.22` | 0.22.1 | default | `asset_service.rs`, `download_service.rs`, `key_validation.rs`, `models/download_request.rs` | Binary assets sent over IPC, downloaded files, the body of armored keys. |
 | `arboard` | `3` | 3.6.1 | none (`default-features = false`) | `services/clipboard_service.rs` | Writes text to the OS clipboard (`passbolt.clipboard.copy`, `passbolt.background.clipboard-set-text`). Image support is off. |
 
@@ -55,7 +55,8 @@ main thread".
 |---|---|---|---|---|---|
 | `objc2` | macOS | `0.6` | 0.6.1 | default | Objective-C runtime calls of `services/webview_security.rs`: `class_replaceMethod` on `WKContentView` to remove the context menu. |
 | `objc2-web-kit` | macOS | `0.3` | 0.3.1 | default | Typed `WKWebView` to turn off back/forward gestures, magnification and link preview. |
-| `windows` | Windows | `0.61` | 0.61.3 | `Security_Credentials` | `PasswordVault` and `PasswordCredential` in `keyring_service.rs`: no 2560-byte limit, unlike Win32 `CredWrite`. |
+| `windows` | Windows | `0.61` | 0.61.3 | `Security_Credentials` | `PasswordVault` and `PasswordCredential` in `keyring_service.rs`: no 2560-byte limit, unlike Win32 `CredWrite`. Also `windows::core::Interface` to cast the WebView2 settings interfaces. |
+| `webview2-com` | Windows | `0.38` | 0.38.2 | default | The WebView2 COM interfaces (`ICoreWebView2Settings` to `ICoreWebView2Settings6`) that `apply_windows_settings` in `services/webview_security.rs` uses to turn off context menus, accelerator keys, autofill, password autosave, DevTools and more. |
 
 ### Features and profile
 
@@ -79,6 +80,7 @@ template's Vite setup.
 | `react-dom` | prod | `^18.3.1` | 18.3.1 | Template leftover, as above. |
 | `vite` | dev | `^6.0.3` | 6.3.5 | `npm run dev`, the `beforeDevCommand` of `tauri dev` (port 1420). No window loads it. |
 | `@vitejs/plugin-react` | dev | `^4.3.4` | 4.6.0 | The React plugin of `vite.config.js`. |
+| `husky` | dev | `^9.1.7` | 9.1.7 | Installs the Git hooks of `.husky/` through the `prepare` script: `pre-push` runs both lints and `cargo clippy -- -D warnings`. |
 
 ## npm: `apps/background-webview/package.json`
 
@@ -158,7 +160,7 @@ Declare them if you rely on them in new code.
 
 | Package | Declared | Locked | Purpose |
 |---|---|---|---|
-| `webpack` | `^5.94.0` | 5.99.9 | Bundles `index-import.js`, `index-auth.js`, `index-workspace.js`. |
+| `webpack` | `^5.94.0` | 5.99.9 | Bundles `index-import.js`, `index-auth.js`, `index-workspace.js` and `index-tray.js` (`mode: 'development'`, inline source maps). |
 | `webpack-cli` | `^5.1.4` | 5.1.4 | The `webpack` command. |
 | `babel-loader` | `^9.1.2` | 9.2.1 | Transpiles the sources and `passbolt-styleguide` with `@babel/react`. |
 | `@svgr/webpack` | `^8.1.0` | 8.1.0 | Imports SVG files as React components (`LogoSVG`), keeping `viewBox`, ids and titles. |

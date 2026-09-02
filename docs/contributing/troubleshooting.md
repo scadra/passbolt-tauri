@@ -8,7 +8,7 @@ sidebar_position: 6
 Find the cause of a build, startup, keyring, IPC or test problem from the message you see.
 
 Start with more logs: run `npm run tauri:dev:debug` and open the DevTools console of the webview
-involved (debug builds open both). Most problems leave a line in one of the two.
+involved (debug builds open them, except on Windows where `webview_security` turns them off). Most problems leave a line in one of the two.
 
 ## Build and install
 
@@ -98,14 +98,14 @@ Open the DevTools console of the Rendered webview and look for:
 | Message | Cause | Fix |
 |---|---|---|
 | 404 on `.../dist/rendered-MODE.js`, or `[PROTO] 404 asset_path=...` on stderr | The bundle was not built. | `npm run build:webviews`. |
-| 404 `Unknown webview origin` | The host is not one of the two UUIDs of this launch, for example a URL kept from a previous run. | Restart the app; never hard-code an origin. |
+| 404 `Unknown webview origin` | The host is not one of the three UUIDs of this launch, for example a URL kept from a previous run. | Restart the app; never hard-code an origin. |
 | 403 `Invalid domain` or `Path traversal detected` | The URL does not end with `.passbolt.localhost`, or contains `..` (also URL-encoded). | Fix the URL the code builds. |
 | `Refused to load ... because it violates the following Content Security Policy directive` | A resource outside the CSP of `local_folder_service.rs`. | Load it from the webview's own origin, or change the CSP on purpose (see [Security](../security/README.md)). |
 | `Isolation: Blocked command: ...` | The isolation hook (`src/isolation/index.js`) only lets through `plugin:event` `emit`, `listen`, `unlisten` and `plugin:opener` `open_url`. | Do not call other Tauri commands from a webview. |
 
-A workspace that crashed on a missing `_passbolt_data` showed the same blank screen; commit
-`cd0c659` made `AppWorkspace` wait for the account data. If it comes back, check that Background
-sent the account data after `passbolt.account.set-current`.
+A blank workspace can also mean that the account data (`_passbolt_data`) never reached Rendered:
+check that Background answered `passbolt.account.set-current` and that the `localstorage` sync
+topics arrived after `passbolt.rendered.is-ready`.
 
 ### macOS asks for the Keychain password
 
@@ -121,17 +121,20 @@ Look for these Rust log lines (`npm run tauri:dev:debug`):
 
 | Line | Cause | Fix |
 |---|---|---|
-| `[RenderedTopic] Topic not allowed from Rendered, dropping: TOPIC` | The topic is not in `AllowedTopics`, or it is reserved to Rust and Background. | Add it to a `define_topics!` module and to `models/messaging.rs`, see [Development workflow](development-workflow.md). |
+| `[RenderedTopic] DROP topic not allowed from Rendered or Tray topic=TOPIC origin=ORIGIN` | The topic is not in `AllowedTopics`, or it is reserved to Rust and Background. | Add it to a `define_topics!` module and to `models/messaging.rs`, see [Development workflow](development-workflow.md). |
 | `[RenderedTopic] Invalid requestId: ID` | The `requestId` is not a lowercase UUID (`is_valid_uuid`). | Generate it with `uuid` v4. |
 | `[BackgroundTopic] Unknown non-UUID topic, dropping: TOPIC` | Background sent a topic Rust does not route. | Route it in `BackgroundTopicService::handle`, or send it as a reply on its `requestId`. |
 | `[BackgroundTopic] TOPIC without a valid requestId, no answer expected` | A Background request to Rendered without a usable `requestId`. | Send a UUID `requestId`. |
-| `[IPC] Failed to parse rendered message` or `background message` | The payload is not an `IpcMessage` JSON object with a `topic`. | Send through `IPCHandler`, not raw `emit`. |
+| `[BgResponse] Response to an unknown request, dropping: ID` | Background answered a request ID nobody registered, one already answered, or one older than 30 minutes. | Answer only on the `requestId` you received, once. |
+| `[IPC] Background page not loaded, dropping: TOPIC` | Rust sent a message to Background while its page was loading (a mode change). | Send it after `passbolt.background.is-ready`. |
+| `[IPC] Failed to parse rendered message`, `background message` or `[IPC tray] parse error` | The payload is not an `IpcMessage` JSON object with a `topic`. The raw payload is printed. | Send through `IPCHandler`, not raw `emit`. |
 
-A reply is delivered once: the request id is consumed when the response comes back
-(`IpcState::proceed_request_id`). A second reply with the same id is dropped.
+A reply is delivered once, to the webview that asked: the request id is consumed when the
+response comes back (`IpcState::claim_response`). A second reply with the same id is dropped.
 
 Messages Background sends while Rendered is loading are buffered and delivered when Rendered
-sends `passbolt.rendered.is-ready`. If Rendered never says it is ready, they never arrive.
+sends `passbolt.rendered.is-ready`. If Rendered never says it is ready, they never arrive. The
+tray popup has its own buffer, drained on `passbolt.tray.is-ready`.
 
 ### An API call fails with `Unauthorized domain`
 
@@ -151,16 +154,25 @@ and a navigation outside the webview's origin is cancelled (the Background webvi
 ### The app goes back to the login screen
 
 The session expired: when the Rendered webview is redirected to a path ending with `/auth/login`,
-the navigation guard logs `Session expired — triggering logout` and both webviews return to
-`auth`. The account stays in the keyring.
+the navigation guard logs `Session expired — delegating to auth service` and both webviews
+return to `auth`. The account stays in the keyring. The **Lock** item of the tray menu does the
+same on purpose.
 
 ## Tests
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | The 11 tests of `tests/services/keyring_service.rs` fail on Linux | No Secret Service in the session (container, CI, SSH). | Run them on a desktop session, or start `gnome-keyring-daemon` with an unlocked collection. |
-| `valid_domain_is_accepted` fails in `tests/security.rs` | The test still uses `.passbolt.local`; `DOMAIN_SUFFIX` is `.passbolt.localhost`. | Update the test. |
 | `routes_*_dist_to_embedded_asset` fail | The webviews are not built. | `npm run build:all`. |
+
+## Tray
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| No tray icon, `[Setup] Tray init failed` on stderr | `tray_service::init` found no window icon, or the platform has no tray (some Linux desktops need an AppIndicator extension). | Check `bundle.icon` in `tauri.conf.json`; install an AppIndicator extension. |
+| The popup still shows the vault after **Lock** or a logout | The popup is reloaded only by `redirect_to_workspace`, on the way into the workspace. | Known limitation, see [Known limitations](../security/known-limitations.md). |
+| The popup closes as soon as you click elsewhere | Release builds hide it on focus loss (`handle_tray_popup_window_event`). | Debug builds keep it open. |
+| The popup appears on the wrong screen | `position_window_under_tray` guesses the monitor of the icon; the popup is created on the primary screen. | Known limitation on multi-screen macOS. |
 
 ## Windows specifics
 
@@ -168,7 +180,8 @@ the navigation guard logs `Session expired — triggering logout` and both webvi
   The suffix is `.passbolt.localhost` because only `*.localhost` hosts are secure contexts in
   Chromium, and the isolation bridge needs `crypto.subtle`. Do not change `DOMAIN_SUFFIX`.
 - The account goes to the `PasswordVault`, under **Web Credentials** in Credential Manager.
-- WebView2 hardening (`apply_windows_settings`) only logs "not yet implemented" for now.
+- WebView2 is hardened by `apply_windows_settings`: no context menu, no browser shortcuts (find, print, DevTools), no autofill, no DevTools even in debug builds. A runtime too old for `ICoreWebView2Settings3` to `6` skips some settings with a debug line.
+- Minimizing or closing the main window hides it in the tray: reopen it with **Open Passbolt** in the tray menu. Quit with **Quit**.
 
 ## Related
 

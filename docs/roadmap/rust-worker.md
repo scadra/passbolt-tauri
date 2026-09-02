@@ -11,13 +11,17 @@ sandboxed Rust process built on `passbolt-sdk` and rPGP.
 **Status: in progress.** The `feat/rust-worker` branch adds the first crate, `passbolt-core`, and
 measures rPGP on the metadata of a large vault.
 
+The app has three webviews since passbolt-desktop: Rendered, the tray popup and Background. The
+worker replaces Background only. Rendered and the tray popup stay, as two clients of the same
+backend.
+
 ## Why
 
 | Today | With the worker |
 |---|---|
 | The logic and the cryptography run in a hidden webview: `passbolt-browser-extension` 5.11.1 and `openpgp` 6, behind polyfills of the WebExtensions APIs. | The logic runs in Rust on `passbolt-sdk`, with the rPGP engine. No browser extension, no OpenPGP.js, no polyfills. |
-| Rust only routes topics and offers native services: keyring, HTTP, clipboard. It has no OpenPGP library. | One language from the interface's IPC down to the server: the whole backend is Rust and can be tested with `cargo test`. |
-| The webview is reloaded at each mode change, so Rust relays the passphrase in two hops (`AuthState`, `deliver_cached_passphrase`) and resends the account kit. | The worker lives across modes: the relay and the resent account kit disappear. |
+| Rust only routes topics and offers native services: keyring, HTTP, clipboard, the tray. It has no OpenPGP library, only the key packet checks of `key_validation.rs`. | One language from the interface's IPC down to the server: the whole backend is Rust and can be tested with `cargo test`. |
+| The webview is reloaded at each mode change, so Rust relays the passphrase in two hops (`AuthState`, `deliver_cached_passphrase`), resends the account kit, and both webviews keep `_passbolt_data` in `sessionStorage`. | The worker lives across modes: the relay, the resent account kit and the `sessionStorage` copy on the backend side disappear. |
 | On a development server with 4,355 resources, the webview stopped after about 1,500 while OpenPGP.js decrypted their v5 metadata. | rPGP decrypts the same metadata in 0.10 s to 1.34 s on 10 threads (see below). |
 
 ### What rPGP measured
@@ -60,10 +64,13 @@ flowchart TB
   subgraph R["Rendered webview: unchanged"]
     UI["React UI, same topics, same IpcMessage"]
   end
+  subgraph TP["Tray popup: unchanged"]
+    QA["ExtQuickAccess, same topics"]
+  end
   subgraph T["Tauri process: the broker, privileged"]
     RTS["RenderedTopicService: whitelist"]
     BTS["BackgroundTopicService: routing"]
-    NAT["Native services: keyring, HTTP and cookies, clipboard, downloads"]
+    NAT["Native services: keyring, HTTP and cookies, clipboard, downloads, tray"]
     BB["BackgroundBackend trait"]
   end
   subgraph W["passbolt-background-worker: sandboxed, no network, no disk, no fork"]
@@ -73,19 +80,22 @@ flowchart TB
     SDK["passbolt-sdk with rPGP"]
     HTTP["BrokerHttpClient"]
   end
-  UI -- "topics" --> RTS
+  UI -- "rendered-ipc-message" --> RTS
+  QA -- "tray-ipc-message" --> RTS
   RTS --> BB
   BB -- "anonymous pipes, length and JSON frames" --> REG
   REG --> CTRL --> SVC --> SDK
   SDK --> HTTP
   HTTP -- "passbolt.http.fetch" --> NAT
   BTS --> UI
+  BTS --> QA
 ```
 
-- **Rendered does not change**: same topics, same `IpcMessage` envelope, same
-  `localstorage-*` sync.
+- **Rendered and the tray popup do not change**: same topics, same `IpcMessage` envelope, same
+  `localstorage-*` sync, each on its own channel.
 - **The router changes little**: `BackgroundTopicService` keeps its cases; only the destination
-  moves from `emit_to(webview)` to a write on the pipe.
+  moves from `emit_to(webview)` to a write on the pipe. Responses still go back to the webview
+  recorded with the request (`WebviewOrigin`).
 - **The broker does not depend on the worker's logic**, so it cannot call the cryptography by
   mistake.
 
@@ -139,6 +149,9 @@ At the end of the migration:
   embedded `dist`;
 - `AuthState`, the passphrase relay, `send_account_kit`, `cookie_service::get_cookie` and the
   `background-ipc-message` listener.
+
+The tray icon, the tray popup and their code in `tray_service.rs`, `tray_handlers.rs` and
+`capabilities/tray-popup.json` stay.
 
 ## Related
 

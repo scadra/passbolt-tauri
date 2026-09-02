@@ -12,6 +12,41 @@ The migration never stops the app. A routing table sends each topic either to th
 the worker, so topics move one by one and can move back. Both backends share the session, because
 the cookie jar and the CSRF token already live in the Tauri process.
 
+## Three webviews today, two at the end
+
+The app has three webviews: Rendered (the main window), the tray popup (`tray-popup`, the quick
+access) and Background. Only Background is replaced. Rendered and the tray popup are both clients
+of the backend: they keep their channels, their topics and the restrictions of
+`RenderedTopicService`, and Rust keeps sending each response to the webview that asked
+(`WebviewOrigin`).
+
+```mermaid
+flowchart LR
+  subgraph Today["Today"]
+    R1["Rendered"] -- "rendered-ipc-*" --> Rust1["Rust broker"]
+    T1["Tray popup"] -- "tray-ipc-*" --> Rust1
+    Rust1 -- "background-ipc-*" --> B1["Background webview"]
+  end
+  subgraph End["After phase 6"]
+    R2["Rendered"] -- "rendered-ipc-*" --> Rust2["Rust broker"]
+    T2["Tray popup"] -- "tray-ipc-*" --> Rust2
+    Rust2 -- "pipes" --> W2["Rust worker"]
+  end
+```
+
+What this means for each phase:
+
+- The worker answers requests from both clients; the broker routes its responses with the
+  `WebviewOrigin` stored by `IpcState::add_request_id`, as it does today.
+- Storage updates go to both clients, each with its own buffer (`pending_messages` and
+  `pending_messages_tray`).
+- The topics only the tray popup uses move with the others: `passbolt.auth.check-status`,
+  `passbolt.auth.is-mfa-required`, `passbolt.auth.logout` in auth mode,
+  `passbolt.remember-me.get-user-latest-choice`, and the two stubs
+  `passbolt.sso.get-local-configured-provider` and `passbolt.quickaccess.prepare-resource`.
+- Topics Rust answers itself for the tray (`passbolt.tray.*`, `passbolt.tabs.*`,
+  `passbolt.active-tab.close`, `passbolt.quickaccess.update-window-height`) do not move.
+
 | Phase | Goal | Status |
 |---|---|---|
 | [0. Spikes](#phase-0-spikes) | Prove rPGP, the broker and the sandbox before committing. | In progress |

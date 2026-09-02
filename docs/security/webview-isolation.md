@@ -5,19 +5,19 @@ sidebar_position: 3
 
 # Webview isolation
 
-See how the two webviews are kept apart: the Tauri isolation pattern, the capabilities, the per-webview IPC listeners and the native hardening applied before a webview is shown.
+See how the three webviews are kept apart: the Tauri isolation pattern, the capabilities, the IPC channels and the native hardening applied before a webview is shown.
 
 ## Layers at a glance
 
 | Layer | Where | What it does |
 |---|---|---|
-| Isolation pattern | `src-tauri/tauri.conf.json`, `src/isolation/index.js` | Every IPC call from a webview passes through a sandboxed iframe that can rewrite or drop it. |
+| Isolation pattern | `src-tauri/tauri.conf.json`, `src/isolation/index.js` | Every IPC call from a webview passes through a sandboxed iframe that can drop it. |
 | Capabilities | `src-tauri/capabilities/*.json` | Grant each webview label its Tauri permissions. |
-| Unique origins | `NavigationState`, `local_folder_service.rs` | Each webview gets a random UUID host, so they never share an origin. |
-| Per-webview listeners | `src-tauri/src/services/ipc_listener_service.rs` | Register the Rendered and Background handlers on their own webview. |
+| Unique origins | `NavigationState`, `local_folder_service.rs` | Each webview gets a random UUID host, so no two share an origin. |
+| One channel per webview | `src-tauri/src/services/ipc_listener_service.rs` | One Rust listener per event name: `rendered-ipc-message`, `tray-ipc-message`, `background-ipc-message`. |
 | Native hardening | `src-tauri/src/services/webview_security.rs` | Disable browser features on the platform webview. |
 | JS hardening | `apps/*/src/polyfill/browserSecurityPolyfill.js` | Block browser shortcuts and the native context menu. |
-| Builder settings | `src-tauri/src/services/webview_service.rs` | DevTools in debug builds only, hidden until hardened, new windows denied. |
+| Builder settings | `src-tauri/src/services/webview_service.rs` | DevTools in debug builds only, hidden until hardened, new windows denied for Rendered and Background. |
 
 ## The isolation pattern
 
@@ -37,13 +37,13 @@ Both `tauri` and `tauri-build` are compiled with the `isolation` feature. At sta
 
 ### The isolation hook
 
-`src/isolation/index.js` defines `window.__TAURI_ISOLATION_HOOK__`. It runs inside the isolation iframe for every IPC call and returns either the payload (allowed) or `null` (dropped). Any exception also drops the call.
+`src/isolation/index.js` defines `window.__TAURI_ISOLATION_HOOK__`. It runs inside the isolation iframe for every IPC call of every webview and returns either the payload (allowed) or `null` (dropped). Any exception also drops the call.
 
 | Check | Rule |
 |---|---|
 | Command whitelist | Only `plugin:event\|emit`, `plugin:event\|listen`, `plugin:event\|unlisten` and `plugin:opener\|open_url`. Uses `Set.has`, not `Array.includes`, to resist prototype pollution. |
-| Event names for `listen` / `unlisten` | `payload.payload.event` must be one of `rendered-ipc-message`, `background-ipc-message`, `rendered-ipc-forward`, `background-ipc-forward`. |
-| Event names for `emit` | Same four names. |
+| Event names for `listen` / `unlisten` | `payload.payload.event` must be one of `rendered-ipc-message`, `background-ipc-message`, `rendered-ipc-forward`, `background-ipc-forward`, `tray-ipc-message`, `tray-ipc-forward`. |
+| Event names for `emit` | Same six names. |
 | Envelope shape for `emit` | `payload.payload.payload` must exist, parse as JSON if it is a string, be a plain object (not `null`, not an array) and carry a non-empty, non-whitespace `topic` string. |
 
 ```js title="src/isolation/index.js (excerpt)"
@@ -59,10 +59,10 @@ if (!allowedCommands.has(payload.cmd)) {
 }
 ```
 
-Because of this hook, the `debug_ping` command registered in `main.rs` through `invoke_handler` cannot be reached from either webview.
+Because of this hook, the `debug_ping` command registered in `main.rs` through `invoke_handler` cannot be reached from a webview.
 
 :::note
-The hook does not know which webview sent the call: Tauri does not pass the sender to the isolation hook. Both webviews may emit and listen on all four channel names. Sender separation is left to the Rust listeners, see below.
+The hook does not know which webview sent the call: Tauri does not pass the sender to the isolation hook. Every webview may emit and listen on all six channel names. A comment at the end of the hook says sender separation is done in Rust with `webview.listen()`; the code no longer does that, see below.
 :::
 
 ## Capabilities
@@ -72,15 +72,27 @@ Each webview label has its own capability file.
 | Capability | Windows | Permissions |
 |---|---|---|
 | `rendered-webview` | `main`, `rendered-webview` | `core:default`, `opener:default`, `core:event:allow-listen`, `core:event:allow-emit`, `opener:allow-open-url` scoped to `https://help.passbolt.com/*`, `https://www.passbolt.com/*` and `https://en.wikipedia.org/wiki/Phishing` |
+| `tray-popup` | `tray-popup` | `core:default`, `opener:default`, `core:event:allow-listen`, `core:event:allow-emit`, `opener:allow-open-url` scoped to `https://help.passbolt.com/*` and `https://www.passbolt.com/*` |
 | `background-webview` | `background-webview` | `core:default`, `core:event:allow-listen`, `core:event:allow-emit`. No opener permission. |
 
-The `allow` objects attached to the two event permissions list a `windows` field. The event plugin's `emit` and `listen` commands in Tauri 2.10.3 take no command scope, so these objects do not restrict anything; the restriction comes from the capability's `windows` list. The `main` label in the Rendered capability matches no window the app creates.
+The `allow` objects attached to the two event permissions list a `windows` field. The event plugin's `emit` and `listen` commands in Tauri 2.10.3 take no command scope, so these objects restrict nothing; the restriction comes from the capability's `windows` list. The `main` label in the Rendered capability matches no window the app creates.
 
 ## Unique origins
 
-`NavigationState::default()` generates two `uuid::Uuid::new_v4()` values per run, `rendered_uuid` and `background_uuid`. Each webview loads from its own host:
+`NavigationState::default()` generates three `uuid::Uuid::new_v4()` values per run, `rendered_uuid`, `background_uuid` and `tray_uuid`. Each webview loads from its own host:
 
-| Platform | Rendered origin | Background origin |
+| Platform | Rendered origin | Background origin | Tray popup origin |
+|---|---|---|---|
+| macOS, Linux | `passbolt://<RENDERED_UUID>.passbolt.localhost/` | `passbolt://<BACKGROUND_UUID>.passbolt.localhost/` | `passbolt://<TRAY_UUID>.passbolt.localhost/` |
+| Windows | `https://passbolt.<RENDERED_UUID>.passbolt.localhost/` | `https://passbolt.<BACKGROUND_UUID>.passbolt.localhost/` | `https://passbolt.<TRAY_UUID>.passbolt.localhost/` |
+
+The suffix is `.passbolt.localhost` (`config::DOMAIN_SUFFIX`): on Windows only `*.localhost` hosts are secure contexts in Chromium, which `crypto.subtle` and the isolation bridge need. The UUIDs never change during a run, so the same-origin policy keeps the pages, their storage and their DOM apart. The tray popup reads the Rendered assets, but from its own origin, so its storage is not the main window's. See [passbolt:// protocol hardening](protocol-hardening.md).
+
+## IPC channels
+
+`ipc_listener_service::register_listeners` registers one listener per channel with `app.listen()`, once, at setup:
+
+| Event | Handler | Origin tag |
 |---|---|---|
 | macOS, Linux | `passbolt://<RENDERED_UUID>.passbolt.localhost/` | `passbolt://<BACKGROUND_UUID>.passbolt.localhost/` |
 | Windows | `https://passbolt.<RENDERED_UUID>.passbolt.localhost/` | `https://passbolt.<BACKGROUND_UUID>.passbolt.localhost/` |

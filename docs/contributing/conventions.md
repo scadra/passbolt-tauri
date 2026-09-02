@@ -105,18 +105,14 @@ The rules that fail the lint (`error`):
 | `one-var` | Initialized variables one per declaration. |
 | `no-unsanitized/method`, `no-unsanitized/property` | No unsanitized `innerHTML`, `insertAdjacentHTML`, `document.write`... |
 
-The style rules warn: 2-space indent, semicolons, `1tbs` braces, no space in `{}` (`object-curly-spacing: never`),
-no space before function parentheses, arrow parentheses only when needed, template literals over
-concatenation, `no-var`.
+The style rules warn: 2-space indent, semicolons, `1tbs` braces, no space in `{}` (`object-curly-spacing: never`), no space before function parentheses, arrow parentheses only when needed, template literals over concatenation, `no-var`.
 
 Other habits of the JavaScript code:
 
-- Start each file with the Passbolt AGPL-3.0 licence header (`@copyright`, `@license`, `@link`,
-  `@since`).
-- Background controllers follow the extension's pattern: a class with `exec()` and `_exec()`,
-  `_exec` answering `SUCCESS` or `ERROR` on the `requestId`.
-- Topic strings live in `apps/background-webview/src/enumerations/appEventEnumeration.js` and must
-  match `src-tauri/src/config.rs` or a `topics/*.rs` module.
+- Start each file with the Passbolt AGPL-3.0 licence header (`@copyright`, `@license`, `@link`, `@since`).
+- Background controllers follow the extension's pattern: a class with `exec()` and `_exec()`, `_exec` answering `SUCCESS` or `ERROR` on the `requestId`.
+- Topic strings live in `apps/background-webview/src/enumerations/appEventEnumeration.js` (and `apps/rendered-webview/src/topics/` for the tray) and must match `src-tauri/src/config.rs` or a `topics/*.rs` module.
+- Log with `Logger`, and payloads only through `describeMessage`.
 - Put tests next to the code: `fooController.js` and `fooController.test.js`.
 
 ## Commit messages
@@ -125,27 +121,25 @@ Use [Conventional Commits](https://www.conventionalcommits.org): `type(scope): s
 
 | Part | Rule | Examples from the history |
 |---|---|---|
-| `type` | `fix`, `feat`, `refactor` (also `docs`, `test`, `chore` when they fit) | `fix`, `feat` |
-| `scope` | The area changed, lower case | `ipc`, `http`, `auth`, `state`, `keys`, `account`, `settings`, `workspace`, `rendered`, `security` |
+| `type` | `fix`, `feat`, `refactor` (also `docs`, `test`, `build`, `chore` when they fit) | `fix`, `feat` |
+| `scope` | The area changed, lower case | `ipc`, `http`, `auth`, `state`, `keys`, `account`, `settings`, `tray`, `rendered`, `security` |
 | summary | Lower case, no final period, says what the change does | `refuse reserved topics coming from Rendered` |
 
-Write a body when the reason is not obvious: what was wrong, what the change does, what it
-prevents. For example:
+Write a body when the reason is not obvious: what was wrong, what the change does, what it prevents. For example:
 
 ```text
-fix(rendered): wait for the account data before mounting the workspace
+fix(ipc): split the listeners into one channel per webview
 
-isReady() returned a promise, always truthy, so the app context mounted without
-_passbolt_data and crashed on its config: a blank screen. AppWorkspace now waits for
-the account data, and when it is missing says rendered.is-ready at once so that Rust
-delivers the storage updates it holds.
+JS emit() broadcasts to every listener of an event name. With the tray popup
+and the main window both on rendered-ipc-message, each request ran twice and
+the second sign-in POST got a 409. The popup now uses tray-ipc-message, and
+request ids remember which channel they came from.
 ```
 
-Keep one logical change per commit: the security series of the history adds a feature in one
-commit (`feat(ipc): track the requests Background sends to Rendered`) and uses it in the next
-(`fix(ipc): deliver Rendered answers to Background requests`).
+Keep one logical change per commit: the security series of the history adds a feature in one commit (`feat(ipc): track the requests Background sends to Rendered`) and uses it in the next (`fix(ipc): deliver Rendered answers to Background requests`).
 
 ## Related
 
 - [Development workflow](development-workflow.md): the checks to run before a pull request.
 - [Testing](testing.md): where to put a new test.
+- [Logging and secrets hygiene](../security/logging.md): what may be logged.

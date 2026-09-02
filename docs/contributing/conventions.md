@@ -54,46 +54,38 @@ Older code does not follow every rule yet: short names (`rv_uuid`, `bg_uuid`, `t
 
 ## Rust
 
-There is no `rustfmt.toml` or `clippy.toml`: use the defaults of `cargo fmt` and
-`cargo clippy --manifest-path=src-tauri/Cargo.toml`.
+There is no `rustfmt.toml` or `clippy.toml`: use the defaults of `cargo fmt` and `cargo clippy`. The pre-push hook and CI run `cargo clippy --manifest-path=src-tauri/Cargo.toml -- -D warnings`.
 
 ### Layout
 
 | Folder | Holds |
 |---|---|
-| `src-tauri/src/config.rs` | Constants: protocol scheme, `DOMAIN_SUFFIX`, webview labels, IPC event names, native topics, platform URL helpers. |
-| `src-tauri/src/topics/` | One `*_topics.rs` per area, each a `define_topics!` block. |
+| `src-tauri/src/config.rs` | Constants: protocol scheme, `DOMAIN_SUFFIX`, the three webview labels, the six IPC event names, native topics, platform URL helpers. |
+| `src-tauri/src/topics/` | One `*_topics.rs` per area, each a `define_topics!` block (37 modules). |
 | `src-tauri/src/models/` | Serde structs of the wire and of the keyring (`IpcMessage`, `AccountMetadata`, `AccountSecret`, `AllowedTopics`...). |
-| `src-tauri/src/services/` | One service per concern (`auth_service`, `rbac_service`, `keyring_service`, `http_fetch_service`, `webview_security`...). `services/topics/` holds the topic handlers. |
-| `src-tauri/src/state/` | `AppState` and its parts (`NavigationState`, `IpcState`, `AuthState`, `CookieState`, `CredentialCache`), each behind its own `Mutex`. |
-| `src-tauri/tests/` | Integration tests, in folders that mirror `src/`: `models/`, `services/`, `state/`. |
+| `src-tauri/src/services/` | One service per concern (`auth_service`, `tray_service`, `keyring_service`, `http_fetch_service`, `webview_security`...). `services/topics/` holds the topic handlers. |
+| `src-tauri/src/state/` | `AppState` and its parts, one module each (`app_state`, `ipc_state`, `navigation_state`, `auth_state`, `cookie_state`, `credential_cache`, `app_mode`). |
+| `src-tauri/src/utils/` | `sync.rs` (poison-free `Mutex` and `RwLock`), `url.rs` (`to_webview_url`). |
+| `src-tauri/tests/` | Integration tests, in folders that mirror `src/`: `models/`, `services/`, `state/`, `utils/`, plus `security.rs`. A new file must be declared in its binary (`tests/services.rs`...). |
 
 ### Style
 
-- Start each module with a `//!` comment that says what it does and why; document public items
-  with `///`.
-- Split long files into sections with `// ── Section name ───` comments, as in
-  `keyring_service.rs` and `webview_security.rs`.
-- Return `Result<_, AppError>` (`src-tauri/src/error.rs`, built with `thiserror`) or a
-  `Result<_, String>` at service boundaries, and log the error where you drop it.
-- Prefix log lines with the component in brackets: `[Keyring]`, `[AuthService]`,
-  `[BackgroundTopic]`, `[RenderedTopic]`, `[HTTP]`.
-- Never log a secret or a message body: log the topic, a size or a shape. Commit `3659cfb`
-  (`fix(security): keep message contents out of the IPC logs`) removed the last ones.
-- Wrap passphrases and private keys in `zeroize` types (`Zeroizing`, `ZeroizeOnDrop`).
-- Put platform code in separate `#[cfg(target_os = "...")]` functions, one per OS, rather than
-  inline branches.
-- Gate diagnostics with `cfg!(debug_assertions)` so that release builds do not print them.
-- Explain a security choice where it is made, in the comment above the code: the reviewers read
-  the "why".
+- Start each module with a `//!` comment that says what it does and why; document public items with `///`. Newer files carry the Passbolt AGPL-3.0 header.
+- Split long files into sections with `// ── Section name ───` comments, as in `keyring_service.rs` and `webview_security.rs`.
+- Return `Result<_, AppError>` at service boundaries, and log the error where you drop it. Some older services still return `Result<_, String>`.
+- Prefix log lines with the component in brackets: `[Keyring]`, `[AuthService]`, `[BackgroundTopic]`, `[RenderedTopic]`, `[TrayService]`, `[HTTP]`.
+- Never log a secret or a message body: log the topic, a size or a shape.
+- Wrap passphrases and private keys in `zeroize` types (`Zeroizing`, `ZeroizeOnDrop`), and do not derive `Debug` on them.
+- Put platform code in separate `#[cfg(target_os = "...")]` functions, one per OS, rather than inline branches.
+- Gate diagnostics with `cfg!(debug_assertions)` or the helpers of `debug_service` so that release builds do not print them.
+- Explain a security choice where it is made, in the comment above the code: the reviewers read the "why".
 
 ## JavaScript
 
 Both webviews share the same ESLint config (`apps/*/.eslintrc.json`, identical files):
 
 - Parser `@babel/eslint-parser` with `@babel/preset-react`, ECMAScript 2018 modules.
-- Extends `eslint:recommended` and `plugin:react/recommended`; plugins `jest` and
-  `no-unsanitized`.
+- Extends `eslint:recommended` and `plugin:react/recommended`; plugins `jest` and `no-unsanitized`.
 - Environments: `browser`, `es6`, `amd`, `webextensions`, `jest`, `node`.
 
 The rules that fail the lint (`error`):

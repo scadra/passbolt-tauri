@@ -5,16 +5,21 @@ sidebar_position: 3
 
 # Conventions
 
-Follow the naming, style and commit rules the codebase already uses, in Rust and in JavaScript.
+Follow the naming, style, error, locking, logging and commit rules the codebase uses, in Rust and in JavaScript.
 
-## Names: no single letters
+## The project rules
 
-The project rule `.claude/rules/no-shortcut-variables.md` applies to every contributor, human or
-not:
+`.claude/rules/` holds seven short rules. They apply to every contributor, human or not, and reviewers enforce them.
 
-> No single-letter variable names. Use full descriptive names: `path` not `p`, `data` not `d`,
-> `file` not `f`, `message` not `m`, `value` not `v`. Applies to match bindings, closures, and
-> all parameters in both Rust and JavaScript.
+| Rule file | Rule |
+|---|---|
+| `no-shortcut-variables.md` | No single-letter names: `path` not `p`, `message` not `m`, `error` not `e`. Applies to match bindings, closures and parameters, in Rust and JavaScript. |
+| `prefer-rwlock.md` | Use `RwLock` over `Mutex` in `src-tauri/`, through the poison-free wrappers of `src-tauri/src/utils/sync.rs`, never `std::sync` directly. Keep `Mutex` for write-only fields such as `pending_messages`. Drop a read guard before taking the write guard: there is no upgrade. |
+| `no-await-while-holding-lock.md` | Never `.await` while holding a `std::sync` or `utils::sync` guard: the guards are not `Send`, and the webview freezes. Copy what you need, drop the guard, then await. |
+| `no-unwrap-in-services.md` | No `.unwrap()` or `.expect()` in `src-tauri/src/services/**` and `src-tauri/src/state/**`: a panic there freezes both webviews. Use `?` with `AppError`, or `let Some(value) = ... else { warn!(...); return };`. Tests and the `main.rs` bootstrap may use `.expect("...")`. |
+| `thiserror-not-anyhow.md` | Add error variants to `AppError` in `src-tauri/src/error.rs` with `thiserror`, and a `#[from]` conversion for a new external error type. Do not add `anyhow`. |
+| `no-magic-ipc-topics.md` | Never write a `passbolt.*` topic as a string literal. In Rust, declare it in `src-tauri/src/topics/AREA_topics.rs` with `define_topics!` and use `AreaTopics::CONST` (or a `config.rs` constant for a native topic). In JavaScript, import it from the topic registry or `appEventEnumeration.js`. |
+| `use-logger-not-console.md` | In `apps/*/src/`, use `Logger` from `shared/Logger.js` instead of `console.*`, with a bracketed area tag first: `Logger.debug("[IPCHandler]", message)`. Test files may keep `console.*`. |
 
 ```rust
 // No
@@ -24,8 +29,28 @@ not:
 .map_err(|error| AppError::CredentialError(format!("Keyring write error: {}", error)))
 ```
 
-Some older code still has short names (`rv_uuid`, `bg_uuid`, `t if t == ...` match guards, `e`
-in a few `Err(e)` arms). Do not copy them; rename them when you touch the lines.
+```rust
+// No
+let guard = state.cookies.lock().unwrap();
+
+// Yes: a poison-free RwLock from utils::sync, read guard dropped at the end of the block
+let header = {
+    let cookies = self.cookies.read();
+    cookies.iter().map(|(name, value)| format!("{}={}", name, value)).collect::<Vec<_>>()
+};
+```
+
+Older code does not follow every rule yet: short names (`rv_uuid`, `bg_uuid`, `t if t == ...` match guards, `Err(e)` arms), `AuthState` on `std::sync::Mutex` with `.unwrap()`, `.unwrap()` in `is_valid_uuid`, `handlers::navigate_webview` and `protocol_service`, and many `console.*` calls in both apps. Do not copy them; fix them when you touch the lines. The list is in [Known limitations](../security/known-limitations.md).
+
+### Skills for common changes
+
+`.claude/skills/` holds three checklists, usable by hand too:
+
+| Skill | When |
+|---|---|
+| `add-ipc-topic` | A new topic between Rendered, Background and Rust: the Rust constant, the whitelist, the routing arm, the JavaScript sender and listener, the test. |
+| `add-rust-service` | A new module under `src-tauri/src/services/`: `AppError`, log macros, state through `utils/sync`, registration, integration test. |
+| `webview-controller-test` | A Jest test for a controller: the IPC port, mocked services, the `SUCCESS` / `ERROR` reply. |
 
 ## Rust
 

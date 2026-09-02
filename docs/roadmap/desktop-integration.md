@@ -8,30 +8,40 @@ sidebar_position: 7.5
 Make Passbolt Desktop feel native: a system tray, and passkeys usable from the desktop and from
 the operating system.
 
-**Status: proposed.** Neither exists in the code today: no tray in the Tauri app on any branch,
-none in the previous Windows app, and no passkey support in the desktop's interface.
+**Status: in progress.** The system tray and its quick access popup came with passbolt-desktop
+and are done; the items below say what they still lack. Passkeys are not started.
 
 ## System tray
 
-Tauri v2 ships a tray API: the `tray-icon` feature of the `tauri` crate and the `TrayIconBuilder`
-in Rust. The app does not enable it yet (`src-tauri/Cargo.toml` enables `isolation` and `test`
-only), so the work is integration, not new technology.
+The tray uses Tauri's tray API (the `tray-icon` feature of the `tauri` crate) and a third webview,
+`tray-popup`, that runs `ExtQuickAccess` from `passbolt-styleguide`. See
+[What came from passbolt-desktop](../desktop/what-came-from-desktop.md)
+for the full list of files.
 
-| Item | Idea | Status |
-|---|---|---|
-| A tray icon | Enable `tray-icon`, build the icon in `main.rs` next to the webview creation, with the app's icons from `src-tauri/icons/`. | Proposed |
-| Close to tray | Closing the window hides it instead of quitting, so the session and the decrypted state survive; **Quit** in the tray menu ends the app. | Proposed |
-| Tray menu | **Open Passbolt**, **Lock**, **Quit**; later the last used resources. | Proposed |
-| Lock from the tray | Sends the app back to the auth mode, as a logout does today; with the [Rust worker](rust-worker.md), the worker forgets the key and the passphrase. | Proposed |
-| Status | The icon shows whether the session is open or locked. | Proposed |
+| Item | What the code does | Where | Status |
+|---|---|---|---|
+| A tray icon | Built at startup from the app's default window icon, tooltip "Passbolt", id `passbolt-tray`. | `src-tauri/src/services/tray_service.rs` `init`, called in `src-tauri/src/main.rs` | Done |
+| Close to tray | Closing the main window hides it; on Windows, minimizing hides it too, so the OS does not suspend the process and Background's alarms keep running. | `src-tauri/src/services/webview_service.rs` `handle_rendered_window_event` | Done |
+| Tray menu | **Open Passbolt**, **Lock**, **Quit**. | `tray_service::build_menu`, `handle_menu_event` | Done |
+| Lock from the tray | **Lock** calls `auth_service::logout`: both webviews go back to the auth mode and the cookie jar is cleared. | `tray_service::handle_menu_event` | Done |
+| Quick access popup | Left click toggles a 380 by 600 borderless popup, placed under the icon (macOS) or above it (Windows, Linux taskbar); it hides when it loses focus in release builds. Search, view, copy and create resources, and sign in, as in the browser extension's popup. | `tray_service::toggle_tray_popup`, `webview_service::create_tray_popup`, `apps/rendered-webview/index-tray.js` | Done |
+| Popup IPC | Its own channels (`tray-ipc-message`, `tray-ipc-forward`), its own buffer, its own capability. | `ipc_listener_service.rs`, `src-tauri/src/services/topics/tray_handlers.rs`, `src-tauri/capabilities/tray-popup.json` | Done |
+| Status | The icon does not show whether the session is open or locked. | `tray_service.rs` | Proposed |
+| Inactivity lock | Hiding the window keeps the session and decrypted state in memory longer, with no lock after inactivity or when the OS session locks. | `auth_service::logout` exists; nothing triggers it on a timer or an OS event | Proposed |
+| Lock clears the secrets | **Lock** keeps `CredentialCache` (the private key) and does not tell Background to forget the passphrase beyond the reload of its page. | `auth_service::logout` | Proposed |
+| Unused tray topics | `passbolt.tray.show-popup` and `passbolt.tray.lock-session` are declared and whitelisted but not handled. | `src-tauri/src/topics/tray_topics.rs` | Proposed |
+| Popup on the right screen | The popup is created at `(0, 0)` of the primary screen; on macOS with several screens it may stay on the primary one, because of a `tao` bug the code works around. | `webview_service::create_tray_popup`, `position_window_under_tray` | Proposed |
+| Popup navigation guard | The popup has no `on_navigation` nor `on_new_window` handler. | `webview_service::create_tray_popup` | Proposed |
+| Linux under GNOME | GNOME shows no tray icon without the AppIndicator extension; the app then has no visible way back once the window is closed. | `tray_service.rs` | Proposed |
+| Last used resources in the menu | Not started. | `tray_service::build_menu` | Proposed |
 
-Keep it inside the security model:
+The tray stays inside the security model:
 
-- The menu is built and handled in Rust: no webview receives a new capability, and the isolation
-  hook does not change.
-- A tray action that needs the Background (lock, logout) goes through the same native topics as
-  the interface, such as the logout handled by `auth_service`.
-- Hiding the window keeps secrets in memory longer: pair close to tray with an inactivity lock.
+- The menu is built and handled in Rust. **Lock** and **Open Passbolt** call Rust functions
+  directly; no webview receives a new command.
+- The popup is a webview like Rendered: no network, no private key, the same reserved topics
+  refused by `RenderedTopicService`, and it may not answer Background's prompts.
+- Its isolation hook is the same as the other webviews', with the two tray channels added.
 
 ## Passkeys
 
@@ -48,7 +58,7 @@ the passkey topics: see [Lessons and gaps](../windows/lessons-and-gaps.md).
 
 | Item | Idea | Status |
 |---|---|---|
-| Understand the `v5-passkey` type | Today the workspace does not know the type. Upgrade the styleguide and the extension code to a version with passkeys, or, with the worker, handle the type in Rust through the SDK. | Proposed |
+| Understand the `v5-passkey` type | Today the workspace and the tray popup do not know the type. Upgrade the styleguide and the extension code to a version with passkeys, or, with the worker, handle the type in Rust through the SDK. | Proposed |
 | Never show the secret | As in the SDK: the private key and PRF secrets are never displayed nor exported; only rename, URIs, description, sharing and deletion. | Proposed |
 | Exports skip passkeys | CSV and KDBX exports leave passkeys out, as the SDK does. | Proposed |
 
@@ -80,6 +90,7 @@ unsharing in Passbolt keep their meaning.
 
 ## Related
 
+- [What came from passbolt-desktop](../desktop/what-came-from-desktop.md)
 - [Rust worker](rust-worker.md)
 - [passbolt-sdk work](passbolt-sdk.md)
 - [Security hardening](security-hardening.md)

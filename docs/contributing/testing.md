@@ -9,8 +9,7 @@ Run the Rust tests and the two Jest suites, and know what each one covers before
 
 | Suite | Where | Runner | Environment |
 |---|---|---|---|
-| Rust integration tests | `src-tauri/tests/` | `cargo test` | Native, real OS keyring |
-| Rust unit tests | `#[cfg(test)]` modules in `src-tauri/src/services/` | `cargo test` | Native |
+| Rust tests | `src-tauri/tests/`, 292 tests in 5 binaries | `cargo test` | Native, real OS keyring |
 | Background webview | `apps/background-webview/src/**/*.test.js` | Jest 29 | `node` |
 | Rendered webview | `apps/rendered-webview/src/**/*.test.js` | Jest 29 | `jsdom` |
 
@@ -19,7 +18,7 @@ Run the Rust tests and the two Jest suites, and know what each one covers before
 - The webviews built at least once (`npm run build:all`): the `RustEmbed` derives of
   `protocol_service.rs` need `apps/*/dist` to compile the test binaries, and the
   `routes_*_dist_to_embedded_asset` tests read real bundles.
-- On Linux, a running Secret Service (GNOME Keyring, KWallet) for the keyring tests.
+- On Linux, the Tauri system libraries (WebKitGTK 4.1, libsoup 3, libappindicator) to compile, and a running Secret Service (GNOME Keyring, KWallet) for the keyring tests.
 
 ## Run the Rust tests
 
@@ -34,7 +33,7 @@ cargo test --manifest-path=src-tauri/Cargo.toml request_id_is_consumed_on_first_
 cargo test --manifest-path=src-tauri/Cargo.toml csp
 ```
 
-Run one integration test binary (`models`, `security`, `services`, `state`):
+Run one test binary (`models`, `security`, `services`, `state`, `utils`):
 
 ```bash
 cargo test --manifest-path=src-tauri/Cargo.toml --test services
@@ -43,7 +42,7 @@ cargo test --manifest-path=src-tauri/Cargo.toml --test services
 Lint before you push:
 
 ```bash
-cargo clippy --manifest-path=src-tauri/Cargo.toml
+cargo clippy --manifest-path=src-tauri/Cargo.toml -- -D warnings
 ```
 
 :::caution
@@ -55,28 +54,17 @@ without a Secret Service these 11 tests fail.
 
 ## What the Rust tests cover
 
-The integration tests import the library crate (`passbolt::...`, `src-tauri/src/lib.rs`), in four
-binaries that mirror `src/`.
+All Rust tests are integration tests that import the library crate (`passbolt::...`, `src-tauri/src/lib.rs`), in five binaries that mirror `src/`: `models`, `security`, `services`, `state` and `utils`. There is no `#[cfg(test)]` module left in `src-tauri/src/`. The file-by-file list, with counts, is in [Rust test suite](../services/testing.md).
 
-| File | Tests | Covers |
-|---|---|---|
-| `tests/models/ipc_message.rs` | 6 | `IpcMessage`: `new`, `success` and `error` responses (the `requestId` becomes the topic), camelCase deserialization from JS, `None` fields omitted. |
-| `tests/models/messaging.rs` | 8 | `AllowedTopics`: module and native topics allowed, unknown topics refused, reserved topics refused from Rendered. |
-| `tests/security.rs` | 3 | Domain suffix and path traversal checks, see the note below. |
-| `tests/services/background_topic.rs` | 14 | `BackgroundTopicService`: ready flags, the two-hop passphrase relay, after-login and MFA passphrase extraction, logout, one-shot response forwarding, RBAC interception, buffering while Rendered is not ready, import rollback on authentication error. |
-| `tests/services/rendered_topic.rs` | 11 | `RenderedTopicService`: whitelist, `requestId` UUID validation and registration, ready flag and draining, RBAC interception, one-shot request/response. |
-| `tests/services/uuid_validation.rs` | 6 | `is_valid_uuid`: lowercase v1-5 UUIDs only. |
-| `tests/services/ipc_listener_service.rs` | 7 | `parse_ipc_payload`: valid, minimal, full payloads; empty, topic-less, invalid JSON and arrays refused. |
-| `tests/services/local_folder_service.rs` | 29 | The generated `index-*.html` and the CSP of each webview and mode: bundles, `instance-uuid` meta, `frame-src` of the isolation iframe, `connect-src` never including the API domain in Rendered, `img-src` per mode, `default-src 'none'`, `form-action 'none'`. |
-| `tests/services/protocol_service.rs` | 14 | `passbolt://` routing: dynamic index, embedded assets, MIME types, 403 on traversal and foreign domains, 404 on unknown UUIDs and missing files. |
-| `tests/services/webview_service.rs` | 8 | `build_webview_url` for each webview and mode. |
-| `tests/services/navigation_service.rs` | 9 | The Rendered navigation guard: external URLs blocked, MFA allowlist, MFA completion, session expiry on `/auth/login`. |
-| `tests/services/mfa_service.rs` | 10 | `is_mfa_url` (TOTP, YubiKey, Duo), `has_mfa_completed`, `build_mfa_url`. |
-| `tests/services/keyring_service.rs` | 11 | `KeyringService` CRUD on the real keyring: create, read, update theme, locale, security token and private key, remove. |
-| `tests/state/app_state.rs` | 14 | `AppState`: one-shot request ids, pending requests with their original topic, pending messages in order, passphrase taken once, mode transitions, trusted domain, `reset_for_navigation`, pending import, request directions. |
-| `tests/state/credential_cache.rs` | 7 | `CredentialCache`: set, get, atomic clear, `with_secret` without clone, private key replacement. |
+| Binary | Files | Tests | Covers |
+|---|---|---|---|
+| `models` | 3 | 25 | `IpcMessage`, `AllowedTopics` and reserved topics, `AccountMetadata` serde |
+| `security` | 1 | 3 | Domain suffix and path traversal strings |
+| `services` | 14 | 178 | Topic routing, CSP and index HTML, `passbolt://` routing, MFA, navigation state, keyring, HTTP proxy rules and redirects, OpenPGP packet reader, origin checks, filenames |
+| `state` | 6 | 82 | `AppState`, `IpcState`, `NavigationState`, `AuthState`, `CookieState`, `CredentialCache` |
+| `utils` | 1 | 4 | The poison-free `RwLock` |
 
-Unit tests inside the services:
+A test file must be declared in its binary (`tests/services.rs`, `tests/models.rs`...) to run: `tests/models/account_secret.rs` is not, and never runs.
 
 | File | Tests | Covers |
 |---|---|---|

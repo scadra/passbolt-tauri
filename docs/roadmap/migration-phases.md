@@ -51,11 +51,11 @@ What this means for each phase:
 |---|---|---|
 | [0. Spikes](#phase-0-spikes) | Prove rPGP, the broker and the sandbox before committing. | In progress |
 | [1. Foundations](#phase-1-foundations) | Workspace, `BackgroundBackend`, worker launch, IPC recorder. No functional change. | In progress |
-| [2. Import and auth](#phase-2-import-and-auth) | The first two modes on the worker. | Planned |
-| [3. Workspace, read](#phase-3-workspace-read) | Lists, details, secrets, permissions, RBAC. | Planned |
+| [2. Import and auth](#phase-2-import-and-auth) | The first two modes on the worker, with the tray popup's sign-in. | Planned |
+| [3. Workspace, read](#phase-3-workspace-read) | Lists, details, secrets, permissions, RBAC, for the workspace and the quick access. | Planned |
 | [4. Workspace, write](#phase-4-workspace-write) | Create, edit, share, move, groups. | Planned |
 | [5. Account and admin](#phase-5-account-and-admin) | Users, keys, MFA settings, policies, import and export. | Planned |
-| [6. Switch over](#phase-6-switch-over) | Every topic on the worker, then remove the webview. | Planned |
+| [6. Switch over](#phase-6-switch-over) | Every topic on the worker, then remove the Background webview. Rendered and the tray popup stay. | Planned |
 | [7. Worker sandbox](#phase-7-worker-sandbox) | OS sandbox, memory locking, watchdog. In parallel from phase 1. | Planned |
 
 ## Phase 0: spikes
@@ -76,7 +76,8 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
 - `opt-level = 3` for `pgp`, `rsa`, `num-bigint-dig`, `sha2` and `aes` in the dev profile, or RSA
   is unusable in debug builds.
 - A `BackgroundBackend` trait in the broker, with `WebviewBackend` (today) and `WorkerBackend`
-  (pipes).
+  (pipes). Both receive requests from Rendered and from the tray popup; the response is routed by
+  `IpcState::claim_response`, whatever the backend.
 - The routing table per topic.
 - The worker launched with `std::process::Command` from a binary bundled with
   `bundle.externalBin`: absolute path, empty environment, the two pipes as the only inherited
@@ -89,8 +90,11 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
 - SDK: an unauthenticated client, `lock()`, a public authenticated request method (see
   [passbolt-sdk work](passbolt-sdk.md)).
 - Controllers: `AuthImportEvents` (check the account kit, check the passphrase, import),
-  `AuthEvents` (sign in; server key: verify, read, replace), `DesktopEvents` (logout,
-  `rendered.is-ready`), `ConfigEvents`, `LocaleEvents`, `OrganizationSettingsEvents`.
+  `AuthEvents` (sign in; server key: verify, read, replace; check status, is MFA required, logout
+  for the tray popup), `DesktopEvents` (logout, `rendered.is-ready`), `AccountEvents`,
+  `RememberMeEvents`, `ConfigEvents`, `LocaleEvents`, `OrganizationSettingsEvents`, and the SSO
+  stub.
+- Server key verification keeps the account-not-found report of `DesktopServerKeyVerifier`.
 - The flow of `DesktopAuthenticateController`: check the passphrase, read the organization
   settings, sign in, then `auth.redirect-to-mfa` or `auth.after-login`. Neither message carries
   the passphrase any more.
@@ -99,12 +103,18 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
   `auth.after-logout`.
 - Keep the current guard: `background.authentication-error` rolls back an import only while one is
   pending.
+- The tray's **Lock** (`auth_service::logout`) tells the worker to forget the passphrase and the
+  key, instead of relying on a page reload.
 
 ## Phase 3: workspace, read
 
 - A `LocalStorageMirror` that fills the keys the styleguide reads (`_passbolt_data`, `resources`,
   `folders`, `users`, `groups-<id>`, `resourceTypes`, `roles`, metadata settings) through
-  `localstorage-update`, still flushed before the response.
+  `localstorage-update`, still flushed before the response, and sent to both Rendered and the tray
+  popup. With no Background page reload, `_passbolt_data` no longer needs its `sessionStorage`
+  copy on the backend side.
+- The quick access: `passbolt.quickaccess.prepare-resource` (today an empty stub), search and copy
+  from the tray popup.
 - Controllers: local storage updates, resource types, `find-details`, secrets by resource,
   permissions, comments, action logs, tags, favorites, `rbacs.find-me` with the desktop denies of
   `rbac_service.rs`, metadata settings, session keys, metadata key trust confirmation.
@@ -131,10 +141,14 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
 - Every topic routed to the worker. One release keeps the webview behind a flag, then it goes.
 - Removed: `apps/background-webview/`, `WebviewBackend`, `capabilities/background-webview.json`,
   the Background window in `webview_service.rs`, its embedded `dist` in `protocol_service.rs`, its
-  CSP in `local_folder_service.rs`, `cookie_service::get_cookie`, `AuthState`, `send_account_kit`
-  and the `background-ipc-message` listener.
-- `CLAUDE.md` updated: it is already wrong on several points (the `.passbolt.local` suffix, 16
-  native topics instead of 21, the debug credential files).
+  CSP in `local_folder_service.rs`, its WebView2 hardening call, `cookie_service::get_cookie`,
+  `AuthState`, `send_account_kit`, the `background-ipc-message` listener and the two Background
+  channels in `src/isolation/index.js`.
+- Kept: Rendered and the tray popup, their capabilities, their four channels and their listeners
+  in `ipc_listener_service.rs`, `RenderedTopicService`, `tray_service.rs`, `tray_handlers.rs`, and
+  the reload of the popup on a mode change.
+- `CLAUDE.md` updated: it is already wrong on several points (two webviews instead of three, the
+  `.passbolt.local` suffix, 16 native topics instead of 21, the debug credential files).
 
 ## Phase 7: worker sandbox
 
@@ -146,7 +160,7 @@ Starts with phase 1 and runs in parallel. Targets macOS and Windows; Linux comes
 | Windows | An AppContainer without capabilities, a Job object (no child process, killed with its parent), mitigation policies, only the two pipes inherited. |
 
 On every platform: the key's memory locked (`mlock`, `VirtualLock`) and zeroized, and a watchdog
-in the broker that sends the UI back to the auth mode if the worker dies.
+in the broker that sends Rendered and the tray popup back to the auth mode if the worker dies.
 
 The broker treats the worker as untrusted for anything privileged: HTTP to the trusted domain only,
 binary bodies in base64, sanitized download names in a fixed folder, a bounded clipboard, a
@@ -164,10 +178,12 @@ timeout per request.
   all three must fail.
 - **Fuzzing** with `cargo fuzz`: the frame decoder and the request of each controller.
 - **End to end** against a local Passbolt Pro API: import, sign in with and without MFA, list,
-  decrypt, create, share, update a group, export, log out, on a v4 and a v5 account.
+  decrypt, create, share, update a group, export, log out, on a v4 and a v5 account; then the
+  same from the tray popup: sign in, search, copy, create, **Lock**.
 
 ## Related
 
 - [Rust worker](rust-worker.md)
+- [Desktop integration](desktop-integration.md): the tray and its popup
 - [passbolt-sdk work](passbolt-sdk.md)
 - [Security hardening](security-hardening.md)

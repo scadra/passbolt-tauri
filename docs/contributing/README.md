@@ -10,15 +10,15 @@ how to write these pages.
 
 The repository holds three projects that you build and test separately: the Rust core in
 `src-tauri/`, the hidden worker in `apps/background-webview/` and the visible UI in
-`apps/rendered-webview/`. A change often touches more than one of them: a new IPC topic, for
+`apps/rendered-webview/`, which also builds the tray quick access popup (`index-tray.js`). A change often touches more than one of them: a new IPC topic, for
 instance, is a constant in Rust and a listener in a webview.
 
 ## Pages
 
 | Page | What you find there |
 |---|---|
-| [Development workflow](development-workflow.md) | Branches, the edit-build-run loop for each part, adding a topic, checks before a pull request. |
-| [Conventions](conventions.md) | Naming rules, Rust and JavaScript style, ESLint rules, commit messages. |
+| [Development workflow](development-workflow.md) | Branches, the edit-build-run loop for each part, adding a topic, the pre-push hook and CI (GitLab, SonarQube). |
+| [Conventions](conventions.md) | The project rules of `.claude/rules/` (names, `RwLock`, no `unwrap`, `thiserror`, no literal topics, `Logger`), Rust and JavaScript style, commit messages. |
 | [Testing](testing.md) | `cargo test` and the two Jest suites: how to run them and what each test file covers. |
 | [Dependencies](dependencies.md) | Every crate of `src-tauri/Cargo.toml` and every npm package of the three `package.json`, with its version and its purpose here, plus the `lockfile-lint` setup. |
 | [Troubleshooting](troubleshooting.md) | Build, startup, keyring, IPC and test problems, and how to fix them. |

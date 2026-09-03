@@ -16,6 +16,8 @@ See which parts of the webview code of Passbolt Desktop come straight from the W
 | Background | 42 | 46 | 14 | 4 |
 | Rendered | 4 | 12 | 4 | 4 |
 
+These counts were taken on the old `master`. passbolt-desktop then adapted more files (the IPC handlers, `AppWorkspace.js`, `authEvents.js`, the mains), added the files of the tray popup and many tests, and dropped `workspaceAccountService.js`: see the table [Only in the Tauri app](#only-in-the-tauri-app).
+
 The Windows app depends on `passbolt-browser-extension` 5.18 and `passbolt-styleguide` 5.18.2; Passbolt Desktop on 5.11.1 and 5.11.3. Many adapted files differ only because the Windows app was updated for the newer extension.
 
 ## Reused as is
@@ -55,7 +57,10 @@ Some adapted files still carry debugging output, for example `console.log` calls
 |---|---|
 | `apps/background-webview/src/polyfill/fetchPolyfill.js` | `window.fetch` over `passbolt.http.fetch` |
 | `apps/*/src/polyfill/browserSecurityPolyfill.js` | Blocks browser shortcuts and the native context menu |
-| `apps/background-webview/src/services/workspaceAccountService.js` (+ test) | Receives the account kit and republishes `_passbolt_data` in workspace mode |
+| `apps/*/src/shared/Logger.js` | Console output gated on `NODE_ENV`, from passbolt-desktop |
+| `apps/rendered-webview/index-tray.js` | The tray quick access popup: `ExtQuickAccess` of `passbolt-styleguide`, from passbolt-desktop |
+| `apps/rendered-webview/src/topics/trayTopics.js` | The tray topics, mirror of `src-tauri/src/topics/tray_topics.rs` |
+| `apps/background-webview/test/polyfill/tauriPolyfill.js` | Mocks `window.__TAURI_INTERNALS__` for Jest |
 | `apps/rendered-webview/src/polyfill/browserPolyfill.js` | Sets `window.chrome.webview = true`: the styleguide detects the desktop app by this property, which WebView2 provided natively in the Windows app |
 | `apps/rendered-webview/src/polyfill/externalLinkPolyfill.js` | Opens allowed external links with the opener plugin |
 | `apps/rendered-webview/src/polyfill/fetchPolyfill.js` | Routes `fetch` of `passbolt://` assets (the locales) through `passbolt.rendered.asset-fetch`, because WKWebView blocks `fetch` on custom schemes |

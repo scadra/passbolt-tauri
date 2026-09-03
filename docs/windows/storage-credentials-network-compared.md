@@ -15,7 +15,7 @@ The browser extension code calls `chrome.storage.local` all the time: resources,
 |---|---|---|
 | Background store | `localStorage` (`storagePolyfill.js` maps `get`, `set`, `remove`, `clear` to it) | Module-level `Map` (`memoryStore`), plus `sessionStorage` for `_passbolt_data` |
 | Persistence | On disk, in the WebView2 profile of the app, across launches | Memory only; `sessionStorage` lives as long as the webview and its origin, and the origin changes at each launch |
-| Sync to Rendered | One `passbolt.background.localstorage-update` per write, posted at once | Writes batched for 50 ms, flushed before any response (`IPCHandler.emit`), buffered by Rust until Rendered is ready |
+| Sync to Rendered | One `passbolt.background.localstorage-update` per write, posted at once | Writes batched for 50 ms, flushed before any response (`IPCHandler.emit`), buffered by Rust until Rendered is ready; also sent to the tray popup, with its own buffer |
 | Rendered store | `localStorage`, written by `RenderedWebview.js` | `renderedStore` `Map` written by `IPCHandler._handleEarlyStorageSync`, plus `sessionStorage` for `_passbolt_data` |
 | React reads | `WebviewStorage.js` from `localStorage` | `WebviewStorage.js` from `renderedStore`, then `sessionStorage` |
 | Wipe | `Profile.ClearBrowsingDataAsync()` when the import app starts | Nothing to wipe: the process exit clears it |
@@ -35,8 +35,8 @@ flowchart LR
 - Better for security: the cached lists of resources, folders, users and the account configuration never reach the disk. A stolen or imaged disk reveals nothing from the webviews, and a quit wipes everything. The Windows app left that data in the WebView2 profile until the next import.
 - Worse for the rest:
   - Every start and every mode change reloads the data from the server.
-  - The data lives twice in memory, once per webview.
-  - The sync needs a debounce, a flush before responses, Rust buffering and a recovery path (`ensureWorkspaceAccount`, `publishAccountData`) when `_passbolt_data` is lost.
+  - The data lives three times in memory: in Background, in Rendered and in the tray popup.
+  - The sync needs a debounce, a flush before responses, and Rust buffering per webview; `_passbolt_data` survives the navigation only through `sessionStorage` (see [Reverted in favour of desktop](../desktop/reverted-in-favour-of-desktop.md)).
   - Each `storage` event reaches the React contexts twice (once from the early sync, once from `RenderedWebview`).
 - Why: persisting the extension's caches made sense in a browser profile; in a desktop app that re-authenticates at each launch, memory is enough, and the sync had to be rewritten anyway because Tauri events are asynchronous and WKWebView cannot receive messages while loading.
 
@@ -90,7 +90,7 @@ Why: Tauri has no cross-platform equivalent of `WebResourceRequested`. Intercept
 | Sent | By WebView2 itself, which also saw the `Set-Cookie` headers | By Rust, as one `Cookie` header, to the trusted origin only |
 | Read by JS | `passbolt.background.get-cookie` | Same topic |
 | MFA | The server page in Rendered had its cookies from WebView2 | Rust injects the jar into Rendered before navigating (`cookie_service::inject_cookies_into_webview`) |
-| Logout | Not cleared | `CookieState::clear()` |
+| Logout | Not cleared | `CookieState::clear()` each time the app enters the auth mode (`navigation_service::navigate_both_webviews`): logout, the tray's **Lock**, session expiry |
 
 **Verdict: Changed.** The cookies now live where the requests are made. Clearing at logout is better; dropping the attributes (path, expiry, `Secure`) is a simplification the security pages list.
 

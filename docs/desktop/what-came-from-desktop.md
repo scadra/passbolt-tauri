@@ -106,3 +106,29 @@ log. Linux (`apply_linux_settings`) still only logs.
 | The workspace and auth apps of passbolt-desktop | `apps/rendered-webview/src/AppWorkspace.js`, `AppAuthentication.js`, `src/js/Stylesheet.js` | `46ed4f6` |
 | `AccountEvents` and `RememberMeEvents` listened in auth mode | `apps/background-webview/src/main-auth.js` | `581e815` |
 | Tests: a Tauri mock for Jest (`window.__TAURI_INTERNALS__`), tests of the IPC handlers, polyfills, storage, `RenderedWebview`, `ResourcesWebviewContext`, `AppAuthentication` and several controllers | `apps/background-webview/test/polyfill/tauriPolyfill.js`, `apps/*/src/**/*.test.js` | `88a7ef8`, `211e9c0`, `4b1029e`, `b7200e0`, `617e61b`, `34205df`, `46ed4f6` |
+
+## Tests, CI and tooling
+
+| Feature | Files | Commit |
+|---|---|---|
+| Rust tests for models, state, services and `utils::sync`: 294 tests in all | `src-tauri/tests/` | `f71c70e` |
+| GitLab pipeline: lint, tests with coverage, SonarQube, audits, secret detection, webview build | `.gitlab-ci.yml`, `sonar-project.properties` | `a8e6933` |
+| GitHub workflow for SonarQube | `.github/workflows/sonarqube.yml` | `a8e6933` |
+| Pre-push hook: ESLint and lockfile-lint in both apps, `cargo clippy -D warnings` | `.husky/pre-push`, `prepare` script in `package.json` | `a8e6933`, `b5ef025` |
+| Scripts `tauri:dev` (`RUST_LOG=warn,passbolt=info`), `tauri:dev:debug`, `tauri:dev:release`, `account:delete:macos` | `package.json` | `b5ef025` |
+| Remove the Gatekeeper quarantine of an unsigned macOS build | `scripts/unquarantine-macos.command` | `edcf05d` |
+| A dev container | `.devcontainer/` | `fc31209` |
+| Claude Code rules (`no-await-while-holding-lock`, `no-magic-ipc-topics`, `no-unwrap-in-services`, `prefer-rwlock`, `thiserror-not-anyhow`, `use-logger-not-console`) and skills (`add-ipc-topic`, `add-rust-service`, `webview-controller-test`) | `.claude/rules/`, `.claude/skills/` | `74f9e90` |
+| Feature notes and plans | `tauri/` (an Obsidian vault: architecture, features, security), `plans/` | `b0412b0`, `4839ddd` |
+
+:::note
+The notes in `tauri/` describe passbolt-desktop as its authors wrote them. Where they disagree
+with the code, the code wins: for example `tauri/features/14 - System Tray.md` is the best
+description of the tray, but this branch adds the fixes of [Fixes kept on top](fixes-kept-on-top.md).
+:::
+
+## Related
+
+- [Fixes kept on top](fixes-kept-on-top.md)
+- [Desktop integration](../roadmap/desktop-integration.md): what the tray still lacks.
+- [Security hardening](../roadmap/security-hardening.md)

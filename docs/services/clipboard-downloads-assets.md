@@ -22,7 +22,7 @@ pub fn write_to_clipboard(text: &str) -> Result<(), String>
 
 ### Topics
 
-`handle_clipboard` in `src-tauri/src/services/topics/background_handlers.rs` handles two topics from Background:
+`handle_clipboard` in `src-tauri/src/services/topics/background_handlers.rs` hands two topics from Background to `clipboard_service::write_from_ipc(ipc)`, which parses the payload and calls `write_to_clipboard`:
 
 | Topic | Constant |
 |---|---|
@@ -88,7 +88,7 @@ Appends ` (1)` to ` (99)` before the extension when the file exists: `export.csv
 
 ### Topic
 
-`passbolt.background.download-file` (`config::BACKGROUND_DOWNLOAD_FILE`), a reserved topic Rendered may not send. The payload is a `DownloadRequest`; `filename` defaults to `download`.
+`passbolt.background.download-file` (`config::BACKGROUND_DOWNLOAD_FILE`), a reserved topic Rendered and the tray popup may not send. `handle_download_file` calls `download_service::download_from_ipc(ipc)`, which unwraps the payload, parses a `DownloadRequest` (`filename` defaults to `download`) and calls `download`. A missing or invalid payload is a warning.
 
 ```json
 { "filename": "passbolt-export.kdbx", "content": "data:application/octet-stream;base64,A9mimmf7S7UAAAMAAh..." }
@@ -115,7 +115,7 @@ Behaviour:
 
 ### Topic
 
-`passbolt.rendered.asset-fetch` (`config::RENDERED_ASSET_FETCH`) from Rendered. `handle_asset_fetch` requires a `requestId` and answers with `IpcMessage::success`, whatever the status:
+`passbolt.rendered.asset-fetch` (`config::RENDERED_ASSET_FETCH`) from Rendered or the tray popup. `handle_asset_fetch` requires a `requestId` and answers with `IpcMessage::success`, whatever the status, on the channel of the webview that asked (`handlers::forward_to_origin`):
 
 ```json
 {
@@ -138,7 +138,7 @@ A missing file gives `status: 404`, body `Not found`, `content-type: text/plain`
 
 | Location | Tests |
 |---|---|
-| `src-tauri/src/services/download_service.rs` | 7 inline tests on `sanitize_filename`: normal name, Unix traversal, relative traversal, `..` only, empty string, absolute path, extension kept. |
+| `src-tauri/tests/services/download_service.rs` | 7 tests on `sanitize_filename`: normal name, Unix traversal, relative traversal, `..` only, empty string, absolute path, extension kept. |
 | `clipboard_service`, `asset_service` | No dedicated test. |
 
 ## Related

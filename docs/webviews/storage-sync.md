@@ -5,13 +5,13 @@ sidebar_position: 5
 
 # Storage sync
 
-This page explains how the data Background stores reaches the Rendered webview, why it flows one way only, and how `_passbolt_data` survives a mode change.
+This page explains how the data Background stores reaches the Rendered webview and the tray popup, why it flows one way only, and how `_passbolt_data` survives a mode change.
 
-## Why the two webviews share storage
+## Why the webviews share storage
 
-In the browser extension, the React apps read the extension's local storage directly: the resources list, the folders, the users, the account settings. In the desktop app, Rendered has no access to Background's storage: the two webviews are separate origins. So Background pushes a copy of each write to Rendered, and Rendered reads its copy.
+In the browser extension, the React apps read the extension's local storage directly: the resources list, the folders, the users, the account settings. In the desktop app, Rendered and the tray popup have no access to Background's storage: each webview is a separate origin. So Background pushes a copy of each write to them, and each reads its own copy.
 
-The flow is one way. Rendered never writes back: its `storage.local.set` only changes its own copy.
+The flow is one way. Rendered and the popup never write back: their `storage.local.set` only changes their own copy.
 
 ```mermaid
 sequenceDiagram
@@ -64,12 +64,13 @@ Rust handles the three topics in `BackgroundTopicService` with `handlers::buffer
 - It renames the topic with `remap_topic_for_rendered`: `passbolt.background.localstorage-*` becomes `passbolt.rendered.localstorage-*`. The constants are in `src-tauri/src/topics/locale_storage_topics.rs`.
 - If Background has not announced `passbolt.background.is-ready`, or the Rendered page is still loading, the message goes to `pending_messages`.
 - `passbolt.rendered.is-ready` from Rendered drains the buffer in order.
+- The three storage topics also go to the tray popup, on `tray-ipc-forward`: at once when `tray_ready` is true, otherwise into `pending_messages_tray`, which `passbolt.tray.is-ready` drains. Other topics routed this way (progress, vault writes, session expiry) stay Rendered-only.
 
-The buffer is what makes `publishAccountData()` work in workspace mode: Background re-writes `_passbolt_data` while Rendered is still on its way, and Rust delivers it once Rendered is listening. The details are in [IPC](../ipc/README.md).
+The details are in [IPC](../ipc/README.md).
 
-## 3. Rendered stores the copy
+## 3. Rendered and the popup store the copy
 
-`apps/rendered-webview/src/shared/IPCHandler.js` writes the copy as soon as a message arrives, before it looks for listeners. This is `_handleEarlyStorageSync`, and it works even if no React component has mounted yet.
+`apps/rendered-webview/src/shared/IPCHandler.js` writes the copy as soon as a message arrives, before it looks for listeners. The tray popup runs the same `IPCHandler`, on its own channels, with its own `renderedStore` and `sessionStorage`. This is `_handleEarlyStorageSync`, and it works even if no React component has mounted yet.
 
 | Topic | Action |
 |---|---|
@@ -79,7 +80,7 @@ The buffer is what makes `publishAccountData()` work in workspace mode: Backgrou
 
 `renderedStore` is a module-level `Map` exported by `IPCHandler.js`. Values stay as the JSON strings Background sent.
 
-Then the regular listeners run. `RenderedWebview` (the wrapper component of every app) listens to the same three topics. On an update it dispatches a second event, a real `StorageEvent`, for the React components. The first update of the `resources` key also makes it call `passbolt.rendered.is-ready` once. Its clear and delete handlers do nothing: the early sync already did the work.
+Then the regular listeners run. `RenderedWebview` (the wrapper component of every Rendered app, not of the popup) listens to the same three topics. On an update it dispatches a second event, a real `StorageEvent`, for the React components. The first update of the `resources` key also makes it call `passbolt.rendered.is-ready` once. Its clear and delete handlers do nothing: the early sync already did the work.
 
 ## 4. React reads through `WebviewStorage`
 
@@ -103,12 +104,15 @@ Styleguide contexts subscribe with `onChanged` and use `newValue`: `ExtAppContex
 |---|---|---|
 | Background | `storagePolyfill` `set` | `storagePolyfill` `get`, as a fallback after the `Map` |
 | Rendered | `IPCHandler._handleEarlyStorageSync` | `WebviewStorage.getStorage`, as a fallback; `src/js/Stylesheet.js`, which runs before React and reads only `sessionStorage` |
+| Tray popup | same, on its own origin | same |
 
-This is how `AppAuthentication` can read the user settings and `Stylesheet.js` can pick the theme as soon as the page loads, and how `MainWorkspace` finds the account configured by `MainAuth`.
+This is how `AppAuthentication` can read the user settings and `Stylesheet.js` can pick the theme as soon as the page loads, how `MainWorkspace` finds the account configured by `MainAuth`, and how `AppWorkspace` mounts at once: its `ExtAppContextProvider` reads `_passbolt_data` from the `sessionStorage` copy before any message arrives.
 
-:::note
-If the copy is lost anyway, the workspace recovers it. Background asks Rust for the account kit (`ensureWorkspaceAccount`) and re-publishes `_passbolt_data` (`publishAccountData`). Rendered's `AppWorkspace` waits for `_passbolt_data` before mounting, and says `passbolt.rendered.is-ready` early so that Rust delivers the buffered copy.
+:::caution
+This copy is the only path. Nothing re-sends `_passbolt_data` when the workspace loads: `MainWorkspace` does not handle the account kit Rust sends, and `AppWorkspace` does not wait for the data (its `isReady()` check is an `async` function, always truthy in `render()`). If `sessionStorage` is empty, the workspace starts without an account.
 :::
+
+The clean-ups differ: `chrome.storage.local.clear()` in Background clears its `sessionStorage` too, but `passbolt.rendered.localstorage-clear` only clears `renderedStore`, so a Rendered or popup copy of `_passbolt_data` stays in `sessionStorage` for the rest of the run.
 
 ## Other storages in Background
 
@@ -116,7 +120,7 @@ The Background page also uses the browser's own `localStorage`, which is not syn
 
 - `MainImport` clears it.
 - `MainAuth` clears it when the account arrives, keeping the `resourceGridUserSetting-*` keys.
-- `InitPassboltDataLocalStorageService` writes `_passbolt_data` as `{}` there before adding the account.
+- `InitPassboltDataLocalStorageService` no longer writes there: it writes the empty `_passbolt_data` with `chrome.storage.local.set`.
 
 `chrome.storage.session`, where the extension keeps the passphrase, is in memory and never synced: see [Background polyfills](background-polyfills.md).
 

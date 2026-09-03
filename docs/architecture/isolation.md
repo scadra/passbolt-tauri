@@ -5,7 +5,7 @@ sidebar_position: 2.5
 
 # Isolation
 
-Understand what "isolation" means in Passbolt Desktop: two webviews kept apart, and the Tauri
+Understand what "isolation" means in Passbolt Desktop: three webviews kept apart, and the Tauri
 isolation pattern that checks every call a webview makes to Rust.
 
 The word covers two separate mechanisms. They work together, but they do not protect against
@@ -13,7 +13,7 @@ the same thing.
 
 | Mechanism | What it separates | Where |
 |---|---|---|
-| Isolation of the two webviews | The interface (Rendered) from the secrets and the network (Background). | Two webviews, two origins, two CSPs, Rust in the middle. |
+| Isolation of the webviews | The interfaces (Rendered and the tray popup) from the secrets and the network (Background). | Separate webviews, origins and CSPs, Rust in the middle. |
 | The Tauri isolation pattern | The code of a page from the Tauri bridge to Rust. | A hidden iframe, `src/isolation/`, set in `tauri.conf.json`. |
 
 ## Why isolate at all
@@ -24,19 +24,22 @@ injected (a cross-site scripting bug), it runs with every right of the page it i
 
 Isolation limits what such a script can reach:
 
-- in Rendered, it finds no private key, no passphrase at rest and no network access;
+- in Rendered or the tray popup, it finds no private key, no passphrase at rest and no network
+  access;
 - in either webview, it cannot call Rust directly: its calls go through a filter it cannot
   bypass, then through the checks of Rust.
 
-## Isolation of the two webviews
+## Isolation of the webviews
 
-Passbolt Desktop splits the work of the browser extension in two webviews, as the extension
-splits it between its pages and its background script.
+Passbolt Desktop splits the work of the browser extension in webviews, as the extension splits it
+between its pages, its quick access popup and its background script. The tray popup is a second
+interface with the same rights as Rendered: Rust routes both with `RenderedTopicService`.
 
 ```mermaid
 flowchart LR
-  subgraph R["Rendered: visible, untrusted with secrets"]
+  subgraph R["Rendered and tray popup: visible, untrusted with secrets"]
     UI["Interface: React, styleguide"]
+    QA["Quick access: ExtQuickAccess"]
   end
   subgraph B["Background: hidden, holds the secrets"]
     W["Extension code, OpenPGP.js, private key"]
@@ -44,6 +47,7 @@ flowchart LR
   RUST["Rust: checks and forwards every message"]
   NET[("Passbolt server")]
   UI -- "topics only" --> RUST
+  QA -- "topics only" --> RUST
   RUST -- "topics only" --> W
   W -- "passbolt.http.fetch" --> RUST
   RUST -- "HTTPS" --> NET
@@ -53,10 +57,10 @@ What keeps them apart:
 
 | Barrier | Effect |
 |---|---|
-| Two webviews | Two separate JavaScript worlds: no shared variable, no shared DOM, no `window.opener`. |
-| Two random origins | `passbolt://<uuid>.passbolt.localhost`, one UUID per webview and per launch: the browser treats them as two unrelated sites, so neither can read the other's storage. |
-| Two CSPs | Neither page can connect to an HTTPS host; only the IPC is allowed. Rendered cannot load remote code. |
-| Rust in the middle | A message is a topic. Rust drops a topic it does not know, and refuses from Rendered the 22 topics reserved to Background and Rust. |
+| Separate webviews | Separate JavaScript worlds: no shared variable, no shared DOM, no `window.opener`. |
+| Random origins | `passbolt://<uuid>.passbolt.localhost`, one UUID per webview and per launch: the browser treats them as unrelated sites, so none can read another's storage. |
+| CSPs | No page can connect to an HTTPS host; only the IPC is allowed. Rendered and the popup cannot load remote code. |
+| Rust in the middle | A message is a topic, on the channel of its webview. Rust drops a topic it does not know, refuses from Rendered and the tray popup the 22 topics reserved to Background and Rust, and only takes the answer to a Background prompt from Rendered. |
 
 The details are in [IPC and topics](../ipc/README.md) and in [Security](../security/README.md).
 
@@ -123,7 +127,7 @@ browsers only expose in a secure context, and WebView2 treats only `*.localhost`
 | Check | Rule |
 |---|---|
 | Command | Only `plugin:event\|emit`, `plugin:event\|listen`, `plugin:event\|unlisten` and `plugin:opener\|open_url`. Any other command, including every `invoke` of a custom command, is refused. |
-| Event name | For `emit`, `listen` and `unlisten`: only `rendered-ipc-message`, `background-ipc-message`, `rendered-ipc-forward` and `background-ipc-forward`. |
+| Event name | For `emit`, `listen` and `unlisten`: only `rendered-ipc-message`, `background-ipc-message`, `rendered-ipc-forward`, `background-ipc-forward`, `tray-ipc-message` and `tray-ipc-forward`. |
 | Envelope | For `emit`: the payload must be a JSON object, not an array, with a non-empty `topic` string. |
 
 The lists are `Set` objects, so a polluted `Array.prototype` cannot widen them. A refused call is
@@ -132,7 +136,10 @@ logged with `console.error('Isolation: Blocked ...')`.
 ### What the hook does not do
 
 - **It does not know who calls.** Tauri does not tell the hook which webview a call comes from,
-  so the same rules apply to both webviews.
+  so the same rules apply to the three webviews: any of them may name any of the six event names.
+  Rust tells the senders apart by the channel. A comment at the end of `src/isolation/index.js`
+  still says Rust uses `webview.listen()` per webview; it now registers one `app.listen()` per
+  channel (`ipc_listener_service.rs`).
 - **It does not judge the topic.** It checks that a topic exists, not that it is allowed: the
   whitelist and the reserved topics are checked by Rust.
 - **It does not replace the CSP.** The CSP decides what a page may load and connect to; the hook
@@ -149,7 +156,7 @@ A message from the interface meets every layer in turn:
 | Isolation hook | Is this call to Tauri one of the four allowed, on an allowed channel, with a topic? | `src/isolation/index.js` |
 | Capabilities | Does this window hold the permission for this command? | `src-tauri/capabilities/` |
 | Rust topic checks | Is this topic known, and may this side send it? | `src-tauri/src/services/rendered_topic_service.rs` |
-| Webview separation | Can the interface reach the key or the network? No: they live in Background, behind Rust. | Two webviews, two origins |
+| Webview separation | Can the interface reach the key or the network? No: they live in Background, behind Rust. | Separate webviews and origins |
 
 ## Related
 

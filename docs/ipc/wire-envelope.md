@@ -46,6 +46,8 @@ pub struct IpcMessage {
 
 Rust drops a payload that is empty or `null` without a log line (`parse_ipc_payload` returns `None`), and logs an error for a payload that is not a valid `IpcMessage`. The isolation hook already refuses both before they reach Rust.
 
+The parse error line of each of the three listeners includes the raw payload. The tray listener otherwise logs only the size of a payload and its `topic`, `requestId` and `status`, because the tray sends passphrases and decrypted secrets.
+
 ## Constructors
 
 | Function | Produces |
@@ -68,7 +70,9 @@ pub fn unwrap_ipc_array(value: &serde_json::Value) -> &serde_json::Value {
 }
 ```
 
-The handlers that use it: `handle_clipboard`, `handle_download_file`, `handle_get_cookie`, `handle_http_fetch` (`background_handlers.rs`), `handle_asset_fetch` (`rendered_handlers.rs`) and `save_account` (`account_service.rs`).
+The functions that use it: `clipboard_service::write_from_ipc`, `download_service::download_from_ipc`, `cookie_service::handle_get_cookie_ipc`, `http_fetch_service::handle_fetch_from_ipc`, `account_service::save_account` (all in `src-tauri/src/services/`) and `handle_asset_fetch` (`rendered_handlers.rs`).
+
+`handle_update_window_height` (`tray_handlers.rs`) does not use it: the tray sends the height with `port.emit`, so `message` is the number itself.
 
 ## Examples
 
@@ -129,9 +133,23 @@ The storage polyfill of Background, after a write:
 }
 ```
 
+### An event from the tray
+
+`ManageQuickAccessMode` of `passbolt-styleguide` reports the height of the popup with `port.emit("passbolt.quickaccess.update-window-height", height)`, on `tray-ipc-message`:
+
+```json
+{
+  "topic": "passbolt.quickaccess.update-window-height",
+  "status": null,
+  "message": 612
+}
+```
+
+Rust reads `message` as a number and resizes the `tray-popup` window. A `null` `status` deserializes to `None`.
+
 ### A message built by Rust
 
-`send_account_kit` in `src-tauri/src/services/auth_service.rs` sends Background the account kit:
+`send_account_kit` in `src-tauri/src/services/auth_service.rs` sends Background the account kit, after it registers the request ID with the origin `WebviewOrigin::Rendered`:
 
 ```json
 {
@@ -168,7 +186,7 @@ Rust deserializes the first element into `HttpFetchRequest` (`url`, `method` def
 
 ## How the JS receiver spreads the envelope
 
-`IPCHandler._onMessage` in both apps dispatches on `topic`, or on `requestId` when `topic` is empty, and calls each listener with arguments derived from the envelope:
+`IPCHandler._onMessage` in both apps (Rendered and the tray share the Rendered copy) dispatches on `topic`, or on `requestId` when `topic` is empty, and calls each listener with arguments derived from the envelope:
 
 | Envelope | Listener is called with |
 |---|---|

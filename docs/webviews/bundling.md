@@ -27,7 +27,7 @@ cd apps/rendered-webview && npm run build-watch     # webpack --watch
 
 ## Outputs
 
-Both configs use `mode: 'development'` and one entry per mode. The output file is named after the entry.
+Both configs use `mode: 'development'` and one entry per page. The output file is named after the entry.
 
 | App | Entry | Output |
 |---|---|---|
@@ -37,10 +37,13 @@ Both configs use `mode: 'development'` and one entry per mode. The output file i
 | Rendered | `./index-import.js` | `apps/rendered-webview/dist/rendered-import.js` |
 | Rendered | `./index-auth.js` | `apps/rendered-webview/dist/rendered-auth.js` |
 | Rendered | `./index-workspace.js` | `apps/rendered-webview/dist/rendered-workspace.js` |
+| Rendered | `./index-tray.js` | `apps/rendered-webview/dist/rendered-tray.js`, the tray popup |
 
 No `optimization.splitChunks` is configured: the extension and the styleguide end up in every bundle of their app. Webpack still emits a separate chunk for a dynamic `import()`: a local Rendered build also holds `vendors-node_modules_cross-fetch_dist_browser-ponyfill_js.js`, loaded on demand from the same `dist/` folder.
 
 Source maps: Background uses `devtool: 'cheap-module-source-map'` (separate `.map` files), Rendered uses `inline-source-map` (inside the bundle). Both are embedded in the binary with the rest of `dist/`.
+
+`mode: 'development'` also makes webpack define `process.env.NODE_ENV` as `development` in every bundle. The `Logger` of each app checks it to go silent in production, so it never does, even in a release binary. Switch the mode, or set `optimization.nodeEnv`, before relying on it.
 
 ## Background webpack config
 
@@ -51,7 +54,7 @@ Source maps: Background uses `devtool: 'cheap-module-source-map'` (separate `.ma
 | `resolve.fallback.crypto` | `false` | Node's `crypto` is not bundled; OpenPGP.js uses Web Crypto. |
 | `resolve.fallback.buffer` | `buffer/` | `Buffer` for the account kit decoding and the extension. |
 | `resolve.fallback.stream` | `stream-browserify` | Node streams for dependencies of the extension. |
-| `CopyWebpackPlugin` | `node_modules/passbolt-styleguide/src/locales/LOCALE/*.json` to `dist/locales/passbolt-LOCALE/common.json` | The `passbolt-` prefix comes from the Windows app, where a bare locale folder name was read as a locale of the whole app. |
+| `CopyWebpackPlugin` | `node_modules/passbolt-styleguide/src/locales/LOCALE/*.json` to `dist/locales/passbolt-LOCALE/common.json`. The locale is the name of the parent folder, read with `path.basename(path.dirname(...))`, so the build works with `/` and `\` separators. | The `passbolt-` prefix comes from the Windows app, where a bare locale folder name was read as a locale of the whole app. |
 | `ReplaceInFileWebpackPlugin` | In the three bundles, `/locales/{{lng}}/{{ns}}.json` becomes `https://background.dist/Background/dist/locales/passbolt-{{lng}}/{{ns}}.json`, and `/locales/add/{{lng}}/{{ns}}` becomes `https://background.dist/Background/dist/locales/add/passbolt-{{lng}}/{{ns}}` | The i18next load paths of the extension. |
 
 :::note
@@ -71,7 +74,7 @@ There is no `module.rules` entry: the Background code is plain modern JavaScript
 | `babel-loader` rule | `.js` and `.jsx`, preset `@babel/react`, excludes `node_modules` except `passbolt-styleguide` | The styleguide ships JSX source. |
 | `@svgr/webpack` rule | `.svg` to React components, SVGO `preset-default` keeping `viewBox`, ids, title and desc, no id prefixing | Icons such as `LogoSVG`. |
 | `CopyWebpackPlugin` | Locales as above to `dist/locales/passbolt-LOCALE/common.json`; `passbolt-styleguide/build/css/themes` to `dist/themes`; `passbolt-styleguide/src/fonts` to `dist/fonts` | CSS themes and fonts are served as files, not bundled. |
-| `ReplaceInFileWebpackPlugin` | In the three bundles, `/webAccessibleResources/` becomes `/apps/rendered-webview/`, and `/dist/locales/{{lng}}/` becomes `/apps/rendered-webview/dist/locales/passbolt-{{lng}}/` | Rewrites the extension paths baked into the styleguide. |
+| `ReplaceInFileWebpackPlugin` | In the four bundles, `/webAccessibleResources/` becomes `/apps/rendered-webview/`, and `/dist/locales/{{lng}}/` becomes `/apps/rendered-webview/dist/locales/passbolt-{{lng}}/`. Both rules are regular expressions with the `g` flag: a string search replaces only the first match, and the tray bundle holds the quick access routes of `ExtQuickAccess`, more than a hundred `/webAccessibleResources/` paths. | Rewrites the extension paths baked into the styleguide. |
 
 The resulting tree:
 
@@ -80,10 +83,11 @@ apps/rendered-webview/dist/
 ├── rendered-import.js
 ├── rendered-auth.js
 ├── rendered-workspace.js
+├── rendered-tray.js
 ├── vendors-node_modules_cross-fetch_dist_browser-ponyfill_js.js
 ├── locales/passbolt-en-UK/common.json, passbolt-fr-FR/common.json, ...
 ├── themes/
-│   ├── default/          ext_app.min.css, ext_authentication.min.css, api_*.min.css, ...
+│   ├── default/          ext_app.min.css, ext_authentication.min.css, ext_quickaccess.min.css, api_*.min.css, ...
 │   ├── midgar/
 │   ├── solarized_dark/
 │   └── solarized_light/
@@ -112,9 +116,9 @@ In a release build, `rust-embed` compiles the files into the executable. In a de
 `ProtocolService::handle_request` handles every `passbolt://` URL:
 
 1. Refuses any URL or decoded path containing `..` (403), and any host not ending in `.passbolt.localhost` (403).
-2. Picks the webview from the UUID at the start of the host. An unknown UUID gets a 404.
+2. Picks the target from the UUID at the start of the host: the Rendered and the tray popup UUIDs both select the Rendered assets, the Background UUID the Background ones. An unknown UUID gets a 404.
 3. Strips the `apps/rendered-webview/` or `apps/background-webview/` prefix.
-4. `index-import.html`, `index-auth.html` or `index-workspace.html`: generates the page with `local_folder_service::generate_index_html`, sends the CSP as a header too, with `Cache-Control: no-cache, no-store, must-revalidate`.
+4. `index-import.html`, `index-auth.html`, `index-workspace.html` or `index-tray.html`: generates the page with `local_folder_service::generate_index_html`, sends the CSP as a header too, with `Cache-Control: no-cache, no-store, must-revalidate`.
 5. `dist/X`: the file from the webview's `dist` struct. If missing and `X` starts with `locales/`, retries with `locales/passbolt-`.
 6. `src/X` and `img/X`: Rendered only.
 7. Anything else: looked up in the webview's `dist`. This is how the theme CSS's relative font URLs, which resolve to `/apps/rendered-webview/fonts/...`, find `dist/fonts/...`.
@@ -125,15 +129,15 @@ Embedded files get `Cache-Control: public, max-age=31536000, immutable` and a MI
 
 The CSP is built per webview and mode in `src-tauri/src/services/local_folder_service.rs`. `BASE` stands for `passbolt://UUID.passbolt.localhost/apps/WEBVIEW/`.
 
-| Directive | Rendered | Background |
-|---|---|---|
-| `default-src`, `object-src`, `base-uri`, `form-action` | `'none'` | `'none'` |
-| `script-src` | `BASE` | `BASE` |
-| `style-src` | `'self' 'unsafe-inline' BASEdist/themes/` | `'unsafe-inline'` |
-| `font-src` | `BASEfonts/` | not set |
-| `img-src` | import: `BASEimg/`; auth: plus the trusted domain; workspace: plus `data:` and `blob:` | not set |
-| `connect-src` | import: the three IPC URLs; auth and workspace: plus the page origin | the three IPC URLs and the page origin |
-| `frame-src` | the isolation iframe origin | the isolation iframe origin |
+| Directive | Rendered | Tray popup | Background |
+|---|---|---|---|
+| `default-src`, `object-src`, `base-uri`, `form-action` | `'none'` | `'none'` | `'none'` |
+| `script-src` | `BASE` | `BASE` | `BASE` |
+| `style-src` | `'self' 'unsafe-inline' BASEdist/themes/` | same | `'unsafe-inline'` |
+| `font-src` | `BASEfonts/` | same | not set |
+| `img-src` | import: `BASEimg/`; auth: plus the trusted domain; workspace: plus `data:` and `blob:` | `BASEimg/ data:` | not set |
+| `connect-src` | import: the three IPC URLs; auth and workspace: plus the page origin | the three IPC URLs and the page origin | the three IPC URLs and the page origin |
+| `frame-src` | the isolation iframe origin | same | the isolation iframe origin |
 
 The bundles, the themes and the fonts are placed to fit these rules: scripts only from `BASE`, styles only from `dist/themes/`, fonts only from `fonts/`. A change of output paths in webpack must follow the CSP, or the reverse. The rules are explained in [Security](../security/README.md).
 
@@ -141,7 +145,7 @@ The bundles, the themes and the fonts are placed to fit these rules: scripts onl
 
 The repository root still has the files of the Tauri project template: `vite.config.js`, `@vitejs/plugin-react`, `react@^18.3.1` in the root `package.json`, and `"beforeDevCommand": "npm run dev"` with `"devUrl": "http://localhost:1420"` in `tauri.conf.json`. Vite listens on port 1420 (`strictPort: true`), with HMR on 1421 when `TAURI_DEV_HOST` is set, and ignores `src-tauri/`.
 
-None of it reaches the webviews. `webview_service::create_webviews` builds both windows from `passbolt://` URLs (or their `https://passbolt.` form on Windows), never from `devUrl`, and `frontendDist` (`../apps/rendered-webview/dist`) is not where the pages come from either. The only code from the root `src/` folder that runs is `src/isolation/`, the isolation hook Tauri loads from `app.security.pattern.options.dir`.
+None of it reaches the webviews. `webview_service::create_webviews` and `create_tray_popup` build the three windows from `passbolt://` URLs (or their `https://passbolt.` form on Windows), never from `devUrl`, and `frontendDist` (`../apps/rendered-webview/dist`) is not where the pages come from either. The only code from the root `src/` folder that runs is `src/isolation/`, the isolation hook Tauri loads from `app.security.pattern.options.dir`.
 
 ## Related
 

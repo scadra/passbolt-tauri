@@ -9,7 +9,7 @@ See which hosts the app can talk to, how Rust proxies every request of the Backg
 
 ## One way out
 
-Neither webview can open a network connection itself: both CSPs leave HTTPS out of `connect-src` (see [Content Security Policy](content-security-policy.md)). The Background webview's `fetchPolyfill.js` replaces `window.fetch` and sends every `https://` request to Rust:
+No webview can open a network connection itself: every CSP, the tray popup's included, leaves HTTPS out of `connect-src` (see [Content Security Policy](content-security-policy.md)). The Background webview's `fetchPolyfill.js` replaces `window.fetch` and sends every `https://` request to Rust:
 
 ```js title="apps/background-webview/src/polyfill/fetchPolyfill.js (excerpt)"
 const result = await ipc.request('passbolt.http.fetch', {
@@ -20,12 +20,12 @@ const result = await ipc.request('passbolt.http.fetch', {
 });
 ```
 
-Bodies are turned into strings first (`ArrayBuffer`, `Uint8Array`, `FormData`, `URLSearchParams`, `Blob`). `passbolt.http.fetch` is a reserved topic: the Rendered webview cannot send it.
+Bodies are turned into strings first (`ArrayBuffer`, `Uint8Array`, `FormData`, `URLSearchParams`, `Blob`). `passbolt.http.fetch` is a reserved topic: Rendered and the tray popup cannot send it on their channels.
 
 ```mermaid
 sequenceDiagram
   participant BG as Background
-  participant R as Rust handle_http_fetch
+  participant R as Rust handle_fetch_from_ipc
   participant H as http_fetch_service
   participant S as Server
   BG->>R: passbolt.http.fetch url, method, headers, body
@@ -97,17 +97,18 @@ The client uses `reqwest` 0.12 with its default features (plus `json`), which se
 - `OPTIONS` requests are answered locally with `FetchResponse::preflight()` and never sent.
 - An invalid method gets a synthetic `400`. A network error gets `502 Request failed`, a body read error `502 Body read error`.
 - The response body is read as text.
-- `handle_http_fetch` ignores a request without `requestId`, and answers `Missing request data` or `Invalid request data` for a bad payload.
+- `handle_fetch_from_ipc` ignores a request without `requestId`, and answers `Missing request data` or `Invalid request data` for a bad payload.
+- The response body has no size limit, and the client sets no request timeout.
 
 ## Cookies
 
-`CookieState` (`src-tauri/src/state/cookie_state.rs`) is an in-memory `Arc<Mutex<HashMap<String, String>>>` of `name=value` pairs. It is never written to disk, and `auth_service::logout` clears it.
+`CookieState` (`src-tauri/src/state/cookie_state.rs`) is an in-memory `Arc<RwLock<HashMap<String, String>>>` of `name=value` pairs. It is never written to disk. `navigate_both_webviews` clears it each time both webviews enter auth mode (logout, tray **Lock**, session expiry), and `save_account` clears it after an import.
 
 | Operation | Function | Used for |
 |---|---|---|
 | Fill from responses | `harvest_cookies` | Every `Trusted` response |
 | Read one cookie | `cookie_service::get_cookie` | `passbolt.background.get-cookie`, sent by the Background `cookiePolyfill.js` (the browser extension's `chrome.cookies.get`). Reserved topic. |
-| Copy into the Rendered webview | `inject_cookies_into_webview` | Before the MFA page loads, so the server sees the session. Each cookie is set on the trusted host with `path=/`, `Secure`, `HttpOnly`, `SameSite=Strict`. |
+| Copy into the Rendered webview | `inject_cookies_into_webview` | Before the MFA page loads, so the server sees the session. Each cookie is set on the trusted host with `path=/`, `Secure`, `HttpOnly`, `SameSite=Lax`. |
 | Copy back from the Rendered webview | `extract_cookies_from_webview` | After MFA completes, with `cookies_for_url`, on an async task because it deadlocks on the Windows main thread |
 
 `CookieState` keeps only names and values: domain, path, expiry and flags of the `Set-Cookie` header are dropped. All cookies are sent to the trusted origin on every request.

@@ -29,7 +29,8 @@ These modules come from `passbolt-browser-extension/src/all/background_page/even
 | `PownedPasswordEvents` | `passbolt.secrets.powned-password` | import, workspace |
 | `ConfigEvents` | `passbolt.config.read`, `passbolt.config.readAll`, `passbolt.addon.is-configured`, `passbolt.addon.check-domain`, `passbolt.addon.get-domain`, `passbolt.addon.get-version`, `passbolt.addon.get-url` | auth, workspace |
 | `OrganizationSettingsEvents` | `passbolt.organization-settings.get` | auth, workspace |
-| `AccountEvents` | `passbolt.account.get` | workspace |
+| `AccountEvents` | `passbolt.account.get` | auth, workspace |
+| `RememberMeEvents` | `passbolt.remember-me.get-user-latest-choice` | auth, for the login screen of the tray popup |
 | `ActionLogEvents` | `passbolt.actionlogs.find-all-for` | workspace |
 | `CommentEvents` | `passbolt.comments.find-all-by-resource`, `create`, `delete` | workspace |
 | `FolderEvents` | 6 folder topics | workspace |
@@ -52,7 +53,7 @@ The 17 modules in `apps/background-webview/src/events/` rebuild a subset of the 
 | Desktop module | What differs from the extension |
 |---|---|
 | `accountRecoveryEvents.js` | Only the 6 account recovery topics of the workspace; extension controllers. |
-| `authEvents.js` | `passbolt.auth.login` goes to `DesktopAuthenticateController`; `verify-server-key` to `AuthVerifyServerKeyDesktopController`. |
+| `authEvents.js` | `passbolt.auth.login` goes to `DesktopAuthenticateController`; `verify-server-key` to `DesktopServerKeyVerifier`. Adds the extension's `AuthCheckStatusController`, `AuthLogoutController` and `AuthIsMfaRequiredController` for the tray popup. |
 | `authImportEvents.js` | Desktop only: account kit import. |
 | `clipboardEvents.js` | Extension `CopyToClipboardController`, but `navigator.clipboard.writeText` is overridden to go to Rust. |
 | `desktopEvents.js` | Desktop only: logout, passphrase hand-over, `passbolt.auth-import.sign-in`, `passbolt.rendered.is-ready`. |
@@ -70,7 +71,7 @@ The browser extension relies on things a desktop app does not have: a browser ta
 |---|---|---|
 | `DesktopAuthenticateController` with `LoginUserService` | The extension's login controller | No "remember me" and no SSO. Emits `passbolt.auth.after-login` or `passbolt.auth.redirect-to-mfa` with the passphrase, so Rust can carry it to the workspace and drive the MFA page. |
 | `AuthVerifyServerKeyDesktopController` with `DesktopServerKeyVerifier` | `AuthVerifyServerKeyController` | No tab to hand over to the server page on an unknown key: throws `AccountNotFoundError`. Retries once after a logout when a session is still open. |
-| `AuthLogoutController` | The extension's logout controller | Uses `AuthLogoutService` from `passbolt-styleguide`, then emits `passbolt.auth.logout` so Rust navigates both webviews to auth mode. |
+| `AuthLogoutController` | The extension's logout controller | Uses `AuthLogoutService` from `passbolt-styleguide`, then emits `passbolt.auth.logout` so Rust navigates Rendered and Background to auth mode. Bound by `desktopEvents.js`; `authEvents.js` binds the extension's own controller to the same topic. |
 | `DesktopSetAccountController` | none | The account comes from the OS keyring through Rust, as an account kit, at each start, instead of persisting in the extension's storage. |
 | `DesktopPassphraseStorageController` | none | Receives the passphrase Rust carried across the navigation. |
 | `DesktopRenderedIsReadyController` | none | Refreshes the CSRF token with `User.retrieveAndStoreCsrfToken()` when Rendered is ready. |

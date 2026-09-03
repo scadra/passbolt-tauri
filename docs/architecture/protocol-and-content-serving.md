@@ -5,17 +5,17 @@ sidebar_position: 6
 
 # The passbolt:// protocol
 
-This page explains how both webviews get their HTML, scripts, styles, fonts and images from the binary through the custom `passbolt://` protocol.
+This page explains how the three webviews get their HTML, scripts, styles, fonts and images from the binary through the custom `passbolt://` protocol.
 
 ## Why a custom protocol
 
 - **Nothing on disk.** The bundles are embedded in the executable with `rust-embed`, so they cannot be swapped after installation.
-- **One origin per webview.** Each webview gets its own host, so the browser engine treats them as two unrelated sites.
+- **One origin per webview.** Each webview gets its own host, so the browser engine treats them as unrelated sites.
 - **A CSP per page.** The index page is generated on each request with a Content Security Policy that depends on the webview and the mode.
 
 ## Origins
 
-Each webview has a UUID v4, generated once per run in `NavigationState::default()`. Its origin is built from `config::PROTOCOL_SCHEME` (`passbolt`) and `config::DOMAIN_SUFFIX` (`.passbolt.localhost`):
+Each webview (Rendered, Background, tray popup) has a UUID v4, generated once per run in `NavigationState::default()`. Its origin is built from `config::PROTOCOL_SCHEME` (`passbolt`) and `config::DOMAIN_SUFFIX` (`.passbolt.localhost`):
 
 | Platform | Origin seen by the webview | Built by |
 |---|---|---|
@@ -34,7 +34,7 @@ Page URLs follow one pattern, built by `webview_service::build_webview_url()`:
 passbolt://UUID.passbolt.localhost/apps/WEBVIEW/index-MODE.html
 ```
 
-where `WEBVIEW` is `rendered-webview` or `background-webview` and `MODE` is `import`, `auth` or `workspace`.
+where `WEBVIEW` is `rendered-webview` or `background-webview` and `MODE` is `import`, `auth` or `workspace`. The tray popup uses its own UUID, the `rendered-webview` folder and the page `index-tray.html` (`AppMode::Tray`).
 
 ## Registration
 
@@ -56,11 +56,12 @@ flowchart TD
   E -- no --> X3["403 Invalid domain"]
   E -- yes --> F{"host starts with which UUID?"}
   F -- "Rendered UUID" --> G["target = Rendered"]
+  F -- "tray UUID" --> G
   F -- "Background UUID" --> H["target = Background"]
   F -- neither --> X4["404 Unknown webview origin"]
   G --> I["strip apps/WEBVIEW/ prefix"]
   H --> I
-  I --> J{"index-import, index-auth or index-workspace .html?"}
+  I --> J{"index-import, -auth, -workspace or -tray .html?"}
   J -- yes --> K["generate HTML + CSP header"]
   J -- no --> L{"path prefix"}
   L -- "dist/" --> M["dist assets of the target"]
@@ -69,9 +70,11 @@ flowchart TD
   L -- other --> M
 ```
 
-| Path after `apps/WEBVIEW/` | Rendered | Background | Response headers |
+The tray UUID maps to `WebviewTarget::Rendered`: the popup is served from the Rendered assets, with its own origin. `parse_index_mode()` reads the mode from the file name only, so nothing stops a webview from requesting another mode's page on its own origin.
+
+| Path after `apps/WEBVIEW/` | Rendered and tray popup | Background | Response headers |
 |---|---|---|---|
-| `index-import.html`, `index-auth.html`, `index-workspace.html` | Generated page | Generated page | `Content-Type: text/html; charset=utf-8`, `Content-Security-Policy`, `Cache-Control: no-cache, no-store, must-revalidate` |
+| `index-import.html`, `index-auth.html`, `index-workspace.html`, `index-tray.html` | Generated page | Generated page | `Content-Type: text/html; charset=utf-8`, `Content-Security-Policy`, `Cache-Control: no-cache, no-store, must-revalidate` |
 | `dist/...` | `RenderedDistAssets` | `BackgroundDistAssets` | `Content-Type` from the extension, `Cache-Control: public, max-age=31536000, immutable` |
 | `src/...` | `RenderedSrcAssets` (for `src/js/Stylesheet.js`) | Falls back to `dist` | Same |
 | `img/...` | `RenderedImgAssets` | Falls back to `dist` | Same |
@@ -127,25 +130,25 @@ The `dist` folders must exist before you compile the crate: run `npm run build:a
 
 - The CSP is sent twice: as an HTTP header, which applies before any parsing, and as a `meta` tag.
 - The `style` rule hides the isolation iframe that Tauri injects.
-- Only Rendered gets the `stylesheet-manager` script. `Stylesheet.js` reads the theme from `sessionStorage` and adds a `link` to `/apps/rendered-webview/dist/themes/THEME/FILE`, where `FILE` is `ext_authentication.min.css` in import and auth modes and `ext_app.min.css` in workspace mode. It follows theme changes through `storage` events.
-- The bundle is `dist/rendered-MODE.js` or `dist/background-MODE.js`.
+- Only the Rendered target (Rendered and the tray popup) gets the `stylesheet-manager` script. `Stylesheet.js` reads the theme from `sessionStorage` and adds a `link` to `/apps/rendered-webview/dist/themes/THEME/FILE`, where `FILE` is `ext_authentication.min.css` in import and auth modes, `ext_app.min.css` in workspace mode and `ext_quickaccess.min.css` for the popup. It follows theme changes through `storage` events.
+- The bundle is `dist/rendered-MODE.js` (`dist/rendered-tray.js` for the popup) or `dist/background-MODE.js`.
 
 ## The Content Security Policy
 
 `generate_csp()` builds one policy per webview and mode. `BASE` is the asset base of the webview, `passbolt://UUID.passbolt.localhost/apps/WEBVIEW/` (with the Windows form on Windows). `IPC` is the result of `config::ipc_connect_src()`: `ipc://localhost/plugin:event|listen`, `ipc://localhost/plugin:event|emit` and `ipc://localhost/plugin:event|unlisten` (or `https://ipc.localhost/...` on Windows).
 
-| Directive | Rendered | Background |
-|---|---|---|
-| `default-src` | `'none'` | `'none'` |
-| `base-uri`, `object-src`, `form-action` | `'none'` | `'none'` |
-| `frame-src` | the isolation origin, `ISOLATION_SCHEMA://localhost` | same |
-| `script-src` | `BASE` | `BASE` |
-| `style-src` | `'self' 'unsafe-inline' BASEdist/themes/` | `'unsafe-inline'` |
-| `font-src` | `BASEfonts/` | not set |
-| `img-src` | import: `BASEimg/`; auth: adds the trusted domain; workspace: adds the trusted domain, `data:` and `blob:` | not set |
-| `connect-src` | import: `IPC`; auth and workspace: `IPC` and the webview's own origin | `IPC` and the webview's own origin |
+| Directive | Rendered | Tray popup (`Tray` mode) | Background |
+|---|---|---|---|
+| `default-src` | `'none'` | `'none'` | `'none'` |
+| `base-uri`, `object-src`, `form-action` | `'none'` | `'none'` | `'none'` |
+| `frame-src` | the isolation origin, `ISOLATION_SCHEMA://localhost` | same | same |
+| `script-src` | `BASE` | `BASE` | `BASE` |
+| `style-src` | `'self' 'unsafe-inline' BASEdist/themes/` | same | `'unsafe-inline'` |
+| `font-src` | `BASEfonts/` | same | not set |
+| `img-src` | import: `BASEimg/`; auth: adds the trusted domain; workspace: adds the trusted domain, `data:` and `blob:` | `BASEimg/ data:` | not set |
+| `connect-src` | import: `IPC`; auth and workspace: `IPC` and the webview's own origin | `IPC` and the webview's own origin | `IPC` and the webview's own origin |
 
-Neither policy lets a webview connect to the Passbolt server. Background reaches the server through `passbolt.http.fetch`, Rendered never does. Why each directive is there is explained in the [security section](../security/README.md).
+No policy lets a webview connect to the Passbolt server. Background reaches the server through `passbolt.http.fetch`, Rendered never does. Why each directive is there is explained in the [security section](../security/README.md).
 
 ## Assets over IPC
 
@@ -155,7 +158,7 @@ WKWebView refuses `fetch()` on custom schemes, so the Rendered fetch polyfill ca
 2. Looks the path up in `RenderedDistAssets`, then with the `locales/passbolt-` fallback.
 3. Returns a `FetchResponse` shaped `{ status, body, encoding, headers }`: text types (`text/*`, `application/json`, `application/javascript`) as UTF-8, other files as base64.
 
-The response goes back to Rendered as a `SUCCESS` message on the request ID.
+The response goes back as a `SUCCESS` message on the request ID, to the webview that asked (`forward_to_origin`).
 
 ## Related
 

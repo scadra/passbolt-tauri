@@ -5,7 +5,7 @@ sidebar_position: 13
 
 # Commands, errors and config
 
-This page lists the Tauri commands, the `AppError` type and the constants of `config.rs` that the services share.
+This page lists the Tauri commands, the `AppError` type, the debug helpers of `debug_service` and the constants of `config.rs` that the services share.
 
 ## Tauri commands
 
@@ -30,10 +30,13 @@ Every other exchange uses Tauri events, not commands. The isolation hook in `src
 |---|---|---|
 | `src-tauri/capabilities/rendered-webview.json` | `main`, `rendered-webview` | `core:default`, `core:event:allow-listen` and `allow-emit` for `rendered-webview`, `opener:default`, `opener:allow-open-url` for `https://help.passbolt.com/*`, `https://www.passbolt.com/*`, `https://en.wikipedia.org/wiki/Phishing` |
 | `src-tauri/capabilities/background-webview.json` | `background-webview` | `core:default`, `core:event:allow-listen` and `allow-emit` for `background-webview`. No opener. |
+| `src-tauri/capabilities/tray-popup.json` | `tray-popup` | `core:default`, `core:event:allow-listen` and `allow-emit` for `tray-popup`, `opener:default`, `opener:allow-open-url` for `https://help.passbolt.com/*` and `https://www.passbolt.com/*` |
 
 ### Plugins
 
-`tauri_plugin_opener` is the only plugin, used by `navigation_service::handle_new_window_requested`. `src-tauri/src/plugins/mod.rs` is an empty placeholder.
+`tauri_plugin_opener` is the only plugin, used by `navigation_service::handle_new_window_requested` and `rendered_handlers::handle_open_getting_started`. `src-tauri/src/plugins/mod.rs` is an empty placeholder.
+
+The `tauri` crate is compiled with the features `isolation`, `test`, `devtools`, `tray-icon`, `image-png` and `image-ico`.
 
 ## AppError
 
@@ -46,9 +49,22 @@ Every other exchange uses Tauri events, not commands. The isolation hook in `src
 | `CredentialError(String)` | `Credential error: ...` | `keyring_service`: every backend error and `No account to update`. |
 | `WebviewNotFound(String)` | `Webview not found: ...` | Not constructed today. |
 | `SerializationError(serde_json::Error)` | `Serialization error: ...` | `keyring_service`, through `?` on `serde_json::to_string`. |
-| `TauriError(tauri::Error)` | `Tauri error: ...` | `From` conversion only. |
+| `TauriError(tauri::Error)` | `Tauri error: ...` | `tray_service::build_menu`, through `?` on the menu builders. |
+| `TrayInit(String)` | `Tray init failed: ...` | `tray_service::init`: missing window icon, or the tray icon could not be built. |
 
 Most services do not return `AppError`. They log and return early, or return a `String` error (`account_service::save_account`, `clipboard_service::write_to_clipboard`, `webview_security::harden`), or encode the failure in the answer (`FetchResponse` with status 400, 403 or 502). `key_validation` has its own `KeyCheckError`, see [Validation helpers](validation.md).
+
+## debug_service
+
+`src-tauri/src/services/debug_service.rs` gathers debug-only helpers. Each one does nothing in a release build.
+
+| Function | Does | Called by |
+|---|---|---|
+| `trace_debug(message)` | `eprintln!` the message in debug builds | `webview_service`, on new window requests |
+| `trace_page_lock(label)` | `eprintln!("[PL_LOCK] ...")` with the thread ID in debug builds | `webview_service::handle_rendered_page_load` |
+| `init_logger()` | `env_logger::init()` in debug builds only | Nobody: `main.rs` calls `env_logger::init()` itself, in every build |
+| `is_debug()` | `cfg!(debug_assertions)` | Nobody |
+| `open_devtools(window)` | Opens the DevTools in debug builds | Nobody: `webview_service` calls `window.open_devtools()` under `#[cfg(debug_assertions)]` |
 
 ## config.rs
 
@@ -62,6 +78,7 @@ Most services do not return `AppError`. They log and return early, or return a `
 | `DOMAIN_SUFFIX` | `.passbolt.localhost` |
 | `RENDERED_WEBVIEW_LABEL` | `rendered-webview` |
 | `BACKGROUND_WEBVIEW_LABEL` | `background-webview` |
+| `TRAY_WEBVIEW_LABEL` | `tray-popup` |
 
 `DOMAIN_SUFFIX` ends in `.localhost` because WebView2 maps custom protocols to `http(s)://passbolt.HOST/`, and Chromium treats only `*.localhost` as a secure context, which `crypto.subtle` (used by the Tauri isolation bridge) requires.
 
@@ -73,6 +90,8 @@ Most services do not return `AppError`. They log and return early, or return a `
 | `RENDERED_IPC_FORWARD` | `rendered-ipc-forward` | Rust to Rendered |
 | `BACKGROUND_IPC_MESSAGE` | `background-ipc-message` | Background to Rust |
 | `BACKGROUND_IPC_FORWARD` | `background-ipc-forward` | Rust to Background |
+| `TRAY_IPC_MESSAGE` | `tray-ipc-message` | Tray popup to Rust |
+| `TRAY_IPC_FORWARD` | `tray-ipc-forward` | Rust to the tray popup |
 
 ### Native topics
 
@@ -112,7 +131,7 @@ Most services do not return `AppError`. They log and return early, or return a `
 | `isolation_frame_src(schema)` | `SCHEMA://localhost` | `https://SCHEMA.localhost` |
 | `to_navigation_url(url)` | unchanged | `passbolt://` replaced by `https://passbolt.` |
 
-The Rust protocol handler always sees the `passbolt://` form: Tauri normalises the Windows URLs back.
+The Rust protocol handler always sees the `passbolt://` form: Tauri normalises the Windows URLs back. `utils::url::to_webview_url` turns a `passbolt://` URL into the `WebviewUrl` the builders take (`External` on Windows, `CustomProtocol` elsewhere).
 
 ## The define_topics! macro
 

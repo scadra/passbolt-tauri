@@ -13,7 +13,7 @@ Install the Rust toolchain, Node.js and the native libraries Tauri v2 needs on y
 |---|---|---|
 | Rust (via `rustup`) | 1.80.0 or later | `src-tauri/Cargo.toml` sets `rust-version = "1.80.0"`. The code uses `std::sync::LazyLock`, stable since 1.80. |
 | Cargo | ships with Rust | Builds `src-tauri/` (crate `passbolt`, edition 2021). |
-| Node.js and npm | a current LTS | Builds the webviews with webpack 5 and runs Jest 29. No `engines` field or `.nvmrc` pins a version; the docs workflow uses Node 22. |
+| Node.js and npm | a current LTS | Builds the webviews with webpack 5 and runs Jest 29. No `engines` field or `.nvmrc` pins a version; the Dev Container and the docs workflow use Node 22, the SonarQube workflow Node 20. |
 | Git | any | Clone the repository. npm also uses it for one Git dependency, see [Installation](installation.md). |
 | Tauri CLI | 2.x | Installed locally by `npm install` (`@tauri-apps/cli` in the root `devDependencies`). You do not need `cargo install tauri-cli`. |
 
@@ -83,6 +83,7 @@ sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
 ```
 
 - `libwebkit2gtk-4.1-dev`: WebKitGTK, the webview Tauri uses on Linux.
+- `libayatana-appindicator3-dev`: the system tray icon (the `tray-icon` feature of `tauri`).
 - `libdbus-1-dev` and `pkg-config`: the `sync-secret-service` feature of `keyring` links
   `libdbus-sys` to talk to the Secret Service over D-Bus.
 
@@ -114,10 +115,29 @@ WebKitGTK hardening is not implemented yet: `apply_linux_settings` in
 development, but macOS is the platform with the most native hardening today.
 :::
 
+## Dev Container
+
+`.devcontainer/` defines a container for the JavaScript side, which VS Code and JetBrains IDEs
+can open (**Reopen in Container**):
+
+| Item | Value |
+|---|---|
+| Image | `mcr.microsoft.com/devcontainers/typescript-node:22`, user `node` |
+| Workspace | the repository, mounted at `/workspaces/passbolt-desktops` |
+| npm guard | `@aikidosec/safe-chain`, whose shims come first on the `PATH`: npm refuses packages published less than 48 hours ago (`minimumPackageAgeHours`), except `@passbolt/*` and `@aikidosec/*` |
+| Extras | the Git feature, the Claude Code CLI (updated by `post-start.sh`), your `~/.claude` mounted |
+| After creation | `npm install` at the root |
+
+The container has no Rust toolchain, no Tauri system libraries and no Secret Service: use it to
+build and test the webviews (`npm run build:webviews`, `npm test` in each app). Run
+`tauri dev`, `cargo test` and `cargo clippy` on the host. The `.husky/pre-push` hook calls
+`cargo clippy`, so a push from inside the container fails unless you install Rust there.
+
 ## Editor
 
 The repository recommends three VS Code extensions in `.vscode/extensions.json`:
-`tauri-apps.tauri-vscode`, `rust-lang.rust-analyzer` and `vadimcn.vscode-lldb`.
+`tauri-apps.tauri-vscode`, `rust-lang.rust-analyzer` and `vadimcn.vscode-lldb`. The Dev Container
+adds ESLint, Prettier, Jest and Claude Code.
 
 ## Next steps
 

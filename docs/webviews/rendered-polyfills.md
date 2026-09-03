@@ -13,9 +13,9 @@ The files are in `apps/rendered-webview/src/polyfill/`. Unlike Background, Rende
 
 | File | What it changes | Modes |
 |---|---|---|
-| `browserPolyfill.js` | `window.chrome.webview = true` | all |
-| `browserSecurityPolyfill.js` | Blocks browser shortcuts and the native context menu | all |
-| `externalLinkPolyfill.js` | `window.open` and clicks on external links open the system browser | all |
+| `browserPolyfill.js` | `window.chrome.webview = true` | all, and the tray popup |
+| `browserSecurityPolyfill.js` | Blocks browser shortcuts and the native context menu | all, and the tray popup |
+| `externalLinkPolyfill.js` | `window.open` and clicks on external links open the system browser | import, auth, workspace; not the tray popup |
 | `fetchPolyfill.js` | `fetch` of `passbolt://` assets goes through IPC | auth, workspace |
 | `dragAndDropPolyfill.js` | Rebuilds HTML5 drag and drop from mouse events | workspace |
 
@@ -97,6 +97,7 @@ Details:
 ## Related
 
 - [Rendered webview](rendered-webview.md): the apps that use these shims.
-- [Background polyfills](background-polyfills.md): the security lock shared by both webviews.
+- [Background polyfills](background-polyfills.md): the security lock shared by the webviews.
+- [Tray popup webview](tray-webview.md): which polyfills the popup loads.
 - [Bundling and embedding](bundling.md): where the locale files and themes come from.
 - [Security](../security/README.md): the opener allow list and the navigation guard.

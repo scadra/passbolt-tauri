@@ -45,7 +45,7 @@ npm run tauri:dev:debug
 - **Rust**: pick a `RUST_LOG` level (`npm run tauri:dev:debug`), see the run in development
   page of [Get started](../getting-started/README.md). The `[RenderedTopic]` and
   `[BackgroundTopic]` lines show every topic routed, dropped or refused.
-- **JavaScript**: debug builds open the DevTools of both webviews. The **Passbolt Background**
+- **JavaScript**: debug builds open the DevTools of the three webviews (except on Windows, where `webview_security` turns them off in every build). The **Passbolt Background**
   window is hidden, but its DevTools window opens anyway: that is where the extension code and
   OpenPGP run.
 - **Breakpoints in Rust**: the recommended `vadimcn.vscode-lldb` extension debugs the binary in
@@ -75,7 +75,8 @@ flowchart LR
 
    For a new module, add `pub mod` to `src-tauri/src/topics/mod.rs` and its `values()` to the
    `all_topic_sets` vector of `AllowedTopics::default()` in `src-tauri/src/models/messaging.rs`.
-   A topic Rust does not know is dropped with `Topic not allowed from Rendered, dropping`.
+   A topic Rust does not know is dropped with `DROP topic not allowed from Rendered or Tray`. The
+   tray popup goes through the same whitelist on `tray-ipc-message`.
 2. **Native topic?** If Rust itself handles it, add a constant to `src-tauri/src/config.rs`, list
    it in the `native` vector of `AllowedTopics`, add it to `reserved` if Rendered must never send
    it, and route it in `RenderedTopicService::handle` or `BackgroundTopicService::handle`.
@@ -85,17 +86,52 @@ flowchart LR
 4. **Test it.** Add a case to `src-tauri/tests/models/messaging.rs` or
    `tests/services/rendered_topic.rs`, and a Jest test for the controller.
 
+The `add-ipc-topic` skill in `.claude/skills/` walks through the same steps.
+
 ## 5. Check before you push
 
 ```bash
-cargo clippy --manifest-path=src-tauri/Cargo.toml
+cargo clippy --manifest-path=src-tauri/Cargo.toml -- -D warnings
 cargo test --manifest-path=src-tauri/Cargo.toml
 (cd apps/background-webview && npm run lint && npm test)
 (cd apps/rendered-webview && npm run lint && npm test)
 ```
 
-No CI workflow runs these checks yet: `.github/workflows/docs.yml` only builds the documentation.
-Run them yourself.
+### The pre-push hook
+
+`npm install` at the root runs `husky` (the `prepare` script), which installs `.husky/pre-push`. Before every `git push` it runs:
+
+1. `npm run lint` in `apps/background-webview` and in `apps/rendered-webview` (lockfile lint, then ESLint);
+2. `mkdir -p` of both `dist` folders, so that `rust-embed` compiles;
+3. `cargo clippy --manifest-path=src-tauri/Cargo.toml -- -D warnings`.
+
+A failure stops the push. The hook does not run the tests.
+
+### CI
+
+| Pipeline | File | Runs on | Jobs |
+|---|---|---|---|
+| GitLab CI | `.gitlab-ci.yml` | Merge requests, pushes to `main` | See below |
+| SonarQube Analysis | `.github/workflows/sonarqube.yml` | Pushes and pull requests on `tauri`, `tauri-2`, `main` | JS tests with coverage, Rust tests with `cargo llvm-cov`, then the SonarQube scan |
+| Documentation | `.github/workflows/docs.yml` | Changes to `docs/`, `website/` | The Docusaurus build, see [Writing the docs](writing-the-docs.md) |
+
+The GitLab pipeline has four stages, in the `node:20-bookworm` image:
+
+| Stage | Job | Does | Blocking |
+|---|---|---|---|
+| lint | `lint:background-webview`, `lint:rendered-webview` | `npm ci`, `npm run lint` | Yes |
+| lint | `lint:rust` | Installs the WebKitGTK libraries and Rust stable, then `cargo clippy -- -D warnings` | Yes |
+| test | `test:background-webview`, `test:rendered-webview` | `npm run test:coverage`; JUnit and Cobertura reports | Yes |
+| test | `test:rust` | Starts D-Bus and an unlocked `gnome-keyring-daemon`, writes placeholder bundles in `dist/`, runs `cargo llvm-cov`, converts the LCOV report to SonarQube's generic format (`src-tauri/coverage/sonar-coverage.xml`) | Yes |
+| build | `build:webview-dist` | `npm ci && npm run build` in both apps, keeps `dist/` one day | Yes |
+| security | `sonarqube` | `sonar-scanner` with `sonar-project.properties`, waits for the quality gate | No (`allow_failure`) |
+| security | `audit:js` | `npm audit --audit-level=critical` in both apps | No |
+| security | `audit:rust` | `cargo audit` on `src-tauri/Cargo.lock` | No |
+| security | `secret-detection` | `gitleaks detect` | No |
+
+The macOS and Windows build jobs (`.build:macos`, `.build:windows`) are disabled: their names start with a dot, because they need self-hosted runners.
+
+`sonar-project.properties` sets the sources (`apps/*/src`, `src-tauri/src`), the tests (`*.test.js`, `src-tauri/tests/**/*.rs`), the LCOV and JUnit reports of both apps and the Rust coverage file. CI needs the `SONAR_TOKEN` and `SONAR_HOST_URL` variables.
 
 ## 6. Commit and open a pull request
 

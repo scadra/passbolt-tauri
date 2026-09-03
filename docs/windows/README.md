@@ -7,7 +7,7 @@ sidebar_position: 1
 
 Understand where Passbolt Desktop comes from: the Passbolt Windows application, and what the Tauri port kept, changed, improved or lost.
 
-Passbolt Desktop did not start from a blank page. It is a port of the Passbolt Windows app (`passbolt-windows`), a C# UWP application published on the Microsoft Store that hosts two WebView2 controls: a visible **Rendered** webview and a hidden **Background** webview that runs the browser extension's code. The Tauri app keeps that design, the same topic names, the same JavaScript apps and the same keyring entries, and moves the native side from C# to Rust so it runs on macOS, Windows and Linux.
+Passbolt Desktop did not start from a blank page. It is a port of the Passbolt Windows app (`passbolt-windows`), a C# UWP application published on the Microsoft Store that hosts two WebView2 controls: a visible **Rendered** webview and a hidden **Background** webview that runs the browser extension's code. The Tauri app keeps that design, the same topic names, the same JavaScript apps and the same keyring entries, and moves the native side from C# to Rust so it runs on macOS, Windows and Linux. Since the move to the code of [passbolt-desktop](../desktop/README.md), it also has what the Windows app never had: a system tray and a third webview, the quick access popup.
 
 ```mermaid
 flowchart LR
@@ -17,8 +17,9 @@ flowchart LR
     WB["Background WebView2"]
   end
   subgraph Tauri["Passbolt Desktop: Rust + Tauri v2"]
-    TC["RenderedTopicService + BackgroundTopicService"]
+    TC["RenderedTopicService + BackgroundTopicService + tray_service"]
     TR["Rendered webview"]
+    TT["Tray popup webview: new"]
     TB["Background webview"]
   end
   WR -- "JS apps reused" --> TR
@@ -37,7 +38,7 @@ Every page reads "previous Windows app, then Tauri". For each difference it says
 | **Trade-off** | Better on one axis, worse on another. |
 | **Regressed** | The Windows app did it, the Tauri app does not do it yet, or does it less well. |
 
-The Windows sources quoted here are those of `passbolt-windows` at version 2.16.0 (package manifest), aligned with browser extension 5.18. The Tauri app embeds browser extension 5.11.1: some differences come from the Windows app having moved on since the fork, and the pages say so.
+The Windows sources quoted here are those of `passbolt-windows` at version 2.16.0 (package manifest), aligned with browser extension 5.18. The Tauri app embeds browser extension 5.11.1: some differences come from the Windows app having moved on since the fork, and the pages say so. The Tauri side is the code of this branch: passbolt-desktop with the security fixes of the old `master` on top.
 
 ## Pages
 
@@ -55,17 +56,19 @@ The Windows sources quoted here are those of `passbolt-windows` at version 2.16.
 | [Porting map](porting-map.md) | Every Windows class and its Tauri module. |
 | [Lessons and remaining gaps](lessons-and-gaps.md) | What the port teaches, and what is still to port from the Windows app. |
 
-## Five differences to remember
+## Six differences to remember
 
 1. **Platforms.** The Windows app is UWP and WebView2 only. The Tauri app runs on WebView2, WKWebView and WebKitGTK from one Rust code base.
 2. **Network.** Windows intercepted every request of the webviews with `WebResourceRequested` and proxied the server calls with `HttpClient`. Tauri gives the webviews no network at all: Background calls `passbolt.http.fetch` and Rust sends the request with `reqwest`.
 3. **IPC trust.** Windows trusted any whitelisted topic from either webview. Tauri adds the isolation hook, per-webview listeners, reserved topics Rendered may not send, and one-shot request IDs split by direction.
 4. **Storage.** Windows wrote the extension's storage to the real, on-disk `localStorage` of both webviews. Tauri keeps it in memory and copies it to Rendered over IPC.
-5. **Hardening.** Windows disabled devtools, context menus, accelerator keys, password autosave, host objects and script dialogs on WebView2, and filtered every resource by context. On Windows the Tauri app does not apply those settings yet.
+5. **Hardening.** Windows disabled seven WebView2 settings (devtools, swipe, context menus, accelerator keys, password autosave, host objects, script dialogs) and filtered every resource by context. The Tauri app now turns off the same seven, plus zoom, pinch zoom, the status bar and general autofill (`webview_security::apply_windows_settings`); it has no per-context resource filter, only the CSP.
+6. **Tray.** The Windows app is a single window that quits when closed. The Tauri app hides to the tray on close (and on minimize on Windows), and its tray menu offers **Open Passbolt**, **Lock** and **Quit**, with a quick access popup on left click.
 
 ## Related
 
 - [Introduction](../README.md)
+- [passbolt-desktop](../desktop/README.md)
 - [Architecture](../architecture/README.md)
 - [Security](../security/README.md)
 - [Roadmap](../roadmap/README.md)

@@ -60,16 +60,16 @@ The topic whitelist, in `models/messaging.rs`.
 
 | Field | Content |
 |---|---|
-| `topics: HashSet<String>` | The `values()` of the 33 `define_topics!` modules, plus 21 native topics from `config.rs`. |
-| `reserved_topics: HashSet<String>` | 22 known topics Rendered may not send, such as `passbolt.background.save-account`, `passbolt.background.store-passphrase`, `passbolt.http.fetch`, `passbolt.auth.after-login`, `passbolt.auth.redirect-to-mfa` and the three `passbolt.background.localstorage-*` topics. |
+| `topics: HashSet<String>` | The `values()` of the 37 `define_topics!` modules (153 entries, 152 distinct strings: `passbolt.password-generator.settings` is declared twice), plus 21 native topics from `config.rs`: 171 distinct topics. |
+| `reserved_topics: HashSet<String>` | 22 known topics that Rendered and the tray popup may not send, such as `passbolt.background.save-account`, `passbolt.background.store-passphrase`, `passbolt.http.fetch`, `passbolt.auth.after-login`, `passbolt.auth.redirect-to-mfa` and the three `passbolt.background.localstorage-*` topics. |
 
 | Method | Returns |
 |---|---|
 | `AllowedTopics::new()` / `default()` | Builds both sets. |
 | `is_allowed(topic)` | `topic` is in `topics`. |
-| `is_allowed_from_rendered(topic)` | `is_allowed` and not reserved. |
+| `is_allowed_from_rendered(topic)` | `is_allowed` and not reserved. Applied to the Rendered and the tray channels alike. |
 
-`RenderedTopicService` owns one instance. The full lists and their rationale are in [IPC](../ipc/README.md).
+`ipc_listener_service` creates two `RenderedTopicService` values, one per channel, and each owns one instance. The full lists and their rationale are in [IPC](../ipc/README.md).
 
 ## AccountMetadata
 
@@ -115,7 +115,7 @@ The anti-phishing token shown on the login screen.
 
 ## AccountSecret
 
-The passphrase-encrypted private key, stored as `account-secret`. Derives `Zeroize` and `ZeroizeOnDrop`: dropping it, or setting an `Option<AccountSecret>` to `None`, wipes the key.
+The passphrase-encrypted private key, stored as `account-secret`. Derives `Zeroize` and `ZeroizeOnDrop`: dropping it, or setting an `Option<AccountSecret>` to `None`, wipes the key. It also derives `Debug`, which prints the armored key: never format it with `{:?}`.
 
 | Field | Type | JSON name |
 |---|---|---|
@@ -235,6 +235,15 @@ An RBAC row in the shape of `passbolt.rbacs.find-me`, created by `rbac_service`.
 |---|---|
 | `src-tauri/tests/models/ipc_message.rs` | 6 tests: `new_message_has_only_topic`, `success_response_carries_request_id_as_topic`, `error_response_has_error_status`, `deserializes_camel_case_fields_from_js`, `deserializes_minimal_payload_without_optional_fields`, `serialization_omits_none_fields`. |
 | `src-tauri/tests/models/messaging.rs` | 8 tests on `AllowedTopics`: module and native topics allowed, unknown rejected, Rendered may send its own topics but not pass for Rust or Background, reserved topics stay known. |
+| `src-tauri/tests/models/account_metadata.rs` | 11 tests: valid JSON, optional fields, missing required fields, extra fields ignored, round trip, the `textColor` alias, invalid JSON. |
+
+:::note
+`src-tauri/tests/models/account_secret.rs` expects the `Debug` output of `AccountSecret` to show `[REDACTED]` instead of the key. `tests/models.rs` does not declare it, so it never runs; it would fail against the derived `Debug`.
+:::
+
+## Files that are not compiled
+
+`models/app_mode.rs`, `models/index_context.rs` and `models/webview_target.rs` are not declared in `models/mod.rs`. The types in use are `state::AppMode` and `local_folder_service::{IndexContext, WebviewTarget}`.
 
 ## Related
 

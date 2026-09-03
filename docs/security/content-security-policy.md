@@ -9,7 +9,7 @@ Read the exact Content Security Policy each webview gets in each mode, and why e
 
 ## Where the CSP comes from
 
-Tauri's own CSP injection is off (`"csp": null` in `tauri.conf.json`). `ProtocolService::handle_webview_request` builds the policy for every `index-import.html`, `index-auth.html` and `index-workspace.html` request with `local_folder_service::generate_csp` and sends it twice:
+Tauri's own CSP injection is off (`"csp": null` in `tauri.conf.json`). `ProtocolService::handle_webview_request` builds the policy for every `index-import.html`, `index-auth.html`, `index-workspace.html` and `index-tray.html` request with `local_folder_service::generate_csp` and sends it twice:
 
 | Channel | Why |
 |---|---|
@@ -24,6 +24,7 @@ The index response also carries `Cache-Control: no-cache, no-store, must-revalid
 |---|---|---|
 | `RV_BASE` | `passbolt://<RENDERED_UUID>.passbolt.localhost/apps/rendered-webview/` | `https://passbolt.<RENDERED_UUID>.passbolt.localhost/apps/rendered-webview/` |
 | `RV_ORIGIN` | `passbolt://<RENDERED_UUID>.passbolt.localhost/` | `https://passbolt.<RENDERED_UUID>.passbolt.localhost/` |
+| `TR_BASE`, `TR_ORIGIN` | As `RV_BASE` and `RV_ORIGIN`, with `<TRAY_UUID>` | Same, with `<TRAY_UUID>` |
 | `BG_BASE` | `passbolt://<BACKGROUND_UUID>.passbolt.localhost/apps/background-webview/` | `https://passbolt.<BACKGROUND_UUID>.passbolt.localhost/apps/background-webview/` |
 | `BG_ORIGIN` | `passbolt://<BACKGROUND_UUID>.passbolt.localhost/` | `https://passbolt.<BACKGROUND_UUID>.passbolt.localhost/` |
 | `IPC` | `ipc://localhost/plugin:event\|listen ipc://localhost/plugin:event\|emit ipc://localhost/plugin:event\|unlisten` | `https://ipc.localhost/plugin:event\|listen https://ipc.localhost/plugin:event\|emit https://ipc.localhost/plugin:event\|unlisten` |
@@ -55,6 +56,22 @@ What this means for the UI:
 - No HTTP request to any server: `connect-src` lists the three Tauri event endpoints and, from the auth mode on, the webview's own origin.
 - Images from the server are allowed from the auth mode on (avatars, logos), and `data:` and `blob:` images in the workspace only.
 - `form-action 'none'` stops a form from posting anywhere, `base-uri 'none'` stops a `<base>` tag from redirecting relative URLs, `object-src 'none'` stops plugins.
+
+## Tray popup
+
+The popup is served as a Rendered page in `AppMode::Tray`, from its own UUID, so `generate_rendered_csp` builds its policy with `TR_BASE` (still the `apps/rendered-webview/` path) and `TR_ORIGIN`.
+
+| Directive | Tray |
+|---|---|
+| `default-src`, `base-uri`, `object-src`, `form-action` | `'none'` |
+| `frame-src` | `ISOLATION` |
+| `script-src` | `TR_BASE` |
+| `style-src` | `'self' 'unsafe-inline' TR_BASEdist/themes/` |
+| `font-src` | `TR_BASEfonts/` |
+| `img-src` | `TR_BASEimg/ data:`: no trusted domain, no `blob:` |
+| `connect-src` | `IPC TR_ORIGIN` |
+
+The page loads `dist/rendered-tray.js` and the stylesheet `ext_quickaccess.min.css`. No test covers this mode yet.
 
 ## Background webview
 

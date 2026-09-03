@@ -23,7 +23,7 @@ mode the app is in at each step.
 At startup, `determine_initial_mode` in `src-tauri/src/main.rs` reads the `account-metadata`
 entry of the OS keyring (service `com.passbolt.desktop`):
 
-- **No account**: mode `import`, both webviews load `index-import.html`.
+- **No account**: mode `import`, Rendered and Background load `index-import.html`.
 - **An account**: mode `auth`. The metadata and the secret go to the `CredentialCache` of
   `AppState` (so the keyring prompts at most once), and `metadata.domain` becomes the trusted
   domain of the navigation state.
@@ -66,7 +66,8 @@ Rust then runs `account_service::save_account`:
   the keyring;
 - caches both, sets the trusted domain, switches the mode to `auth` and marks the import as
   pending (`set_import_pending(true)`);
-- reloads **both** webviews on `index-auth.html`.
+- clears the cookie jar and reloads Rendered and Background on `index-auth.html`. The tray popup
+  is not reloaded: it mounts its login screen once the new Background is ready.
 
 ## 2. Sign in
 
@@ -75,8 +76,9 @@ When the Background webview of `auth` mode has its listener up, it sends
 `passbolt.account.set-current` (`auth_service::send_account_kit`).
 
 Enter your passphrase on the login screen. Background signs in against the server; every HTTP
-request goes through the Rust proxy (`passbolt.http.fetch`), because the CSP of both webviews
-allows no network origin but IPC.
+request goes through the Rust proxy (`passbolt.http.fetch`), because the CSP of the webviews
+allows no network origin but IPC. You can also sign in from the tray: left-click the icon and use
+the login screen of the quick access popup; the result is the same.
 
 - **Success**: Background sends `passbolt.auth.after-login` with the passphrase. Rust keeps the
   passphrase in a `Zeroizing` buffer (`AuthState`), clears the pending import and navigates
@@ -87,7 +89,7 @@ allows no network origin but IPC.
   is detected (`mfa_service::has_mfa_completed`), Rust moves on to the workspace.
 - **Failure**: Background sends `passbolt.background.authentication-error`. If the account was
   imported during this run and never signed in, `account_service::rollback_import` removes it
-  from the keyring and sends both webviews back to `import`. An account that already signed in
+  from the keyring and sends Rendered and Background back to `import`. An account that already signed in
   once is never removed by a failed attempt.
 
 ## 3. Reach the workspace
@@ -99,6 +101,7 @@ sequenceDiagram
   participant B as Background
   B->>Rust: passbolt.auth.after-login + passphrase
   Rust->>B: navigate to index-workspace.html
+  Rust->>Rust: reload the tray popup on index-tray.html
   B->>Rust: passbolt.background.is-ready
   Rust->>B: passbolt.background.store-passphrase
   Rust->>R: navigate to index-workspace.html
@@ -111,11 +114,18 @@ The passphrase is handed over once (`AuthState::take_passphrase`) and Rendered o
 after Background booted, so the workspace never starts without its worker. The window then shows
 the Passbolt workspace with the `ext_app.min.css` theme.
 
-## 4. Next launches
+## 4. Use the tray
+
+Left-click the tray icon: the quick access popup shows your passwords, with search, filters, the
+view of a resource and a form to create one. Right-click it for **Open Passbolt**, **Lock** and
+**Quit**. See [Tray popup webview](../webviews/tray-webview.md).
+
+## 5. Next launches
 
 The keyring now holds the account, so the app opens directly on the login screen. Signing out
-(`passbolt.auth.logout`) clears the session cookies and returns both webviews to `auth`; the
-account stays in the keyring.
+(`passbolt.auth.logout`) or **Lock** clears the session cookies and returns Rendered and Background
+to `auth`; the account stays in the keyring. Closing the window keeps you signed in: the app is
+still running in the tray.
 
 :::tip
 To see the topics go by, run `npm run tauri:dev:debug`: `RenderedTopicService` and

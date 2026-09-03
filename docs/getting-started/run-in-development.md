@@ -5,7 +5,7 @@ sidebar_position: 4
 
 # Run in development
 
-Build the two webviews, start the app with `tauri dev` and choose how much the Rust core logs.
+Build the webview bundles, start the app with `tauri dev`, find its window and tray icon, and choose how much the Rust core logs.
 
 ## Prerequisites
 
@@ -19,8 +19,9 @@ npm run build:webviews
 ```
 
 `build:webviews` runs `npm run build` (webpack) in `apps/background-webview`, then in
-`apps/rendered-webview`, without `npm install`. Use `npm run build:all` instead the first time or
-after a dependency change.
+`apps/rendered-webview`, without `npm install`. The Rendered build writes the tray popup bundle,
+`rendered-tray.js`, with the three others. Use `npm run build:all` instead the first time or after
+a dependency change.
 
 ## 2. Start the app
 
@@ -35,19 +36,33 @@ Tauri then:
    fails if the port is taken.
 2. Compiles `src-tauri/` in debug mode and starts the binary.
 3. `main()` in `src-tauri/src/main.rs` calls `env_logger::init()`, registers the `passbolt://`
-   protocol, reads the OS keyring in `determine_initial_mode` and picks `import` or `auth`.
+   protocol, adds the Passbolt icon to the system tray, reads the OS keyring in
+   `determine_initial_mode` and picks `import` or `auth`.
 4. `webview_service::create_webviews` opens the **Passbolt** window (label `rendered-webview`,
    1024 x 768) and the hidden **Passbolt Background** window (label `background-webview`), each on
-   `passbolt://<uuid>.passbolt.localhost/apps/<webview>/index-<mode>.html`.
+   `passbolt://<uuid>.passbolt.localhost/apps/<webview>/index-<mode>.html`. Then
+   `create_tray_popup` creates the hidden **Passbolt Quick Access** popup (label `tray-popup`), on
+   `index-tray.html`.
 
 :::note
-`tauri.conf.json` declares no window in `app.windows`, so nothing loads the Vite dev server: both
-webviews come from the `passbolt://` protocol. Vite, `@vitejs/plugin-react` and the React 18 of the
-root `package.json` are leftovers of the Tauri + React template that Tauri still starts. There is
-no hot reload of the webviews.
+`tauri.conf.json` declares no window in `app.windows`, so nothing loads the Vite dev server: the
+three webviews come from the `passbolt://` protocol. Vite, `@vitejs/plugin-react` and the React 18
+of the root `package.json` are leftovers of the Tauri + React template that Tauri still starts.
+There is no hot reload of the webviews.
 :::
 
-## 3. Iterate
+## 3. Use the window and the tray
+
+| You do | The app does |
+|---|---|
+| Close the **Passbolt** window | Hides it; the app keeps running in the tray. On Windows, minimizing hides it too. |
+| Right-click the tray icon | Opens the menu: **Open Passbolt**, **Lock**, **Quit**. |
+| **Open Passbolt** | Shows the window again. |
+| **Lock** | Goes back to the login screen (auth mode), without the server logout. |
+| **Quit** | Ends the process. Do this, or stop `tauri dev` with `Ctrl+C`, before you restart. |
+| Left-click the tray icon | Shows or hides the quick access popup, under the icon (or above it when the taskbar is at the bottom). It stays empty in import mode. In debug builds it does not hide when it loses focus, so the DevTools can stay open. |
+
+## 4. Iterate
 
 | You changed | Do this |
 |---|---|
@@ -59,9 +74,10 @@ In a debug build, `rust-embed` reads the embedded folders from disk at runtime i
 binary, so a webview rebuild does not need a Rust recompilation. A release build embeds the files
 at compile time.
 
-Debug builds open the DevTools of both webviews at startup (`open_devtools()` under
+Debug builds open the DevTools of the three webviews at startup (`open_devtools()` under
 `#[cfg(debug_assertions)]` in `webview_service.rs`), and `.devtools(cfg!(debug_assertions))` keeps
-them disabled in release builds.
+them disabled in release builds. On Windows, the WebView2 hardening of `webview_security.rs` turns
+the DevTools off in every build (`SetAreDevToolsEnabled(false)`).
 
 ## Choose a log level
 
@@ -83,9 +99,9 @@ RUST_LOG=warn,passbolt::services::http_fetch_service=debug npx tauri dev
 
 :::caution
 Debug builds also write diagnostic lines to stderr with `eprintln!`, whatever `RUST_LOG` says:
-`[PROTO]`, `[LOCK]`, `[PL_LOCK]`, `[H_LOCK]`, `[HTTP]`, `[NavigationService]`,
-`[on_new_window]`. They are compiled out of release builds (`cfg!(debug_assertions)` or the
-`diag_log!` macro of `services/topics/handlers.rs`). The `[MFA_PERF]` lines of
+`[PROTO]`, `[LOCK]`, `[PL_LOCK]`, `[H_LOCK]`, `[EMIT]`, `[HTTP]`, `[NavigationService]`,
+`[on_new_window]`. They are compiled out of release builds (`cfg!(debug_assertions)`, the helpers
+of `services/debug_service.rs`, or the `diag_log!` macro of `services/topics/handlers.rs`). The `[MFA_PERF]` lines of
 `auth_service.rs` and `background_handlers.rs` are not gated and print in every build.
 :::
 
@@ -98,22 +114,23 @@ Debug builds also write diagnostic lines to stderr with `eprintln!`, whatever `R
 | `dev` | `vite`: the dev server on port 1420, started by `tauri dev`. |
 | `build` | `vite build`. Not used by Tauri. |
 | `preview` | `vite preview`. |
-| `build:webviews` | `npm run build` in both webviews. |
-| `build:all` | `npm install && npm run build` in both webviews. Also the `beforeBuildCommand` of `tauri build`. |
+| `build:webviews` | `npm run build` in both webview apps. |
+| `build:all` | `npm install && npm run build` in both webview apps. Also the `beforeBuildCommand` of `tauri build`. |
 | `tauri` | The Tauri CLI: `npm run tauri -- <COMMAND>`. |
 | `tauri:dev` | `RUST_LOG=warn,passbolt=info tauri dev` |
 | `tauri:dev:debug` | `RUST_LOG=debug tauri dev` |
 | `tauri:dev:trace` | `RUST_LOG=trace tauri dev` |
 | `tauri:dev:release` | `tauri dev -- --release` |
 | `account:delete:macos` | Deletes the two Keychain entries, see [Reset the local account](reset-local-account.md). |
+| `prepare` | `husky`: installs the `.husky/pre-push` hook. npm runs it after `npm install` at the root. |
 
 ### `apps/background-webview` and `apps/rendered-webview`
 
-Both webviews have the same scripts.
+Both webview apps have the same scripts.
 
 | Script | Runs |
 |---|---|
-| `build` | `webpack`: three entries, `index-import.js`, `index-auth.js`, `index-workspace.js`, in `mode: 'development'`. |
+| `build` | `webpack` in `mode: 'development'`: three entries, `index-import.js`, `index-auth.js`, `index-workspace.js`, plus `index-tray.js` in the Rendered app. |
 | `build-watch` | `webpack --watch`. |
 | `test` | `jest`. |
 | `test:unit` | `jest --no-cache ./src/` |
@@ -132,7 +149,10 @@ The webpack configs differ in what they copy and rewrite:
   `passbolt-styleguide`; SVGs through `@svgr/webpack`; aliases `react`, `react-dom`,
   `react-router-dom` and `react-i18next` to its own `node_modules` so the styleguide uses React
   17; copies locales, `build/css/themes` to `dist/themes` and `src/fonts` to `dist/fonts`;
-  rewrites `/webAccessibleResources/` to `/apps/rendered-webview/`.
+  rewrites every `/webAccessibleResources/` to `/apps/rendered-webview/` in the four bundles.
+
+`mode: 'development'` makes `NODE_ENV` `development` in every bundle, so the JS `Logger` prints
+even in a release build. See [Error handling and logging](../architecture/error-handling-and-logging.md#javascript).
 
 ## Next steps
 

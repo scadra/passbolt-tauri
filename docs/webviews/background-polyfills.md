@@ -63,7 +63,9 @@ There is no `sendMessage`, `connect`, `onMessage` or `onInstalled`: messaging go
 
 ## `chrome.storage.local`
 
-The storage polyfill keeps every key in a module-level `Map`, with no size limit (the resources cache can reach about 15 MB). It also copies `_passbolt_data` to `sessionStorage`, and sends every change to Rendered over IPC.
+The storage polyfill keeps every key in a module-level `Map`, with no size limit (the resources cache can reach about 15 MB). It also copies `_passbolt_data` to `sessionStorage`, and sends every change to Rendered (and, through Rust, to the tray popup) over IPC.
+
+The `sessionStorage` copy is how the account crosses the navigation from auth to workspace: the `Map` dies with the page, `sessionStorage` stays with the origin, and `get` falls back to it. The workspace Background has no other way to get its account: see [Storage sync](storage-sync.md#how-_passbolt_data-survives-navigation).
 
 | Method | Behaviour |
 |---|---|
@@ -82,7 +84,7 @@ The callback quirk exists because the only callback-style caller is the extensio
 
 Writes are debounced: each `set` resets a 50 ms timer, and only the latest value per key is kept. When the timer fires, `_flush` emits one `passbolt.background.localstorage-update` per key, with `{key, value}`. The batching keeps a burst of writes from flooding the macOS main thread. [Storage sync](storage-sync.md) follows these messages to Rendered.
 
-The polyfill only installs itself when `window.chrome.storage?.local` is missing, then freezes `chrome.storage.local`.
+The polyfill only installs itself when `window.chrome.storage?.local` is missing, then freezes `chrome.storage.local`, except under Jest (`typeof jest !== 'undefined'`), where tests need to spy on its methods.
 
 ## `chrome.storage.session`
 

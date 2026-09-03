@@ -36,7 +36,7 @@ The `keyring` dependency also enables `windows-native`, but the Windows code pat
 
 ## Who writes to the keyring
 
-Every write comes from a native topic handled in Rust. All of them are reserved: Rendered cannot send them on `rendered-ipc-message`.
+Every write comes from a native topic handled in Rust. All of them are reserved: Rendered and the tray popup cannot send them on their own channels (but see [Known limitations](known-limitations.md) for a webview that emits on the Background channel).
 
 | Trigger | Function | Writes |
 |---|---|---|
@@ -45,7 +45,7 @@ Every write comes from a native topic handled in Rust. All of them are reserved:
 | `passbolt.background.set-theme` | `settings_service::apply_vault_write` → `update_theme` | `account-metadata.theme` |
 | `passbolt.background.set-locale` | `update_locale` | `account-metadata.locale` |
 | `passbolt.background.set-security-token` | `update_security_token` | `account-metadata.security_token` |
-| `passbolt.background.rotate-private-key` | `settings_service::rotate_private_key` → `update_private_key` | `account-secret.user_private_armored_key`, after `key_validation::check_rotated_private_key` |
+| `passbolt.background.rotate-private-key` | `settings_service::rotate_private_key` → `update_private_key` | `account-secret.user_private_armored_key`, after `key_validation::check_rotated_private_key`; then the cached copy is replaced |
 
 No topic writes `domain`, the user's public key or `server_public_armored_key` after the import.
 
@@ -60,6 +60,7 @@ No topic writes `domain`, the user's public key or `server_public_armored_key` a
 - `determine_initial_mode` reads both entries at startup and fills `CredentialCache`. With an account, the app starts in auth mode; without one, in import mode.
 - `auth_service::send_account_kit` uses the cache and falls back to the keyring.
 - Parse failures are logged with `warn!` and treated as "no account".
+- The **Lock** item of the tray menu and a logout keep the cache: the auth screen needs the metadata and the encrypted key.
 
 ## Related
 

@@ -79,3 +79,30 @@ handles them yet: the menu's **Lock** calls `auth_service::logout` directly.
 crate added to `src-tauri/Cargo.toml` (`9d2a219`, `daae634`). It runs on all three webviews. When
 an interface is missing on an old WebView2 runtime, the settings it holds are skipped with a debug
 log. Linux (`apply_linux_settings`) still only logs.
+
+## State and Rust services
+
+| Feature | Files | Commit |
+|---|---|---|
+| Poison-free `Mutex` and `RwLock` wrappers: a panic while a lock is held no longer breaks every later access | `src-tauri/src/utils/sync.rs` | `0c3c8c0` |
+| State on `RwLock` where reads dominate; the credential cache under one lock so `clear` is atomic | `src-tauri/src/state/*.rs`, `credential_cache.rs` | `0a2f59b` |
+| Tray state: its UUID, `tray_ready`, `pending_messages_tray` | `navigation_state.rs`, `ipc_state.rs`, `app_state.rs` (`reset_for_navigation` clears both buffers) | `0a2f59b` |
+| `IndexContext` and `WebviewTarget` models for the index page and CSP | `src-tauri/src/models/index_context.rs`, `webview_target.rs` | `3d6f0c9` |
+| `to_webview_url`: the right `WebviewUrl` per platform | `src-tauri/src/utils/url.rs` | `0c3c8c0` |
+| The cookie jar is cleared when the app enters the auth mode | `src-tauri/src/services/navigation_service.rs` (`navigate_both_webviews`) | `e890a32` |
+| The parsing of clipboard, download and cookie requests moved into their services (`write_from_ipc`, `download_from_ipc`, `handle_get_cookie_ipc`) | `clipboard_service.rs`, `download_service.rs`, `cookie_service.rs` | `d8da607`, `01c3acf` |
+| MFA cookies injected with `SameSite=Lax`, with names (never values) logged at `info` | `cookie_service.rs` (`inject_cookies_into_webview`) | `01c3acf` |
+| A debug service: `trace_debug` and `trace_page_lock`, silent in release | `src-tauri/src/services/debug_service.rs` | `f24f0b5` |
+| `AppError::TrayInit` | `src-tauri/src/error.rs` | `7728957` |
+| Tauri feature `devtools` | `src-tauri/Cargo.toml` | `daae634` |
+
+## JavaScript apps
+
+| Feature | Files | Commit |
+|---|---|---|
+| A `Logger` in both webviews, silent when `NODE_ENV` is `production` | `apps/*/src/shared/Logger.js` | `a24bcdd`, `617e61b` |
+| The Rendered `IPCHandler` takes its channel names as options (`forwardEvent`, `messageEvent`, `debugLabel`) and exposes a `ready` promise, so the tray popup reuses it on `tray-ipc-*` | `apps/rendered-webview/src/shared/IPCHandler.js` | `617e61b` |
+| Polyfills reworked: browser security, external links, fetch | `apps/*/src/polyfill/` | `3b50a99`, `b7200e0` |
+| The workspace and auth apps of passbolt-desktop | `apps/rendered-webview/src/AppWorkspace.js`, `AppAuthentication.js`, `src/js/Stylesheet.js` | `46ed4f6` |
+| `AccountEvents` and `RememberMeEvents` listened in auth mode | `apps/background-webview/src/main-auth.js` | `581e815` |
+| Tests: a Tauri mock for Jest (`window.__TAURI_INTERNALS__`), tests of the IPC handlers, polyfills, storage, `RenderedWebview`, `ResourcesWebviewContext`, `AppAuthentication` and several controllers | `apps/background-webview/test/polyfill/tauriPolyfill.js`, `apps/*/src/**/*.test.js` | `88a7ef8`, `211e9c0`, `4b1029e`, `b7200e0`, `617e61b`, `34205df`, `46ed4f6` |

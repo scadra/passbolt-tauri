@@ -52,3 +52,30 @@ flowchart LR
 
 `passbolt.tray.show-popup` and `passbolt.tray.lock-session` are declared but nothing sends or
 handles them yet: the menu's **Lock** calls `auth_service::logout` directly.
+
+## IPC: three channels, one listener each
+
+| Feature | Files | Commit |
+|---|---|---|
+| One global listener per channel, registered once at setup: `rendered-ipc-message`, `tray-ipc-message`, `background-ipc-message`. The channel tells Rust which webview sent the message. | `src-tauri/src/services/ipc_listener_service.rs` (`register_listeners`) | `4fcec42` |
+| Requests tagged with their origin, `WebviewOrigin::Rendered` or `WebviewOrigin::Tray`, so a Background response goes back to the webview that asked | `src-tauri/src/state/ipc_state.rs`, `services/topics/handlers.rs` (`forward_to_origin`, `forward_to_tray`) | `0a2f59b`, `21bde4c` |
+| One `RenderedTopicService` for Rendered and the tray, with tray-only routes | `src-tauri/src/services/rendered_topic_service.rs` | `dfe73f5` |
+| Storage updates sent to both Rendered and the tray, buffered per webview | `handlers.rs` (`buffer_or_forward_to_rendered`, `is_localstorage_sync_topic`) | `21bde4c` |
+| Emits run on the async runtime (`tauri::async_runtime::spawn`), with debug-only timing traces | `handlers.rs` | `21bde4c` |
+| The isolation hook allows the two tray channels | `src/isolation/index.js` | `627877b` |
+| New topics in the whitelist: `passbolt.auth.check-status`, `passbolt.auth.is-mfa-required`, `passbolt.metadata-key.trust-confirm`, `passbolt.addon.is-configured`, the SSO, remember-me, quick access and tray topics | `src-tauri/src/topics/*.rs`, `models/messaging.rs` | `30ec819` |
+
+## WebView2 hardening on Windows
+
+| Setting turned off | Interface |
+|---|---|
+| Default context menus, default script dialogs, zoom control, status bar, host objects, devtools | `ICoreWebView2Settings` |
+| Browser accelerator keys | `ICoreWebView2Settings3` |
+| General autofill, password autosave | `ICoreWebView2Settings4` |
+| Pinch zoom | `ICoreWebView2Settings5` |
+| Swipe navigation | `ICoreWebView2Settings6` |
+
+`src-tauri/src/services/webview_security.rs` (`apply_windows_settings`), with the `webview2-com`
+crate added to `src-tauri/Cargo.toml` (`9d2a219`, `daae634`). It runs on all three webviews. When
+an interface is missing on an old WebView2 runtime, the settings it holds are skipped with a debug
+log. Linux (`apply_linux_settings`) still only logs.

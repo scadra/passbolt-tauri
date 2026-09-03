@@ -54,3 +54,28 @@ All in `src-tauri/src/services/http_fetch_service.rs`, tested in
 | Read the primary key of an armored block | Rust has no OpenPGP library; a keyring write needs one check. | `src-tauri/src/services/key_validation.rs`: dearmor, packet reader, primary key (versions 4, 5, 6), whether the secret part is protected; blocks over 256 KiB refused | Nothing by itself; tested against the RSA, ECC and post-quantum keys of `passbolt-sdk`. | `a61298f` |
 | Validate a rotated key | `passbolt.background.rotate-private-key` wrote whatever it carried into the keyring. | `key_validation::check_rotated_private_key`; `settings_service::rotate_private_key` returns whether it wrote | A key that is not the account's key, or that has no passphrase, is **refused** with a `warn!`; the keyring keeps the old one. | `67a2617`, `0e326fa` |
 | Replace the cached key | The keyring got the key with its new passphrase, but `send_account_kit` read the old one from the cache. | `CredentialCache::replace_private_key`; `background_handlers::handle_rotate_key` | Signing in again in the same run uses the new passphrase. | `9e89010`, `f9e606d` |
+
+## Server key verification
+
+| Fix | Why | Code | What changes for you | Commit |
+|---|---|---|---|---|
+| Report an account the server no longer knows | When the server knows no user with the key, the browser extension removes its iframe from the browser tab. The desktop has no tab, so it crashed on `this.worker.tab.id` with a `TypeError`. | `DesktopServerKeyVerifier` in `apps/background-webview/src/controllers/authVerifyServerKeyDesktopController.js`, wired into `passbolt.auth.verify-server-key` in `apps/background-webview/src/events/authEvents.js` | The user gets an `AccountNotFoundError` ("Import the account again") instead of a crash. Every other path is the one of passbolt-desktop. | `1ca92e6` on master, wired alone on this branch |
+
+## Logs
+
+| Fix | Why | Code | What changes for you | Commit |
+|---|---|---|---|---|
+| IPC message contents out of the logs | Both `IPCHandler`s logged every message: the passphrase and the private key in Background, decrypted secrets in Rendered; the auth Background logged the account kit. | `describeMessage` in `apps/background-webview/src/shared/IPCHandler.js` and `apps/rendered-webview/src/shared/IPCHandler.js`; `main-auth.js` | The console shows the topic and the shape and size of the message, such as `string(12)` or `response(status 200, body 1234B)`. It no longer holds the 14 MB resources response. | `3659cfb` on master |
+| Tray payloads out of the logs | The tray listener of passbolt-desktop logged each raw payload at `debug`, passphrases and decrypted secrets included. | `register_tray_listener` in `src-tauri/src/services/ipc_listener_service.rs` | Logs the payload size only. Written for this branch. | this branch |
+
+:::caution
+One log path still prints a whole payload: the `error!` on a parse failure in
+`ipc_listener_service.rs`, on each of the three channels, in every build. See
+[Security hardening](../roadmap/security-hardening.md).
+:::
+
+## Related
+
+- [Reverted in favour of desktop](reverted-in-favour-of-desktop.md)
+- [Security hardening](../roadmap/security-hardening.md): the list of done and next items.
+- [IPC whitelisting](../security/ipc-whitelisting.md)

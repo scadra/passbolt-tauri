@@ -13,11 +13,11 @@ The Windows lists come from `passbolt/Models/Messaging/AllowedTopics.cs` and `pa
 
 | | Previous Windows app | Tauri | Verdict and why |
 |---|---|---|---|
-| JS to native | `window.chrome.webview.postMessage(JSON.stringify(ipc))` | `emit('rendered-ipc-message' or 'background-ipc-message', ipc)` from `@tauri-apps/api/event`, through the isolation iframe | **Changed**: the only portable channel in Tauri. |
-| Native to JS | `CoreWebView2.PostWebMessageAsJson` | `app.emit_to(label, 'rendered-ipc-forward' or 'background-ipc-forward', ipc)` | **Changed**. |
-| Who sent it | The `CoreWebView2` raising `WebMessageReceived`, checked against its virtual host | The event name, with a listener per window (`ipc_listener_service`) | **Regressed (to confirm)**: Tauri events carry no sender. See [Security](../security/README.md). |
+| JS to native | `window.chrome.webview.postMessage(JSON.stringify(ipc))` | `emit('rendered-ipc-message', 'tray-ipc-message' or 'background-ipc-message', ipc)` from `@tauri-apps/api/event`, through the isolation iframe | **Changed**: the only portable channel in Tauri. |
+| Native to JS | `CoreWebView2.PostWebMessageAsJson` | `app.emit_to(label, 'rendered-ipc-forward', 'tray-ipc-forward' or 'background-ipc-forward', ipc)`, spawned on the async runtime | **Changed**. |
+| Who sent it | The `CoreWebView2` raising `WebMessageReceived`, checked against its virtual host | The channel name: one global listener per channel (`ipc_listener_service::register_listeners`) | **Regressed (to confirm)**: Tauri events carry no sender. See [Security](../security/README.md). |
 | Off on foreign hosts | `IsWebMessageEnabled = IsVirtualHost(uri)` on every navigation | Capabilities bound to the window labels, no `remote` URLs | **Changed**: equivalent intent, different mechanism. |
-| Delivery to a loading page | Posted at once | Buffered until `*_page_loaded` (Rendered) or dropped with a warning (Background) | **Trade-off**: avoids WKWebView deadlocks, but a message to a loading Background is lost. |
+| Delivery to a loading page | Posted at once | Buffered until ready (Rendered: `pending_messages`; tray popup: `pending_messages_tray`, storage updates only) or dropped with a warning (Background) | **Trade-off**: avoids WKWebView deadlocks, but a message to a loading Background is lost. |
 | Concurrency | No limit | One request at a time per webview, others queued, 1 s slot timer (`IPCHandler.js`) | **Trade-off**: ordering is predictable; throughput is lower. |
 
 ## Envelope
@@ -38,7 +38,7 @@ Windows sanitized every incoming JSON with `SerializationHelper.SanitizeData` (r
 |---|---|---|
 | UUID check of `requestId` | In `MainController.WebMessageReceived`, both webviews | `RenderedTopicService` for Rendered; `BackgroundTopicService` drops unknown non-UUID topics |
 | Whitelist | `AllowedTopics.IsTopicNameAllowed`, both webviews, then `RenderedTopic`'s own list | `is_allowed_from_rendered` for Rendered; Background's handler matches known topics or a claimed request ID |
-| Response from Background | Any ID in the shared `requestIds` list | `state.ipc.claim_response`: only IDs Rendered registered |
+| Response from Background | Any ID in the shared `requestIds` list | `state.ipc.claim_response`: only IDs Rendered or the tray popup registered |
 | Response from Rendered | Any ID in the same list | `proceed_background_request_id`: only IDs Background registered (passphrase prompt, move strategy) |
 | Expiry | None | 30 minutes (`REQUEST_ID_TTL_SECONDS` in `state/ipc_state.rs`) |
 | RBAC rewrite | `pendingRequests` + `RbacService.AddDesktopRbac` | `add_pending_request` + `rbac_service::inject_desktop_denies` |
@@ -80,7 +80,7 @@ Windows declares 15 in `AllowedTopics.cs`, Tauri 21 in `config.rs`.
 | `AccountTopics` | 1 | `account_topics` | 1 |
 | `ActionLogsTopics` | 1 | `action_logs_topics` | 1 |
 | `AuthImportTopics` | 5 | `auth_import_topics` | 5 |
-| `AuthenticationTopics` | 10 | `authentication_topics` | 11 |
+| `AuthenticationTopics` | 10 | `authentication_topics` | 13 |
 | `ClipboardTopics` | 3 | `clipboard_topics` | 3 |
 | `CommentTopics` | 3 | `comment_topics` | 3 |
 | `FavoriteTopics` | 2 | `favorite_topics` | 2 |
@@ -90,7 +90,7 @@ Windows declares 15 in `AllowedTopics.cs`, Tauri 21 in `config.rs`.
 | `KeyringTopics` | 7 | `keyring_topics` | 6 |
 | `LocalStorageTopics` | 6 | `locale_storage_topics` (`LocalStorageTopics`) | 6 |
 | `LocaleTopics` | 2 | `locale_topics` | 2 |
-| `MetadataTopics` | 3 | `metadata_topics` | 3 |
+| `MetadataTopics` | 3 | `metadata_topics` | 4 |
 | `MfaTopics` | 16 | `mfa_topics` | 10 |
 | `PasskeyTopics` | 2 | none | 0 |
 | `PasswordExpiryTopics` | 2 | `password_expiry_topics` | 2 |
@@ -105,13 +105,17 @@ Windows declares 15 in `AllowedTopics.cs`, Tauri 21 in `config.rs`.
 | `RoleTopics` | 2 | `role_topics` | 2 |
 | `SecretHistoryTopics` | 3 | `secret_history_topics` | 4 |
 | `SecretTopics` | 2 | `secret_topics` | 2 |
-| `SettingTopics` | 4 | `settings_topics` | 3 |
+| `SettingTopics` | 4 | `settings_topics` | 4 |
 | `ShareTopics` | 3 | `share_topics` | 4 |
 | `TagTopics` | 5 | `tag_topics` | 5 |
 | `ThemeTopics` | 2 | `theme_topics` | 2 |
 | `UserTopics` | 12 | `user_topics` | 11 |
+| none | 0 | `quickaccess_topics` | 2 |
+| none | 0 | `remember_me_topics` | 1 |
+| none | 0 | `sso_topics` | 1 |
+| none | 0 | `tray_topics` | 8 |
 
-Counting the native constants, Windows has 154 distinct topic strings and Tauri 155; 136 are common. `passbolt.password-generator.settings` is declared twice on both sides (`PasswordGeneratorTopics.GET_SETTINGS` and `SettingTopics.PASSWORD_GENERATOR_SETTINGS`).
+Counting the native constants, Windows has 154 distinct topic strings and Tauri 172; 136 are common. The 17 strings passbolt-desktop added (tray, quick access, SSO, remember-me and four extension topics) are all absent from the Windows lists. `passbolt.password-generator.settings` is declared twice on both sides (`PasswordGeneratorTopics.GET_SETTINGS` and `SettingTopics.PASSWORD_GENERATOR_SETTINGS`).
 
 ## Topics only in the Windows app
 
@@ -140,7 +144,7 @@ All 18 come from the extension releases the Windows app was aligned with after t
 
 ## Topics only in the Tauri app
 
-Two groups. The native topics are new by design. The others are topics the Windows app removed while aligning with newer extensions (for example `passbolt.groups.find-all` and `passbolt.share.get-folders` disappeared in `PB-55438`, `passbolt.organization-settings.get` in `PB-53542`), or desktop additions of the Tauri app.
+Three groups. The native topics are new by design. The topics of the tray popup came with passbolt-desktop. The others are topics the Windows app removed while aligning with newer extensions (for example `passbolt.groups.find-all` and `passbolt.share.get-folders` disappeared in `PB-55438`, `passbolt.organization-settings.get` in `PB-53542`), or desktop additions of the Tauri app.
 
 | Topic | Tauri constant | Kind |
 |---|---|---|
@@ -163,6 +167,17 @@ Two groups. The native topics are new by design. The others are topics the Windo
 | `passbolt.resources.find-all-by-ids-for-display-permissions` | `ResourceTopics::FIND_ALL_BY_IDS_FOR_DISPLAY_PERMISSIONS` | Not in the current Windows lists |
 | `passbolt.resources.update-local-storage-by-folder-parent-id` | `ResourceTopics::RESOURCES_UPDATE_LOCAL_STORAGE_BY_FOLDER_PARENT_ID` | Not in the current Windows lists |
 | `passbolt.share.get-folders` | `ShareTopics::GET_FOLDERS` | Removed from Windows in 5.17 alignment |
+| `passbolt.auth.check-status` | `AuthenticationTopics::CHECK_STATUS` | Tray popup, listened in auth mode by `authEvents.js` |
+| `passbolt.auth.is-mfa-required` | `AuthenticationTopics::IS_MFA_REQUIRED` | Tray popup sign-in |
+| `passbolt.metadata-key.trust-confirm` | `MetadataTopics::METADATA_KEY_TRUST_CONFIRM` | passbolt-desktop addition |
+| `passbolt.addon.is-configured` | `SettingTopics::IS_CONFIGURED` | passbolt-desktop addition |
+| `passbolt.quickaccess.update-window-height` | `QuickAccessTopics::UPDATE_WINDOW_HEIGHT` | Tray popup; Rust resizes the window |
+| `passbolt.quickaccess.prepare-resource` | `QuickAccessTopics::PREPARE_RESOURCE` | Tray popup; stubbed in Background |
+| `passbolt.remember-me.get-user-latest-choice` | `RememberMeTopics::GET_USER_LATEST_CHOICE` | Tray popup sign-in, `RememberMeEvents` |
+| `passbolt.sso.get-local-configured-provider` | `SsoTopics::GET_LOCAL_CONFIGURED_PROVIDER` | Tray popup; stubbed with `null` in Background |
+| `passbolt.tray.is-ready`, `passbolt.tray.show-main-window`, `passbolt.tray.hide-popup` | `TrayTopics::IS_READY`, `SHOW_MAIN_WINDOW`, `HIDE_POPUP` | Tray popup, answered by Rust |
+| `passbolt.tray.show-popup`, `passbolt.tray.lock-session` | `TrayTopics::SHOW_POPUP`, `LOCK_SESSION` | Declared, not handled |
+| `passbolt.tabs.open-website-getting-started-page`, `passbolt.tabs.open-trusted-domain`, `passbolt.active-tab.close` | `TrayTopics::OPEN_GETTING_STARTED`, `OPEN_TRUSTED_DOMAIN`, `ACTIVE_TAB_CLOSE` | Browser-tab topics of `ExtQuickAccess`, answered by Rust |
 
 :::note
 The plan `plans/elegant-painting-origami.md` of the Tauri repository listed differences found at an earlier point; most have been fixed since (`passbolt.error`, `passbolt.tab.reload`, `passbolt.http.fetch` in the native list...). The tables above reflect the code as it is now.

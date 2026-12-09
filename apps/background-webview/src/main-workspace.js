@@ -55,6 +55,7 @@ import {PermissionEvents} from 'passbolt-browser-extension/src/all/background_pa
 import {MetadataEvents} from './events/metadataEvents';
 import {FavoriteEvents} from './events/favoriteEvents';
 import {SecretHistoryEvents} from './events/secretHistoryEvents';
+import {ensureWorkspaceAccount, waitForAccountKit} from './services/workspaceAccountService';
 
 /**
  * Represents the main workspace class that sets up an event listener for the `message` event.
@@ -68,6 +69,12 @@ export default class MainWorkspace {
    * @constructor
    */
   constructor() {
+    this.worker = {port: IPCHandler.getInstance()};
+    /*
+     * Listen for the account kit before anything is awaited: Rust sends it
+     * once, as soon as the IPC listener is ready.
+     */
+    this.accountKit = waitForAccountKit(this.worker.port);
     this.initWorkspace();
   }
 
@@ -76,7 +83,7 @@ export default class MainWorkspace {
    */
   async initWorkspace() {
     await this.initStorage();
-    this.worker = {port: IPCHandler.getInstance()};
+    await ensureWorkspaceAccount(this.worker, this.accountKit);
 
     await this.listenToEvents();
     StartLoopAuthSessionCheckService.exec();

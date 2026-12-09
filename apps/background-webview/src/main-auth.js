@@ -46,8 +46,6 @@ export default class MainAuth {
    */
   waitForAccountInstanciation() {
     this.worker.port.on('passbolt.account.set-current', async(requestId, account) => {
-      console.log(requestId);
-      console.log(account);
       const prefixToKeep = 'resourceGridUserSetting-';
 
       const entriesToKeep = {};

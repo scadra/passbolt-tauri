@@ -21,6 +21,28 @@ import {v4 as uuidv4} from "uuid";
  */
 export const renderedStore = new Map();
 
+/**
+ * Describe an IPC message by its shape and size, never by its content: it
+ * may hold a passphrase, a private key or decrypted secrets.
+ * @param {*} message
+ * @returns {string}
+ */
+function describeMessage(message) {
+  if (message === null || typeof message === "undefined") {
+    return String(message);
+  }
+  if (typeof message === "string") {
+    return `string(${message.length})`;
+  }
+  if (Array.isArray(message)) {
+    return `array(${message.length})`;
+  }
+  if (typeof message.body === "string") {
+    return `response(status ${message.status}, body ${message.body.length}B)`;
+  }
+  return `object(${Object.keys(message).length} keys)`;
+}
+
 class IPCHandler {
   /**
    * @param {object} [options]
@@ -91,7 +113,7 @@ class IPCHandler {
       `[IPC ${this._debugLabel}] <<< receive`, eventName,
       'hasListeners:', Array.isArray(this._listeners[eventName]),
       'status:', eventData.status,
-      'message:', eventData.message
+      'message:', describeMessage(eventData.message)
     );
 
     /*

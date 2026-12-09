@@ -20,8 +20,17 @@ pub struct RenderedTopicService {
 impl RenderedTopicService {
 
     pub fn handle(&self, app: &AppHandle, state: &AppState, ipc: IpcMessage) {
-        if !self.allowed_topics.is_allowed(&ipc.topic) {
-            warn!("[RenderedTopic] Unknown topic, dropping: {}", ipc.topic);
+        // The answer of Rendered to a request of Background (a passphrase prompt,
+        // a move strategy): its topic is the request ID. It goes back to
+        // Background only if Background is waiting for that answer.
+        if is_valid_uuid(&ipc.topic) && state.ipc.proceed_background_request_id(&ipc.topic) {
+            debug!("[RenderedTopic] Answer to a Background request: {}", ipc.topic);
+            handlers::forward_to_background(app, &ipc);
+            return;
+        }
+
+        if !self.allowed_topics.is_allowed_from_rendered(&ipc.topic) {
+            warn!("[RenderedTopic] Topic not allowed from Rendered, dropping: {}", ipc.topic);
             return;
         }
 

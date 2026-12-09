@@ -8,3 +8,4 @@ mod navigation_state;
 
 pub use app_mode::AppMode;
 pub use app_state::AppState;
+pub use ipc_state::ClaimedResponse;

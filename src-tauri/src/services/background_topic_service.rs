@@ -34,7 +34,7 @@ impl BackgroundTopicService {
             config::BACKGROUND_SET_THEME
             | config::BACKGROUND_SET_LOCALE
             | config::BACKGROUND_SET_SECURITY_TOKEN => bg::handle_vault_write(app, state, ipc),
-            config::BACKGROUND_ROTATE_KEY => bg::handle_rotate_key(&ipc),
+            config::BACKGROUND_ROTATE_KEY => bg::handle_rotate_key(state, &ipc),
 
             // Session expired: prepare auth mode, then forward dialog to Rendered.
             // The user will click "Sign in" → `tab.reload` → reloads in Auth mode.
@@ -50,15 +50,20 @@ impl BackgroundTopicService {
                 handlers::buffer_or_forward_to_rendered(app, state, ipc);
             }
 
-            // Forward to Rendered — dialog/progress events the Rendered UI listens for
+            // Forward to Rendered — progress events the Rendered UI listens for
             t if t == ProgressTopics::PROGRESSOPENDIALOG
                 || t == ProgressTopics::PROGRESSUPDATEGOALS
                 || t == ProgressTopics::PROGRESSCLOSEDIALOG
-                || t == ProgressTopics::PROGRESSUPDATE
-                || t == SecretTopics::PASSPHRASE_REQUEST
-                || t == FolderTopics::MOVE_STRATEGY_REQUEST =>
+                || t == ProgressTopics::PROGRESSUPDATE =>
             {
                 handlers::buffer_or_forward_to_rendered(app, state, ipc);
+            }
+
+            // Forward to Rendered — prompts the user answers, the answer comes back
+            t if t == SecretTopics::PASSPHRASE_REQUEST
+                || t == FolderTopics::MOVE_STRATEGY_REQUEST =>
+            {
+                bg::handle_request_to_rendered(app, state, ipc);
             }
 
             config::BACKGROUND_CLIPBOARD

@@ -24,7 +24,7 @@ fn background_ready_delivers_cached_passphrase() {
     state.auth.set_passphrase("my-passphrase".to_string());
 
     let passphrase = state.auth.take_passphrase();
-    assert_eq!(passphrase, Some("my-passphrase".to_string()));
+    assert_eq!(passphrase.as_deref().map(String::as_str), Some("my-passphrase"));
     assert!(state.auth.take_passphrase().is_none());
 }
 
@@ -56,7 +56,7 @@ fn after_login_extracts_passphrase_from_message() {
         state.auth.set_passphrase(passphrase.to_string());
     }
 
-    assert_eq!(state.auth.take_passphrase(), Some("the-passphrase".to_string()));
+    assert_eq!(state.auth.take_passphrase().as_deref().map(String::as_str), Some("the-passphrase"));
 }
 
 /// After login, `redirect_to_workspace` resets all ready flags
@@ -101,7 +101,7 @@ fn require_mfa_extracts_passphrase_from_nested_payload() {
         }
     }
 
-    assert_eq!(state.auth.take_passphrase(), Some("mfa-passphrase".to_string()));
+    assert_eq!(state.auth.take_passphrase().as_deref().map(String::as_str), Some("mfa-passphrase"));
 }
 
 /// LOG_OUT tears down the workspace: resets ready flags, clears
@@ -195,8 +195,41 @@ fn passphrase_two_hop_relay_lifecycle() {
 
     // Step 4: deliver passphrase
     let passphrase = state.auth.take_passphrase();
-    assert_eq!(passphrase, Some("user-secret".to_string()));
+    assert_eq!(passphrase.as_deref().map(String::as_str), Some("user-secret"));
 
     // Step 5: gone
     assert!(state.auth.take_passphrase().is_none());
+}
+
+// ── Import rollback ─────────────────────────────────────────────
+
+/// A sign-in failure reported by Background must not remove an established
+/// account from the keyring: a mistyped passphrase is such a failure.
+#[test]
+fn authentication_error_keeps_an_established_account() {
+    let state = AppState::new();
+    state.navigation.set_mode(AppMode::Auth);
+
+    assert!(!passbolt::services::account_service::can_rollback_import(&state));
+}
+
+/// An account imported in this run that never signed in is rolled back.
+#[test]
+fn authentication_error_rolls_back_a_pending_import() {
+    let state = AppState::new();
+    state.navigation.set_import_pending(true);
+
+    assert!(passbolt::services::account_service::can_rollback_import(&state));
+}
+
+/// Once the imported account has signed in, it is established: the next
+/// sign-in failure no longer rolls the import back.
+#[test]
+fn successful_sign_in_ends_the_pending_import() {
+    let state = AppState::new();
+    state.navigation.set_import_pending(true);
+
+    passbolt::services::auth_service::mark_signed_in(&state);
+
+    assert!(!passbolt::services::account_service::can_rollback_import(&state));
 }

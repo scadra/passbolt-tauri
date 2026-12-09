@@ -71,7 +71,7 @@ fn passphrase_is_consumed_on_take() {
     assert!(state.auth.take_passphrase().is_none());
 
     state.auth.set_passphrase("my-secret".to_string());
-    assert_eq!(state.auth.take_passphrase(), Some("my-secret".to_string()));
+    assert_eq!(state.auth.take_passphrase().as_deref().map(String::as_str), Some("my-secret"));
     assert!(state.auth.take_passphrase().is_none());
 }
 
@@ -129,4 +129,81 @@ fn reset_for_navigation_clears_ready_flags_and_pending_messages() {
     assert!(!state.navigation.is_background_ready());
     assert!(!state.navigation.is_rendered_ready());
     assert_eq!(state.ipc.drain_pending_messages().len(), 0);
+}
+
+/// No import is pending at startup: an account read from the keyring is an
+/// established one. The flag is raised by an import and lowered again once
+/// the imported account has signed in.
+#[test]
+fn import_pending_lifecycle() {
+    let state = AppState::new();
+
+    assert!(!state.navigation.is_import_pending());
+
+    state.navigation.set_import_pending(true);
+    assert!(state.navigation.is_import_pending());
+
+    state.navigation.set_import_pending(false);
+    assert!(!state.navigation.is_import_pending());
+}
+
+/// A response is claimed once, with the topic its request was registered
+/// with for post-processing.
+#[test]
+fn response_is_claimed_once_with_its_original_topic() {
+    let state = AppState::new();
+    state.ipc.add_request_id("request-rbac");
+    state.ipc.add_pending_request("request-rbac", "passbolt.rbacs.find-me");
+
+    let claimed = state.ipc.claim_response("request-rbac");
+
+    assert_eq!(
+        claimed.and_then(|response| response.original_topic),
+        Some("passbolt.rbacs.find-me".to_string())
+    );
+    assert!(state.ipc.claim_response("request-rbac").is_none());
+    assert!(!state.ipc.has_pending_request("request-rbac"));
+}
+
+/// A response to a request registered without post-processing is claimed
+/// without an original topic.
+#[test]
+fn response_without_post_processing_is_claimed() {
+    let state = AppState::new();
+    state.ipc.add_request_id("request-plain");
+
+    let claimed = state.ipc.claim_response("request-plain");
+
+    assert_eq!(claimed.map(|response| response.original_topic), Some(None));
+}
+
+/// Nobody is waiting for a response to an unknown request.
+#[test]
+fn response_to_an_unknown_request_is_not_claimed() {
+    let state = AppState::new();
+
+    assert!(state.ipc.claim_response("request-unknown").is_none());
+}
+
+/// Rendered answers a request of Background once: the answer to a
+/// passphrase prompt cannot be replayed.
+#[test]
+fn background_request_is_answered_once() {
+    let state = AppState::new();
+    state.ipc.add_background_request_id("prompt-passphrase");
+
+    assert!(state.ipc.proceed_background_request_id("prompt-passphrase"));
+    assert!(!state.ipc.proceed_background_request_id("prompt-passphrase"));
+}
+
+/// The two directions are kept apart: a request of Rendered does not let
+/// Rendered answer as if Background had asked, and the other way round.
+#[test]
+fn request_directions_are_kept_apart() {
+    let state = AppState::new();
+    state.ipc.add_request_id("from-rendered");
+    state.ipc.add_background_request_id("from-background");
+
+    assert!(!state.ipc.proceed_background_request_id("from-rendered"));
+    assert!(state.ipc.claim_response("from-background").is_none());
 }

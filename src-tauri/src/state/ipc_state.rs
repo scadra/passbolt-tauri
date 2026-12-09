@@ -5,7 +5,18 @@ use std::time::Instant;
 use crate::models::ipc_message::IpcMessage;
 
 /// Maximum age of a request ID before it is considered expired and eligible for cleanup.
-const REQUEST_ID_TTL_SECONDS: u64 = 300;
+///
+/// A response is delivered only while its request ID is known. Importing a large
+/// file, sharing a large folder or updating a large group can take minutes, so
+/// the ID is kept well beyond the time an ordinary request takes.
+const REQUEST_ID_TTL_SECONDS: u64 = 1800;
+
+/// A response someone is waiting for, claimed with `IpcState::claim_response`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClaimedResponse {
+    /// The topic of the request, when it was registered for post-processing.
+    pub original_topic: Option<String>,
+}
 
 /// IPC request/response correlation state.
 ///
@@ -13,8 +24,10 @@ const REQUEST_ID_TTL_SECONDS: u64 = 300;
 /// - `request_ids`: one-shot whitelist of requestIds awaiting a response (with creation timestamp for TTL)
 /// - `pending_requests`: requestId → original topic mapping for response interception
 /// - `pending_messages`: buffer for Background→Rendered messages while Rendered boots
+/// - `background_request_ids`: requests Background sent to Rendered, awaiting the user's answer
 pub struct IpcState {
     request_ids: Mutex<HashMap<String, Instant>>,
+    background_request_ids: Mutex<HashMap<String, Instant>>,
     pending_requests: Mutex<HashMap<String, String>>,
     pending_messages: Mutex<Vec<IpcMessage>>,
 }
@@ -23,6 +36,7 @@ impl Default for IpcState {
     fn default() -> Self {
         Self {
             request_ids: Mutex::new(HashMap::new()),
+            background_request_ids: Mutex::new(HashMap::new()),
             pending_requests: Mutex::new(HashMap::new()),
             pending_messages: Mutex::new(Vec::new()),
         }
@@ -56,6 +70,36 @@ impl IpcState {
         if removed_count > 0 {
             log::debug!("[IPC] Cleaned up {} expired request IDs", removed_count);
         }
+    }
+
+    /// Claim the response to a request, once.
+    ///
+    /// Consumes the request ID and the topic it was registered with for
+    /// post-processing, if any. Returns `None` when nobody is waiting for this
+    /// response: an unknown ID, an expired one, or one already answered.
+    pub fn claim_response(&self, request_id: &str) -> Option<ClaimedResponse> {
+        if !self.proceed_request_id(request_id) {
+            return None;
+        }
+        let original_topic = self.pending_requests.lock().unwrap().remove(request_id);
+        Some(ClaimedResponse { original_topic })
+    }
+
+    // --- Requests from Background to Rendered ---
+
+    /// Register a request Background sent to Rendered, such as a passphrase
+    /// prompt, so that the answer of Rendered can be delivered once.
+    pub fn add_background_request_id(&self, id: &str) {
+        let ttl = std::time::Duration::from_secs(REQUEST_ID_TTL_SECONDS);
+        let mut request_ids = self.background_request_ids.lock().unwrap();
+        request_ids.retain(|_id, created_at| created_at.elapsed() < ttl);
+        request_ids.insert(id.to_string(), Instant::now());
+    }
+
+    /// Consume a request Background sent to Rendered (one-shot).
+    /// Returns true if it was waiting for an answer.
+    pub fn proceed_background_request_id(&self, id: &str) -> bool {
+        self.background_request_ids.lock().unwrap().remove(id).is_some()
     }
 
     // --- Pending requests (response interception) ---

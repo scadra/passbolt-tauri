@@ -17,6 +17,28 @@ import { v4 as uuidv4 } from "uuid";
 
 let _instance = null;
 
+/**
+ * Describe an IPC message by its shape and size, never by its content: it
+ * may hold a passphrase, a private key or decrypted secrets.
+ * @param {*} message
+ * @returns {string}
+ */
+function describeMessage(message) {
+  if (message === null || typeof message === "undefined") {
+    return String(message);
+  }
+  if (typeof message === "string") {
+    return `string(${message.length})`;
+  }
+  if (Array.isArray(message)) {
+    return `array(${message.length})`;
+  }
+  if (typeof message.body === "string") {
+    return `response(status ${message.status}, body ${message.body.length}B)`;
+  }
+  return `object(${Object.keys(message).length} keys)`;
+}
+
 class IPCHandler {
   /**
    * Returns the singleton instance. Only one IPCHandler should exist per webview
@@ -73,7 +95,7 @@ class IPCHandler {
   _onMessage(event) {
     const eventData = event.payload;
     const eventName = eventData.topic ? eventData.topic : eventData.requestId;
-    console.log('[Background IPC] Received event:', eventName, 'message:', eventData.message, 'hasListeners:', Array.isArray(this._listeners[eventName]));
+    console.log('[Background IPC] Received event:', eventName, 'message:', describeMessage(eventData.message), 'hasListeners:', Array.isArray(this._listeners[eventName]));
 
     if (Array.isArray(this._listeners[eventName])) {
       const listeners = this._listeners[eventName];

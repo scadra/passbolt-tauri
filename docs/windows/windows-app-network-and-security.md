@@ -55,3 +55,20 @@ The trusted domain is set from `account-metadata.domain` at launch or when Backg
 ### Cookies
 
 `CookiesManager` keeps a `Dictionary<string, string>`. `addCookie` accepts a `Set-Cookie` line only if it matches a strict regex of the expected attributes, then keeps `name=value`. Background reads a value with `passbolt.background.get-cookie`, which `cookiePolyfill.js` sends for `chrome.cookies.get`. Because the synthesized response also carries the server's `Set-Cookie` headers, WebView2 receives them too.
+
+## Content Security Policy
+
+`LocalFolderService` writes the CSP as a `meta` tag in each generated page. All pages share `default-src 'none'; form-action 'none'; base-uri 'none';`.
+
+| Page | Directives added |
+|---|---|
+| Rendered, all modes | `script-src https://rendered.dist/Rendered/; style-src https://rendered.dist/Rendered/dist/themes/; style-src-attr 'unsafe-inline'; font-src https://rendered.dist/Rendered/fonts/;` |
+| Rendered import | `img-src https://rendered.dist/Rendered/img/;` |
+| Rendered auth | `img-src https://rendered.dist/Rendered/img/ DOMAIN/; connect-src https://rendered.dist/Rendered/dist/locales/;` |
+| Rendered workspace | `img-src https://rendered.dist/Rendered/img/ DOMAIN/ data: blob: ; connect-src https://rendered.dist/Rendered/dist/locales/;` |
+| Background, all modes | `script-src https://background.dist/Background/;` |
+| Background import | `connect-src https://background.dist/Background/dist/locales/;` |
+| Background auth | `connect-src https://background.dist/Background/dist/locales/ DOMAIN/;` |
+| Background workspace | `connect-src https://background.dist/Background/dist/locales/ DOMAIN/ https://api.pwnedpasswords.com;` |
+
+`DOMAIN/` is the account domain with a trailing slash (`getCspAllowedUrlOnTrustedDomain`). Rendered has no `connect-src` to the server: it cannot call the API.

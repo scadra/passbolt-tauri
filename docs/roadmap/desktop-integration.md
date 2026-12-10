@@ -41,7 +41,8 @@ enabled by an administrator). The browser extension registers and signs in with 
 extension.
 
 The desktop is behind: it builds on `passbolt-browser-extension` 5.11.1 and `passbolt-styleguide`
-5.11.3, older than passkeys.
+5.11.3, older than passkeys. The previous Windows app has already moved to extension 5.18, with
+the passkey topics: see [Lessons and gaps](../windows/lessons-and-gaps.md).
 
 ### 1. Show and manage passkeys in the workspace
 

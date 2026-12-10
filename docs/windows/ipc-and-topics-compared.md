@@ -71,3 +71,44 @@ Windows declares 15 in `AllowedTopics.cs`, Tauri 21 in `config.rs`.
 | `passbolt.clipboard.copy` | In `ClipboardTopics`, no C# handler | Handled natively, like `clipboard-set-text` | Improved |
 | `passbolt.http.fetch` | None (requests were intercepted) | The HTTP proxy | Changed |
 | `passbolt.rendered.asset-fetch` | None (locales on `rendered.dist`) | Locale files over IPC (`asset_service`) | Changed |
+
+## Topic modules
+
+| Windows class (`Topics/*.cs`) | Count | Tauri module (`topics/*.rs`) | Count |
+|---|---|---|---|
+| `AccountRecoveryTopics` | 6 | `account_recovery_topics` | 6 |
+| `AccountTopics` | 1 | `account_topics` | 1 |
+| `ActionLogsTopics` | 1 | `action_logs_topics` | 1 |
+| `AuthImportTopics` | 5 | `auth_import_topics` | 5 |
+| `AuthenticationTopics` | 10 | `authentication_topics` | 11 |
+| `ClipboardTopics` | 3 | `clipboard_topics` | 3 |
+| `CommentTopics` | 3 | `comment_topics` | 3 |
+| `FavoriteTopics` | 2 | `favorite_topics` | 2 |
+| `FolderTopics` | 3 | `folder_topics` | 8 |
+| `GroupTopics` | 6 | `group_topics` | 7 |
+| `ImportExportTopics` | 3 | `import_export_topics` | 3 |
+| `KeyringTopics` | 7 | `keyring_topics` | 6 |
+| `LocalStorageTopics` | 6 | `locale_storage_topics` (`LocalStorageTopics`) | 6 |
+| `LocaleTopics` | 2 | `locale_topics` | 2 |
+| `MetadataTopics` | 3 | `metadata_topics` | 3 |
+| `MfaTopics` | 16 | `mfa_topics` | 10 |
+| `PasskeyTopics` | 2 | none | 0 |
+| `PasswordExpiryTopics` | 2 | `password_expiry_topics` | 2 |
+| `PasswordGeneratorTopics` | 1 | `password_generator_topics` | 1 |
+| `PasswordPoliciesTopics` | 4 | `password_policies_topics` | 5 |
+| `PermissionTopics` (file `PermissionEvents.cs`) | 2 | `permission_topics` | 1 |
+| `PownedPasswordTopics` | 1 | `powned_password_topics` | 1 |
+| `ProgressTopics` | 4 | `progress_topics` | 4 |
+| `RbacTopics` | 1 | `rbac_topics` | 1 |
+| `ResourceTopics` | 10 | `resource_topics` | 11 |
+| `ResourceTypeTopics` | 3 | `resource_type_topics` | 1 |
+| `RoleTopics` | 2 | `role_topics` | 2 |
+| `SecretHistoryTopics` | 3 | `secret_history_topics` | 4 |
+| `SecretTopics` | 2 | `secret_topics` | 2 |
+| `SettingTopics` | 4 | `settings_topics` | 3 |
+| `ShareTopics` | 3 | `share_topics` | 4 |
+| `TagTopics` | 5 | `tag_topics` | 5 |
+| `ThemeTopics` | 2 | `theme_topics` | 2 |
+| `UserTopics` | 12 | `user_topics` | 11 |
+
+Counting the native constants, Windows has 154 distinct topic strings and Tauri 155; 136 are common. `passbolt.password-generator.settings` is declared twice on both sides (`PasswordGeneratorTopics.GET_SETTINGS` and `SettingTopics.PASSWORD_GENERATOR_SETTINGS`).

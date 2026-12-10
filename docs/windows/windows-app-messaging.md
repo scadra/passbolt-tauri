@@ -41,3 +41,14 @@ A response reuses the request ID as its topic:
 ```
 
 `SerializationHelper.DeserializeFromJson` deserializes with `TypeNameHandling.None` and first runs `SanitizeData`, which strips `<script...</script>` and the word `require` (not `required`) from the raw JSON.
+
+## Checks in `MainController.WebMessageReceived`
+
+In order, a message is dropped when:
+
+1. The message is not a string or the sender cannot be resolved (`GetCoreWebView2Sender`).
+2. The sender is not on its own virtual host (`IsVirtualHost` on either navigation service). An external MFA page in Rendered therefore cannot post.
+3. `requestId` is present and does not match `^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$`.
+4. `topic` is empty or `AllowedTopics.IsTopicNameAllowed(topic)` is false.
+
+Besides, `MainController.AllowNavigation` sets `CoreWebView2.Settings.IsWebMessageEnabled` to `navigationService.IsVirtualHost(uri)` on every navigation: the web message channel is switched off while a webview is on a foreign host.

@@ -26,3 +26,64 @@ All paths on this page are relative to the `passbolt-windows` repository. The C#
 :::note
 Some comments in the Tauri code call the Windows app "WinUI 3". It is a UWP app that uses the WinUI 2 `WebView2` control (`Microsoft.UI.Xaml` 2.8.7), not a WinUI 3 / Windows App SDK app.
 :::
+
+## Components
+
+```mermaid
+flowchart TB
+  App["App.xaml.cs: OnLaunched"]
+  Page["MainPage.xaml: Rendered + Background WebView2"]
+  MC["Controllers/MainController.cs"]
+  subgraph Services
+    LFS["LocalFolderService: index pages + CSP"]
+    WS["Rendered/BackgroundWebviewService: virtual hosts"]
+    NS["Rendered/BackgroundNavigationService: URL allow lists"]
+    HS["HttpService: resource filter + proxy"]
+    CLS["CredentialLockerService: PasswordVault"]
+    MFA["MfaService: MFA and Duo URLs"]
+    RB["RbacService: desktop Deny rules"]
+    DL["DownloadService"]
+    ORC["WebviewOrchestratorService: ready flags"]
+  end
+  subgraph Messaging["Models/Messaging"]
+    AT["AllowedTopics.cs + Topics/*.cs"]
+    BT["Webviews/BackgroundTopic.cs"]
+    RT["Webviews/RenderedTopic.cs"]
+  end
+  CM["Models/Cookies/CookiesManager.cs"]
+  App --> Page --> MC
+  MC --> LFS
+  MC --> WS
+  MC --> NS
+  MC --> HS
+  MC --> CLS
+  MC --> BT
+  MC --> RT
+  BT --> AT
+  RT --> AT
+  HS --> CM
+  BT --> CM
+  BT --> RB
+  BT --> DL
+  MC --> MFA
+  MC --> ORC
+```
+
+| Class | File | Role |
+|---|---|---|
+| `App` | `passbolt/App.xaml.cs` | Entry point. `OnLaunched` calls `LocalFolderService.Instance.InitiateLocalFolder()` and navigates the root `Frame` to `MainPage`. `App_UnhandledException` shows a **Critical Error** `ContentDialog` with the message and stack trace, then exits. |
+| `MainPage` | `passbolt/MainPage.xaml`, `MainPage.xaml.cs` | Declares `Rendered` (visible) and `Background` (`Visibility="Collapsed"`) `WebView2` controls, both on `about:blank`, and hands their navigation events to `MainController`. |
+| `MainController` | `passbolt/Controllers/MainController.cs` | The orchestrator: loads the webviews, applies the settings, guards navigation, filters and proxies HTTP, receives web messages and dispatches them. |
+| `WebviewService`, `RenderedWebviewService`, `BackgroundWebviewService` | `passbolt/Services/WebviewService/` | Create the virtual host mappings and the per-install host names. |
+| `WebviewOrchestratorService` | `passbolt/Services/WebviewService/WebviewOrchestratorService.cs` | Singleton holding two booleans, `Rendered` and `Background` ready. |
+| `AbstractNavigationService`, `RenderedNavigationService`, `BackgroundNavigationService` | `passbolt/Services/NavigationService/` | Regex allow lists of URLs per webview, `IsVirtualHost`, the external link list. |
+| `LocalFolderService` | `passbolt/Services/LocalFolder/LocalFolderService.cs` | Writes the `index-*.html` files with their CSP into the app's local folder. |
+| `HttpService` | `passbolt/Services/HttpService/HttpService.cs` | Per-context resource filter, proxy of the server calls, CORS headers, cookie capture. |
+| `CookiesManager` | `passbolt/Models/Cookies/CookiesManager.cs` | In-memory `name` to `value` dictionary filled from `Set-Cookie`. |
+| `CredentialLockerService` | `passbolt/Services/CredentialLockerService/CredentialLockerService.cs` | `PasswordVault` CRUD for `account-metadata`, `account-secret` and `configuration`. |
+| `MfaService` | `passbolt/Services/MfaService/MfaService.cs` | MFA URL regexes, Duo host capture, completion check. |
+| `RbacService` | `passbolt/Services/RbacService/RbacService.cs` | Adds `Deny` controls to the `passbolt.rbacs.find-me` response. |
+| `DownloadService` | `passbolt/Services/DownloadService/DownloadService.cs` | Decodes a data URL and writes it to the Downloads folder. |
+| `BackgroundTopic`, `RenderedTopic` | `passbolt/Models/Messaging/Webviews/` | Route messages from each webview; see [Windows app messaging](windows-app-messaging.md). |
+
+`LocalStorageService` (`passbolt/Services/LocalStorage/LocalStorageService.cs`) and the models `PassboltData` and `PassboltConfig` (`passbolt/Models/LocalStorage/`) are present but not referenced by the running code.

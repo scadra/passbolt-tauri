@@ -107,6 +107,8 @@ The documentation is in [`docs/`](docs/README.md), also published as a site on
 - [Security](docs/security/README.md): [threat model](docs/security/threat-model.md),
   [webview isolation](docs/security/webview-isolation.md), [Content Security Policy](docs/security/content-security-policy.md),
   [secrets lifecycle](docs/security/secrets-lifecycle.md), [network access](docs/security/network-access.md)
+- [From the Windows app](docs/windows/README.md): [architecture comparison](docs/windows/architecture-comparison.md),
+  [what improved, what regressed](docs/windows/improvements-and-regressions.md), [porting map](docs/windows/porting-map.md)
 - [Roadmap](docs/roadmap/README.md): [Rust worker](docs/roadmap/rust-worker.md),
   [migration phases](docs/roadmap/migration-phases.md), [passbolt-sdk work](docs/roadmap/passbolt-sdk.md),
   [security hardening](docs/roadmap/security-hardening.md), [bugs](docs/roadmap/bugs.md)

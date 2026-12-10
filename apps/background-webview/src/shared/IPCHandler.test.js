@@ -1,12 +1,12 @@
 /**
  * Passbolt ~ Open source password manager for teams
- * Copyright (c) 2023 Passbolt SA (https://www.passbolt.com)
+ * Copyright (c) Passbolt SA (https://www.passbolt.com)
  *
  * Licensed under GNU Affero General Public License version 3 of the or any later version.
  * For full copyright and license information, please see the LICENSE.txt
  * Redistributions of files must retain the above copyright notice.
  *
- * @copyright     Copyright (c) 2023 Passbolt SA (https://www.passbolt.com)
+ * @copyright     Copyright (c) Passbolt SA (https://www.passbolt.com)
  * @license       https://opensource.org/licenses/AGPL-3.0 AGPL License
  * @link          https://www.passbolt.com Passbolt(tm)
  * @since         0.0.1
@@ -15,14 +15,22 @@
 import {buildMessage, errorTopic, requestId, successTopic, topic} from './IPCHander.test.data';
 import IPCHandler from './IPCHandler';
 
+/*
+ * The Tauri event API is mocked via window.__TAURI_INTERNALS__ in tauriPolyfill.js.
+ * emit() calls tauriEmit() → invoke('plugin:event|emit', ...)
+ * listen() calls invoke('plugin:event|listen', ...) and returns an unlisten fn.
+ */
 
 describe('IPCHandler', () => {
   let ipcHandler;
   const mockCallback = jest.fn();
 
-  beforeEach(() => {
-    window.chrome.webview.addEventListener = jest.fn();
+  beforeEach(async() => {
+    window.__TAURI_INTERNALS__.invoke.mockClear();
+    window.__TAURI_INTERNALS__.invoke.mockResolvedValue(undefined);
     ipcHandler = new IPCHandler();
+    // Flush the async initListener() triggered by the constructor
+    await new Promise(process.nextTick);
   });
 
   afterEach(() => {
@@ -56,25 +64,40 @@ describe('IPCHandler', () => {
   });
 
   describe("IPCHandler:emit", () => {
-    it('should emit function sends message via postMessage', async() => {
+    // Clear constructor's invoke calls so we only assert on emit-specific calls
+    beforeEach(() => {
+      window.__TAURI_INTERNALS__.invoke.mockClear();
+    });
+
+    it('should emit function sends message via Tauri event system', async() => {
       expect.assertions(1);
 
       await ipcHandler.emit(topic, successTopic.status, successTopic.message);
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify(successTopic));
+      expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+        'plugin:event|emit',
+        expect.objectContaining({event: 'background-ipc-message'}),
+        undefined
+      );
     });
-
 
     it('should correctly form ipc for topic and message', async() => {
       expect.assertions(1);
 
       await ipcHandler.emit(topic, successTopic.message);
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({
-        topic: topic,
-        status: null,
-        message: successTopic.message,
-      }));
+      expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+        'plugin:event|emit',
+        expect.objectContaining({
+          event: 'background-ipc-message',
+          payload: {
+            topic: topic,
+            status: null,
+            message: successTopic.message,
+          }
+        }),
+        undefined
+      );
     });
 
     it('should pass the raw requestArgs if the first argument is not a string', async() => {
@@ -83,7 +106,14 @@ describe('IPCHandler', () => {
       const data = {some: 'data'};
       await ipcHandler.emit(data);
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify(data));
+      expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+        'plugin:event|emit',
+        expect.objectContaining({
+          event: 'background-ipc-message',
+          payload: data,
+        }),
+        undefined
+      );
     });
 
     it('should correctly form ipc for topic and SUCCESS status', async() => {
@@ -91,11 +121,18 @@ describe('IPCHandler', () => {
 
       await ipcHandler.emit(topic, 'SUCCESS');
 
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({
-        topic: topic,
-        status: 'SUCCESS',
-        message: null
-      }));
+      expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+        'plugin:event|emit',
+        expect.objectContaining({
+          event: 'background-ipc-message',
+          payload: {
+            topic: topic,
+            status: 'SUCCESS',
+            message: null,
+          }
+        }),
+        undefined
+      );
     });
   });
 
@@ -105,33 +142,32 @@ describe('IPCHandler', () => {
 
       const spy = jest.spyOn(ipcHandler, 'emit');
       ipcHandler.request(topic, mockCallback);
-      const requestId = Object.keys(ipcHandler._listeners)[0];
+      const generatedRequestId = Object.keys(ipcHandler._listeners)[0];
 
-      expect(ipcHandler._listeners[requestId]).toBeDefined();
-      expect(ipcHandler._listeners[requestId]).toHaveLength(1);
-      expect(ipcHandler._listeners[requestId][0].once).toBeTruthy();
+      expect(ipcHandler._listeners[generatedRequestId]).toBeDefined();
+      expect(ipcHandler._listeners[generatedRequestId]).toHaveLength(1);
+      expect(ipcHandler._listeners[generatedRequestId][0].once).toBeTruthy();
       expect(spy).toHaveBeenCalled();
     });
+
     it('should request generates a requestId and adds it to the request parameters', async() => {
       expect.assertions(1);
 
-      const mockCallback = jest.fn();
       const mockCallbackArgs = ['testArg1', 'testArg2'];
       const spy = jest.spyOn(ipcHandler, '_addListener');
 
       ipcHandler.request({message: topic}, mockCallback, ...mockCallbackArgs);
-      const requestId = Object.keys(ipcHandler._listeners)[0];
+      const generatedRequestId = Object.keys(ipcHandler._listeners)[0];
 
-      expect(spy).toHaveBeenCalledWith(requestId, expect.any(Function), true);
+      expect(spy).toHaveBeenCalledWith(generatedRequestId, expect.any(Function), true);
     });
-
 
     it('should request resolve in case of status is success', async() => {
       expect.assertions(1);
 
       const promise = ipcHandler.request({message: topic});
-      const requestId = Object.keys(ipcHandler._listeners)[0];
-      ipcHandler._onMessage({data: {topic: requestId, status: successTopic.status, message: successTopic.message}});
+      const generatedRequestId = Object.keys(ipcHandler._listeners)[0];
+      ipcHandler._onMessage({payload: {topic: generatedRequestId, status: successTopic.status, message: successTopic.message}});
 
       expect(await promise).toBe(successTopic.message);
     });
@@ -140,9 +176,9 @@ describe('IPCHandler', () => {
       expect.assertions(1);
 
       const promise = ipcHandler.request({message: topic});
-      const requestId = Object.keys(ipcHandler._listeners)[0];
+      const generatedRequestId = Object.keys(ipcHandler._listeners)[0];
 
-      ipcHandler._onMessage({data: {topic: requestId, status: errorTopic.status, message: errorTopic.message}});
+      ipcHandler._onMessage({payload: {topic: generatedRequestId, status: errorTopic.status, message: errorTopic.message}});
 
       try {
         await promise;
@@ -153,28 +189,34 @@ describe('IPCHandler', () => {
   });
 
   describe("IPCHandler:initListener", () => {
-    it('should register a message topic listener on chrome.webview with initListener', () => {
+    it('should register a Tauri event listener for background-ipc-forward', () => {
       expect.assertions(1);
-      expect(window.chrome.webview.addEventListener).toHaveBeenCalledWith("message", expect.any(Function));
+      // initListener was already flushed in beforeEach (await nextTick)
+      expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+        'plugin:event|listen',
+        expect.objectContaining({event: 'background-ipc-forward'}),
+        undefined
+      );
     });
   });
 
   describe("IPCHandler:_onMessage", () => {
-    it('_onMessage triggers registered callbacks with correct arguments', () => {
+    it('_onMessage triggers registered callbacks with status and message when both requestId and status are present', () => {
       expect.assertions(1);
 
-      const mockCallback = jest.fn();
-      ipcHandler.on(topic, mockCallback);
+      const messageCallback = jest.fn();
+      ipcHandler.on(topic, messageCallback);
+      // When requestId AND status are both present, the callback receives [status, message]
       ipcHandler._onMessage(buildMessage(successTopic, requestId));
 
-      expect(mockCallback).toHaveBeenCalledWith(requestId, successTopic.message);
+      expect(messageCallback).toHaveBeenCalledWith(successTopic.status, successTopic.message);
     });
 
     it('_onMessage removes once listener after first trigger', () => {
       expect.assertions(1);
 
-      const mockCallback = jest.fn();
-      ipcHandler.once(topic, mockCallback);
+      const messageCallback = jest.fn();
+      ipcHandler.once(topic, messageCallback);
       ipcHandler._onMessage(buildMessage(successTopic, requestId));
 
       expect(ipcHandler._listeners[topic]).toBeUndefined();
@@ -194,4 +236,3 @@ describe('IPCHandler', () => {
     });
   });
 });
-

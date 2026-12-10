@@ -13,7 +13,7 @@ fn request(path: &str, mode: &AppMode, trusted_domain: Option<&str>) -> tauri::h
 /// Rendered index URL returns dynamically generated HTML.
 #[test]
 fn routes_rendered_index_to_dynamic_html() {
-    let url = format!("passbolt://{}.passbolt.local/apps/rendered-webview/index-auth.html", RV_UUID);
+    let url = format!("passbolt://{}.passbolt.localhost/apps/rendered-webview/index-auth.html", RV_UUID);
     let response = request(&url, &AppMode::Auth, Some("https://passbolt.example.com"));
     assert_eq!(response.status(), 200);
     let body = String::from_utf8(response.body().clone()).unwrap();
@@ -25,7 +25,7 @@ fn routes_rendered_index_to_dynamic_html() {
 /// Background index URL returns dynamically generated HTML.
 #[test]
 fn routes_background_index_to_dynamic_html() {
-    let url = format!("passbolt://{}.passbolt.local/apps/background-webview/index-import.html", BG_UUID);
+    let url = format!("passbolt://{}.passbolt.localhost/apps/background-webview/index-import.html", BG_UUID);
     let response = request(&url, &AppMode::Import, None);
     assert_eq!(response.status(), 200);
     let body = String::from_utf8(response.body().clone()).unwrap();
@@ -35,7 +35,7 @@ fn routes_background_index_to_dynamic_html() {
 /// Asset URL serves the embedded JS bundle.
 #[test]
 fn routes_rendered_dist_to_embedded_asset() {
-    let url = format!("passbolt://{}.passbolt.local/apps/rendered-webview/dist/rendered-auth.js", RV_UUID);
+    let url = format!("passbolt://{}.passbolt.localhost/apps/rendered-webview/dist/rendered-auth.js", RV_UUID);
     let response = request(&url, &AppMode::Auth, None);
     assert_eq!(response.status(), 200);
     let content_type = response.headers().get("Content-Type").unwrap().to_str().unwrap();
@@ -45,7 +45,7 @@ fn routes_rendered_dist_to_embedded_asset() {
 /// Background asset URL serves the embedded JS bundle.
 #[test]
 fn routes_background_dist_to_embedded_asset() {
-    let url = format!("passbolt://{}.passbolt.local/apps/background-webview/dist/background-auth.js", BG_UUID);
+    let url = format!("passbolt://{}.passbolt.localhost/apps/background-webview/dist/background-auth.js", BG_UUID);
     let response = request(&url, &AppMode::Auth, None);
     assert_eq!(response.status(), 200);
 }
@@ -87,7 +87,7 @@ fn unknown_extension_returns_octet_stream() {
 /// Path traversal attempts must return 403 Forbidden.
 #[test]
 fn path_traversal_returns_forbidden() {
-    let url = format!("passbolt://{}.passbolt.local/apps/rendered-webview/dist/../../../etc/passwd", RV_UUID);
+    let url = format!("passbolt://{}.passbolt.localhost/apps/rendered-webview/dist/../../../etc/passwd", RV_UUID);
     let response = request(&url, &AppMode::Import, None);
     assert_eq!(response.status(), 403);
 }
@@ -96,14 +96,14 @@ fn path_traversal_returns_forbidden() {
 #[test]
 fn unknown_uuid_returns_not_found() {
     let response = request(
-        "passbolt://evil-uuid.passbolt.local/apps/rendered-webview/dist/file.js",
+        "passbolt://evil-uuid.passbolt.localhost/apps/rendered-webview/dist/file.js",
         &AppMode::Import,
         None,
     );
     assert_eq!(response.status(), 404);
 }
 
-/// Host not ending in .passbolt.local returns 403.
+/// Host not ending in .passbolt.localhost returns 403.
 #[test]
 fn invalid_domain_returns_forbidden() {
     let response = request("passbolt://evil.com/file.js", &AppMode::Import, None);
@@ -113,7 +113,7 @@ fn invalid_domain_returns_forbidden() {
 /// Missing file returns 404.
 #[test]
 fn missing_file_returns_not_found() {
-    let url = format!("passbolt://{}.passbolt.local/apps/rendered-webview/dist/nonexistent.js", RV_UUID);
+    let url = format!("passbolt://{}.passbolt.localhost/apps/rendered-webview/dist/nonexistent.js", RV_UUID);
     let response = request(&url, &AppMode::Import, None);
     assert_eq!(response.status(), 404);
 }

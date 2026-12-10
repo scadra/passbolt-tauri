@@ -7,7 +7,7 @@ const TEST_UUID: &str = "abc12345-1234-5678-9abc-def012345678";
 #[test]
 fn rendered_import_url() {
     let url = build_webview_url("rendered-webview", TEST_UUID, &AppMode::Import);
-    assert_eq!(url, format!("passbolt://{}.passbolt.local/apps/rendered-webview/index-import.html", TEST_UUID));
+    assert_eq!(url, format!("passbolt://{}.passbolt.localhost/apps/rendered-webview/index-import.html", TEST_UUID));
 }
 
 #[test]
@@ -59,6 +59,6 @@ fn all_urls_use_passbolt_scheme() {
 fn all_urls_contain_uuid_and_domain() {
     for mode in [AppMode::Import, AppMode::Auth, AppMode::Workspace] {
         let url = build_webview_url("rendered-webview", TEST_UUID, &mode);
-        assert!(url.contains(&format!("{}.passbolt.local", TEST_UUID)));
+        assert!(url.contains(&format!("{}.passbolt.localhost", TEST_UUID)));
     }
 }

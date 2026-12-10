@@ -122,3 +122,9 @@ sequenceDiagram
 ```
 
 The same list serves both directions: a request ID registered by Background (a passphrase prompt) can be answered by Rendered, and one registered by Rendered can be answered by Background.
+
+## Buffering while Rendered boots
+
+`WebviewOrchestratorService` holds `Rendered` and `Background` booleans, both `true` at start. `MainController` sets Rendered to `false` on every Rendered navigation other than the MFA URLs, and on every non-`about:blank` Background navigation.
+
+`BackgroundTopic.canProceedMessage(ipc)` adds the message to `pendingMessages` when Rendered is not ready, but always returns `true`. The message is therefore forwarded at once **and** replayed when Rendered says it is ready.

@@ -29,3 +29,14 @@ Each item says what the Windows app did, what Tauri does, and why. The full tabl
 | Credential user name | Windows account name via `userAccountInformation` | Fixed `com.passbolt.desktop` | No extra OS capability; no dependency on the user's profile name. |
 | Startup | Starts as a side effect of an `about:blank` navigation event | Explicit `determine_initial_mode` then `create_webviews` | Easier to follow and to test. |
 | Native tests | 83 C# tests | 216 Rust tests | Better coverage of routing, validation and state. |
+
+## Trade-offs
+
+| Topic | Windows app | Tauri | Better | Worse |
+|---|---|---|---|---|
+| Storage | Real `localStorage`, on disk, in both webviews | In-memory `Map` in both webviews, `sessionStorage` for `_passbolt_data`, copy pushed to Rendered over IPC with a 50 ms debounce | Nothing persisted on disk, everything wiped at quit; a disk image reveals no cached resource, folder or user lists. | Data refetched at every start and mode change; two copies in memory; a sync protocol to maintain (flush before responses, buffering); each `storage` event reaches React twice. |
+| Origins | `GUID.SERVER-HOST`, stable across launches, same site as the server | `UUID.passbolt.localhost`, new at each launch | Unpredictable per run; `.localhost` is a secure context. | The server's cookies no longer apply to the webview: Rust injects them for MFA (`cookie_service::inject_cookies_into_webview`). |
+| HTTP | Requests intercepted in the engine, binary bodies streamed | IPC round trip to `reqwest` | One choke point, same on every OS, origin checks in Rust. | Text-only bodies, no size cap, JSON serialization of every response, more latency. |
+| CSP | `style-src` limited to the themes folder, inline style attributes only | `style-src 'self' 'unsafe-inline'`, `object-src 'none'`, `frame-src` for isolation | Background network removed. | Inline style elements allowed in both webviews. |
+| Webview engine | One engine, WebView2 | Three engines | Cross-platform. | Three sets of quirks; buffering on page load for WKWebView. |
+| Logging | `Debug.WriteLine`, a crash dialog | `log` + `env_logger`, `panic = "abort"` | Leveled, filterable logs. | No crash dialog for the user. |

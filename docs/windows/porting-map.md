@@ -78,3 +78,13 @@ Windows paths are relative to `passbolt-windows/passbolt/`, Tauri paths to this 
 | `Models/Files/DownloadFile.cs` | `models/download_request.rs` |
 | `Models/Rbac/RbacEntity.cs`, `RbacAction.cs` | `models/rbac_entry.rs` |
 | `Models/LocalStorage/PassboltData.cs`, `PassboltConfig.cs` | None (unused in Windows too) |
+
+## Utilities and exceptions
+
+| Windows | Tauri |
+|---|---|
+| `Utils/SerializationHelper.cs` | `serde_json` |
+| `Utils/UriBuilderHelper.cs` `IsSameOrigin` | `url_validation::is_trusted_origin` |
+| `UriBuilderHelper.BuildHostUri` | `config::browser_url`, `config::to_navigation_url` |
+| `Utils/StreamHelper.cs` | None (bodies are text) |
+| `Exceptions/*.cs` | `src-tauri/src/error.rs` `AppError` |

@@ -65,7 +65,7 @@ const BLOCKED_FKEYS = new Set([
   'F10',     // Windows context menu (Shift+F10)
 ]);
 
-window.addEventListener('keydown', (event) => {
+window.addEventListener('keydown', event => {
   // Block specific F-keys
   if (BLOCKED_FKEYS.has(event.key)) {
     event.preventDefault();
@@ -75,10 +75,10 @@ window.addEventListener('keydown', (event) => {
 
   // Build modifier+key combo string (order: meta → ctrl → shift → alt → key)
   const parts = [];
-  if (event.metaKey) parts.push('meta');
-  if (event.ctrlKey) parts.push('ctrl');
-  if (event.shiftKey) parts.push('shift');
-  if (event.altKey) parts.push('alt');
+  if (event.metaKey) { parts.push('meta'); }
+  if (event.ctrlKey) { parts.push('ctrl'); }
+  if (event.shiftKey) { parts.push('shift'); }
+  if (event.altKey) { parts.push('alt'); }
   parts.push(event.key.toLowerCase());
   const combo = parts.join('+');
 
@@ -86,16 +86,18 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     event.stopImmediatePropagation();
   }
-}, { capture: true });
+}, {capture: true});
 
-// ── Context menu ───────────────────────────────────────────────
-//
-// Blocks the native browser context menu (WKWebView "Reload" / "Inspect Element").
-// The styleguide's custom React menus work because their onContextMenu handlers
-// call contextualMenuContext.show() synchronously — by the time this capture-phase
-// listener fires, the React menu is already queued for render.
+/*
+ * ── Context menu ───────────────────────────────────────────────
+ *
+ * Blocks the native browser context menu (WKWebView "Reload" / "Inspect Element").
+ * The styleguide's custom React menus work because their onContextMenu handlers
+ * call contextualMenuContext.show() synchronously — by the time this capture-phase
+ * listener fires, the React menu is already queued for render.
+ */
 
-document.addEventListener('contextmenu', (event) => {
+document.addEventListener('contextmenu', event => {
   event.preventDefault();
   return false;
-}, { capture: true });
+}, {capture: true});

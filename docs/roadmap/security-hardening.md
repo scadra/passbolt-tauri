@@ -49,3 +49,13 @@ Merged on `master` with `security/d0-hardening`, then the IPC log fix.
 | Parse external links | `navigation_service::handle_new_window_requested` matches a prefix of the raw string | Parse the URL and compare scheme and host, as `is_trusted_origin` does. | Proposed |
 | Embed only what is served | `RenderedSrcAssets` embeds all of `apps/rendered-webview/src`, tests included | Embed only `Stylesheet.js`. | Proposed |
 | Remove the `test` feature | The `tauri` dependency enables `test` in normal builds | Move it to `[dev-dependencies]`. | Proposed |
+
+## Next: secrets in memory and logs
+
+| Item | Where | Idea | Status |
+|---|---|---|---|
+| Zeroize every copy of the passphrase and the account kit | `serde_json::Value` copies in `auth_service.rs` and `background_handlers.rs` | Serialize from the `Zeroizing` value, or wipe the built strings. Disappears with the worker. | Proposed |
+| Redacted `Debug` | `AccountSecret` and `MfaRequest` derive `Debug` | Implement `Debug` by hand. | Proposed |
+| Clear the credential cache on logout | `auth_service::logout` | Clear `CredentialCache` if the auth screen can read the keyring again. | Proposed |
+| No raw payload on a parse error | `ipc_listener_service` logs the full payload at `error!`, even in release builds | Log the length. | Proposed |
+| No profiling output in release | `[MFA_PERF]` lines go to stderr in every build | Gate them behind `debug_assertions` or `log`. | Proposed |

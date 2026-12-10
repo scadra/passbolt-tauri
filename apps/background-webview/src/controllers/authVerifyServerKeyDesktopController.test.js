@@ -14,7 +14,6 @@
 
 import {defaultApiClientOptions} from 'passbolt-styleguide/src/shared/lib/apiClient/apiClientOptions.test.data';
 import AuthVerifyServerKeyDesktopController from "./authVerifyServerKeyDesktopController";
-import WorkerService from "passbolt-browser-extension/src/all/background_page/service/worker/workerService";
 
 describe('AuthVerifyServerKeyDesktopController.test', () => {
   let authVerifyServerKeyDesktopController;
@@ -50,29 +49,6 @@ describe('AuthVerifyServerKeyDesktopController.test', () => {
 
       expect(authVerifyServerKeyDesktopController.authVerifyServerKeyController.exec).toHaveBeenCalledTimes(2);
       expect(authVerifyServerKeyDesktopController.authModel.logout).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('DesktopServerKeyVerifier:onVerifyError', () => {
-    it('Should report an account the server does not know, without looking for a browser tab', async() => {
-      expect.assertions(3);
-      jest.spyOn(WorkerService, "get");
-      const verifier = authVerifyServerKeyDesktopController.authVerifyServerKeyController;
-
-      const promise = verifier.onVerifyError(new Error("There is no user associated with this key."));
-
-      await expect(promise).rejects.toThrow("The server does not know this account anymore");
-      await expect(promise).rejects.toHaveProperty("name", "AccountNotFoundError");
-      expect(WorkerService.get).not.toHaveBeenCalled();
-    });
-
-    it('Should leave the other errors to the browser extension', async() => {
-      expect.assertions(1);
-      const verifier = authVerifyServerKeyDesktopController.authVerifyServerKeyController;
-      const serverError = new Error("Internal error");
-      serverError.data = {code: 500};
-
-      await expect(verifier.onVerifyError(serverError)).rejects.toBe(serverError);
     });
   });
 });

@@ -182,3 +182,7 @@ Details worth knowing:
 | `passbolt.auth.logout` | `BackgroundTopic`, `AuthenticationTopics.LOG_OUT` | Deletes the workspace index files, writes the auth ones, navigates both webviews. |
 | Navigation to `.../auth/login` (session expired) | `MainController.AllowNavigation` | Cancels the navigation and replays `passbolt.auth.logout`. |
 | `passbolt.tab.reload` from Rendered | `RenderedTopic` | `Reload()` on both webviews. |
+
+## There is no tray icon
+
+The Windows app has no system tray icon, no minimize-to-tray and no `NotifyIcon`: a search of the C# sources, the XAML and the manifest finds none. The app is a single window; closing it ends the session. The Tauri app has no tray either.

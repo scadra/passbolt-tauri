@@ -21,9 +21,11 @@ window.fetch = async function(input, init = {}) {
   const method = init.method
     || (input instanceof Request ? input.method : 'GET');
 
-  // Only proxy HTTPS requests — everything else passes through.
-  // Also exclude ipc.localhost which is Tauri's internal IPC on Windows
-  // (with useHttpsScheme, IPC uses https://ipc.localhost/).
+  /*
+   * Only proxy HTTPS requests — everything else passes through.
+   * Also exclude ipc.localhost which is Tauri's internal IPC on Windows
+   * (with useHttpsScheme, IPC uses https://ipc.localhost/).
+   */
   if (!url.startsWith('https://') || url.includes('ipc.localhost')) {
     return originalFetch(input, init);
   }

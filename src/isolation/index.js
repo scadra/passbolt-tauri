@@ -22,6 +22,8 @@ window.__TAURI_ISOLATION_HOOK__ = (payload) => {
                 'background-ipc-message',
                 'rendered-ipc-forward',
                 'background-ipc-forward',
+                'tray-ipc-message',
+                'tray-ipc-forward',
             ]);
             const eventName = payload?.payload?.event;
             if (typeof eventName !== 'string' || !allowedEventNames.has(eventName)) {
@@ -36,6 +38,8 @@ window.__TAURI_ISOLATION_HOOK__ = (payload) => {
                 'background-ipc-message',
                 'rendered-ipc-forward',
                 'background-ipc-forward',
+                'tray-ipc-message',
+                'tray-ipc-forward',
             ]);
             const eventName = payload?.payload?.event;
             if (typeof eventName !== 'string' || !allowedEventNames.has(eventName)) {

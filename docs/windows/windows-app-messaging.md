@@ -142,3 +142,9 @@ When Background answers a `passbolt.rbacs.find-me` request, `BackgroundTopic.map
 | `Mobile.transfer` | Transfer to the mobile app |
 | `Desktop.transfer` | Transfer to another desktop |
 | `Profil.accountRecovery` | Account recovery in the profile |
+
+## Related
+
+- [The Windows app](windows-app-architecture.md)
+- [IPC and topics compared](ipc-and-topics-compared.md)
+- [IPC of Passbolt Desktop](../ipc/README.md)

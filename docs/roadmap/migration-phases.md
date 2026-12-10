@@ -64,3 +64,14 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
   `auth.after-logout`.
 - Keep the current guard: `background.authentication-error` rolls back an import only while one is
   pending.
+
+## Phase 3: workspace, read
+
+- A `LocalStorageMirror` that fills the keys the styleguide reads (`_passbolt_data`, `resources`,
+  `folders`, `users`, `groups-<id>`, `resourceTypes`, `roles`, metadata settings) through
+  `localstorage-update`, still flushed before the response.
+- Controllers: local storage updates, resource types, `find-details`, secrets by resource,
+  permissions, comments, action logs, tags, favorites, `rbacs.find-me` with the desktop denies of
+  `rbac_service.rs`, metadata settings, session keys, metadata key trust confirmation.
+- The DTOs must match the styleguide's entities exactly. This is the largest regression risk,
+  covered by the fixtures of phase 1.

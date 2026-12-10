@@ -75,3 +75,11 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
   `rbac_service.rs`, metadata settings, session keys, metadata key trust confirmation.
 - The DTOs must match the styleguide's entities exactly. This is the largest regression risk,
   covered by the fixtures of phase 1.
+
+## Phase 4: workspace, write
+
+- Resources (create, edit, delete, move, expiry, grid settings), folders (with the move strategy
+  prompt), sharing (simulation, resources, folders, ARO search), groups (update with re-encryption
+  and dry run), progress events.
+- SDK: batch decryption without the `native` feature, crypto off the executor thread, zeroized
+  outputs.

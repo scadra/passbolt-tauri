@@ -20,3 +20,10 @@ disappear in [phase 6](migration-phases.md#phase-6-switch-over).
 | `destroy()` declared twice | `apps/background-webview/src/shared/IPCHandler.js`, lines 84 and 230 | The second definition silently wins. Goes with the worker. | Keep one. |
 | Each `storage` event fires twice in Rendered | `IPCHandler` and `RenderedWebview` both dispatch it | Listeners run twice per update. | Dispatch from one place. |
 | One request in flight per webview | `IPCHandler.request` queues requests; a 1-second timer frees the slot if no answer comes | Requests are serialized per webview, and one that takes more than a second no longer holds the slot, so the next starts before it ends. | Correlate by `requestId` only, without a global slot. |
+
+## IPC and routing
+
+| Bug | Where | Effect | Fix |
+|---|---|---|---|
+| No buffer towards Background | `BackgroundTopicService` buffers for Rendered only | A message sent to Background while its page loads is dropped. Goes with the worker, which does not reload. | Buffer until `background.is-ready`, as for Rendered. |
+| Topics whitelisted but never handled | `passbolt.error` and `passbolt.background.import` | They pass the whitelist and are dropped by both topic services. | Handle them or remove them from `AllowedTopics`. |

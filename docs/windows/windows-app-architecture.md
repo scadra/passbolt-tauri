@@ -128,3 +128,45 @@ The same three modes as in Passbolt Desktop, each with a bundle pair built by th
 | Import | `index-import.html` | `rendered-import.js`, `background-import.js` | No `account-metadata` in the Credential Locker |
 | Auth | `index-auth.html` | `rendered-auth.js`, `background-auth.js` | An account exists, user not signed in |
 | Workspace | `index-workspace.html` | `rendered-workspace.js`, `background-workspace.js` | After sign-in (and MFA) |
+
+## Startup sequence
+
+```mermaid
+sequenceDiagram
+  participant App as App.OnLaunched
+  participant LFS as LocalFolderService
+  participant MC as MainController
+  participant CL as CredentialLocker
+  participant BG as Background WebView2
+  participant RV as Rendered WebView2
+  App->>LFS: InitiateLocalFolder
+  App->>MC: new MainPage, new MainController
+  BG->>MC: NavigationStarting about:blank
+  MC->>CL: GetAccountMetadata
+  alt account exists
+    MC->>MC: httpService.setTrustedDomain
+    MC->>LFS: CreateRenderedIndex and CreateBackgroundIndex auth
+  else no account
+    MC->>LFS: CreateRenderedIndex and CreateBackgroundIndex import
+  end
+  MC->>MC: LoadWebviews: EnsureCoreWebView2Async, SetVirtualHost x2
+  opt import
+    MC->>BG: Profile.ClearBrowsingDataAsync
+  end
+  MC->>BG: Source = https://HOST/Background/index-MODE.html
+  MC->>RV: Source = https://HOST/Rendered/index-MODE.html
+  MC->>MC: AddWebResourceRequestedFilter star, subscribe WebMessageReceived
+  MC->>BG: SetWebviewSettings
+  BG->>MC: NavigationCompleted auth
+  MC->>BG: passbolt.account.set-current with AccountKit
+  BG->>MC: passbolt.background.is-ready
+  RV->>MC: passbolt.rendered.is-ready
+  MC->>RV: passbolt.background.is-ready
+  MC->>BG: passbolt.rendered.is-ready
+```
+
+Details worth knowing:
+
+- `MainController.BackgroundNavigationStarting` is the real start: the `about:blank` navigation of the hidden control triggers `LoadWebviews()`.
+- `BackgroundNavigationCompleted` sends `passbolt.account.set-current` with an `AccountKit` (`accountMetaData` plus `accountSecret`) whenever Background lands on `index-auth.html`, or on `index-workspace.html` right after `index-import.html`. It is sent by `Messaging.Send`, which registers its `requestId`.
+- A new `RenderedTopic` is created after every successful Background navigation.

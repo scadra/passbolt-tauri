@@ -127,3 +127,15 @@ pub trait EventGroup {
 - The registry becomes the single source of the whitelist: a test fails if a topic of
   `AllowedTopics` has no controller and is not marked native or worker-to-Rendered.
 - `ControllerError` serializes to the error shape the styleguide expects.
+
+## What disappears
+
+At the end of the migration:
+
+- `apps/background-webview/`, its polyfills and its bundles;
+- `passbolt-browser-extension` and `openpgp` leave the product; `passbolt-styleguide` stays for
+  Rendered;
+- the Background window, its capability `capabilities/background-webview.json`, its CSP and its
+  embedded `dist`;
+- `AuthState`, the passphrase relay, `send_account_kit`, `cookie_service::get_cookie` and the
+  `background-ipc-message` listener.

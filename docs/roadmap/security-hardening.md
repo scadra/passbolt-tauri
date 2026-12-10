@@ -70,3 +70,17 @@ Merged on `master` with `security/d0-hardening`, then the IPC log fix.
 | Clear the clipboard | `clipboard_service.rs` | Clear it after a delay if it still holds the secret. | Proposed |
 | Bound downloads | `download_service.rs` has no size limit and overwrites after 99 name clashes | Cap the size; fail instead of overwriting. | Proposed |
 | Update the pinned server key | No topic writes `server_public_armored_key` after a server key replacement | A native topic with validation. | Proposed |
+
+## With the Rust worker
+
+These come with the [migration](migration-phases.md), mostly in phase 7.
+
+| Item | Status |
+|---|---|
+| The worker in an OS sandbox: `deny default` on macOS, an AppContainer and a Job object on Windows. | Planned |
+| The key's memory locked (`mlock`, `VirtualLock`) and zeroized; the worker forgets the key and the passphrase at logout, after inactivity, and when the OS session locks or sleeps. | Planned |
+| A watchdog: if the worker dies, the UI goes back to the auth mode. | Planned |
+| Frames with a maximum size, `deny_unknown_fields` and a timeout; keyring writes with a validated schema. | Planned |
+| Checks of the browser extension ported one by one: entity validation, server key change detection, metadata key pinning, signature checks. A checklist per controller. | Planned |
+| Negative tests for rPGP: a tampered message, a wrong signer, an expired or revoked key must fail as they do with OpenPGP.js. | Planned |
+| The worker launched from an absolute path in the bundle, its signature checked, never from `PATH`. | Planned |

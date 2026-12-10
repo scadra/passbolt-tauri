@@ -62,11 +62,11 @@ class AppAuthentication extends Component {
    * handle the background webview to be ready
    */
   async handleBackgroundReady() {
-      this.removeSkeleton();
-      this.initializeUserSettings();
-      await this.getSiteSettings();
-      await this.getExtensionVersion();
-      await this.initLocale();
+    this.removeSkeleton();
+    this.initializeUserSettings();
+    await this.getSiteSettings();
+    await this.getExtensionVersion();
+    await this.initLocale();
   }
 
   /**
@@ -98,10 +98,10 @@ class AppAuthentication extends Component {
    * Check if all required state is initialized before rendering.
    */
   get isReady() {
-    console.log("this.state.userSettings", this.state.userSettings)
-    console.log("this.state.siteSettings", this.state.siteSettings)
-    console.log("this.state.extensionVersion", this.state.extensionVersion)
-    console.log("this.state.locale", this.state.locale)
+    console.log("this.state.userSettings", this.state.userSettings);
+    console.log("this.state.siteSettings", this.state.siteSettings);
+    console.log("this.state.extensionVersion", this.state.extensionVersion);
+    console.log("this.state.locale", this.state.locale);
     return Boolean(
       this.state.userSettings
       && this.state.siteSettings
@@ -121,9 +121,9 @@ class AppAuthentication extends Component {
       this.setState({userSettings: new UserSettings(storageData._passbolt_data.config)});
       return;
     }
-    const handler = async (e) => {
+    const handler = async e => {
       if (e.key === '_passbolt_data') {
-        console.log("received")
+        console.log("received");
         window.removeEventListener('storage', handler);
         const data = await this.props.storage.local.get(["_passbolt_data"]);
         if (data._passbolt_data?.config) {
@@ -140,7 +140,7 @@ class AppAuthentication extends Component {
    */
   async getSiteSettings() {
     const settings = await this.props.port.request("passbolt.organization-settings.get");
-    console.log(settings)
+    console.log(settings);
     const siteSettings = new SiteSettings(settings);
     this.setState({siteSettings});
   }

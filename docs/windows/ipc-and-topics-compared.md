@@ -45,3 +45,29 @@ Windows sanitized every incoming JSON with `SerializationHelper.SanitizeData` (r
 | Buffer while Rendered boots | `pendingMessages`, buffered **and** forwarded | `pending_messages`, buffered **or** forwarded |
 
 Verdict: **Improved**. Splitting the request IDs by direction and claiming responses closes paths where one webview could answer its own request or replay an answer.
+
+## The native topics
+
+Windows declares 15 in `AllowedTopics.cs`, Tauri 21 in `config.rs`.
+
+| Topic | Windows | Tauri | Verdict |
+|---|---|---|---|
+| `passbolt.background.is-ready` | Handshake, import answer, passphrase hand-over | Same (`handle_background_ready`) | Changed |
+| `passbolt.rendered.is-ready` | Handshake, drains the buffer | Same (`handle_rendered_ready`) | Changed |
+| `passbolt.background.store-passphrase` | Sent by C# | Sent by Rust, reserved | Improved |
+| `passbolt.background.authentication-error` | Rolls back the import | `account_service::rollback_import`, reserved | Improved |
+| `passbolt.background.set-theme`, `set-locale`, `set-security-token` | Writes `account-metadata` | `settings_service::apply_vault_write`, then forwarded to Rendered | Changed |
+| `passbolt.background.rotate-private-key` | Writes `account-secret` | Checked, written, cache refreshed | Improved |
+| `passbolt.background.download-file` | `DownloadService` | `download_service` | Improved (sanitized name) |
+| `passbolt.background.get-cookie` | `CookiesManager` | `cookie_service::get_cookie` | Changed |
+| `passbolt.auth.after-logout` | Forwarded to Rendered | Sets mode to auth, then forwarded | Improved |
+| `passbolt.tab.reload` | `Reload()` both webviews | `navigate_to_current_mode`: router paths are not real files under `passbolt://` | Changed |
+| `passbolt.background.clipboard-set-text` | Windows clipboard, no history, no roaming | `arboard` | Regressed on Windows |
+| `passbolt.error` | Listed, no handler | Listed, reserved, no handler | Changed |
+| `passbolt.background.import` | Declared, not listed | Listed, reserved, no handler | Changed |
+| `passbolt.background.listener-ready` | None | Triggers `send_account_kit` | Improved: the kit is sent when the listener exists, not on `NavigationCompleted` |
+| `passbolt.account.set-current` | Sent by `Messaging.Send`, hard-coded string | Constant, reserved | Changed |
+| `passbolt.background.save-account` | In `AuthImportTopics` | In `auth_import_topics` and `config.rs`, reserved | Improved |
+| `passbolt.clipboard.copy` | In `ClipboardTopics`, no C# handler | Handled natively, like `clipboard-set-text` | Improved |
+| `passbolt.http.fetch` | None (requests were intercepted) | The HTTP proxy | Changed |
+| `passbolt.rendered.asset-fetch` | None (locales on `rendered.dist`) | Locale files over IPC (`asset_service`) | Changed |

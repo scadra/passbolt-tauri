@@ -71,3 +71,9 @@ Each item says what the Windows app did, what Tauri does, and why. The full tabl
 | Desktop controllers | Theme, locale, security token, site settings controllers; session-expired dialog; workspace gate | Absent | Same. | [JavaScript code reused](webview-code-reuse.md) |
 | Packaging | MSIX for four architectures, Microsoft Store, UWP sandbox | `tauri bundle`, placeholder name and identifier | Release work not done. | [Roadmap](../roadmap/README.md) |
 | Crash dialog | Message and stack trace shown | Process aborts | Not ported. | `main.rs` |
+
+## Related
+
+- [Side-by-side comparison](architecture-comparison.md)
+- [Lessons and remaining gaps](lessons-and-gaps.md)
+- [Roadmap](../roadmap/README.md)

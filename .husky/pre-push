@@ -1,0 +1,5 @@
+cd apps/background-webview && npm run lint
+cd ../../apps/rendered-webview && npm run lint
+cd ../..
+mkdir -p apps/background-webview/dist apps/rendered-webview/dist
+cargo clippy --manifest-path=src-tauri/Cargo.toml -- -D warnings

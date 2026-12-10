@@ -1,0 +1,440 @@
+# =============================================================================
+# Passbolt Desktop — GitLab CI/CD Pipeline
+# =============================================================================
+# Required CI/CD Variables:
+#   SONAR_TOKEN      — SonarQube authentication token
+#   SONAR_HOST_URL   — SonarQube instance URL
+#
+# Required Runner Tags:
+#   macos   — macOS runner with Xcode CLT
+#   windows — Windows runner with Visual Studio Build Tools
+# =============================================================================
+
+stages:
+  - lint
+  - test
+  - security
+  - build
+
+# ---------------------------------------------------------------------------
+# Global defaults
+# ---------------------------------------------------------------------------
+default:
+  image: node:20-bookworm
+  tags:
+    - docker
+
+variables:
+  CARGO_TERM_COLOR: always
+  CARGO_HOME: "${CI_PROJECT_DIR}/.cargo"
+
+# ---------------------------------------------------------------------------
+# Workflow rules — run on MRs and pushes to protected branches
+# ---------------------------------------------------------------------------
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+# =============================================================================
+# STAGE 1: LINT
+# =============================================================================
+
+lint:background-webview:
+  stage: lint
+  cache:
+    - key:
+        files:
+          - apps/background-webview/package-lock.json
+        prefix: npm-background
+      paths:
+        - apps/background-webview/node_modules/
+      policy: pull-push
+  script:
+    - cd apps/background-webview
+    - npm ci
+    - npm run lint
+
+lint:rendered-webview:
+  stage: lint
+  cache:
+    - key:
+        files:
+          - apps/rendered-webview/package-lock.json
+        prefix: npm-rendered
+      paths:
+        - apps/rendered-webview/node_modules/
+      policy: pull-push
+  script:
+    - cd apps/rendered-webview
+    - npm ci
+    - npm run lint
+
+lint:rust:
+  stage: lint
+  cache:
+    - key:
+        files:
+          - src-tauri/Cargo.lock
+        prefix: cargo-linux
+      paths:
+        - .cargo/bin/
+        - .cargo/registry/index/
+        - .cargo/registry/cache/
+        - .cargo/git/db/
+        - src-tauri/target/
+      policy: pull-push
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq
+        libwebkit2gtk-4.1-dev
+        libappindicator3-dev
+        librsvg2-dev
+        patchelf
+        libssl-dev
+        libdbus-1-dev
+        libsoup-3.0-dev
+        libjavascriptcoregtk-4.1-dev
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+    - source "${CARGO_HOME}/env"
+    - rustup component add clippy
+  script:
+    - source "${CARGO_HOME}/env"
+    # rust-embed requires dist/ folders to exist at compile time
+    - mkdir -p apps/background-webview/dist apps/rendered-webview/dist
+    - cargo clippy --manifest-path=src-tauri/Cargo.toml -- -D warnings
+
+# =============================================================================
+# STAGE 2: TEST
+# =============================================================================
+
+test:background-webview:
+  stage: test
+  needs: ["lint:background-webview"]
+  cache:
+    - key:
+        files:
+          - apps/background-webview/package-lock.json
+        prefix: npm-background
+      paths:
+        - apps/background-webview/node_modules/
+      policy: pull
+  script:
+    - cd apps/background-webview
+    - npm ci
+    - npm run test:coverage
+  artifacts:
+    when: always
+    paths:
+      - apps/background-webview/coverage/lcov.info
+      - apps/background-webview/coverage/cobertura-coverage.xml
+      - apps/background-webview/junit.xml
+    reports:
+      junit: apps/background-webview/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: apps/background-webview/coverage/cobertura-coverage.xml
+    expire_in: 1 day
+  coverage: '/Statements\s*:\s*(\d+\.?\d*)%/'
+
+test:rendered-webview:
+  stage: test
+  needs: ["lint:rendered-webview"]
+  cache:
+    - key:
+        files:
+          - apps/rendered-webview/package-lock.json
+        prefix: npm-rendered
+      paths:
+        - apps/rendered-webview/node_modules/
+      policy: pull
+  script:
+    - cd apps/rendered-webview
+    - npm ci
+    - npm run test:coverage
+  artifacts:
+    when: always
+    paths:
+      - apps/rendered-webview/coverage/lcov.info
+      - apps/rendered-webview/coverage/cobertura-coverage.xml
+      - apps/rendered-webview/junit.xml
+    reports:
+      junit: apps/rendered-webview/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: apps/rendered-webview/coverage/cobertura-coverage.xml
+    expire_in: 1 day
+  coverage: '/Statements\s*:\s*(\d+\.?\d*)%/'
+
+test:rust:
+  stage: test
+  needs: ["lint:rust"]
+  cache:
+    - key:
+        files:
+          - src-tauri/Cargo.lock
+        prefix: cargo-linux
+      paths:
+        - .cargo/bin/
+        - .cargo/registry/index/
+        - .cargo/registry/cache/
+        - .cargo/git/db/
+        - src-tauri/target/
+      policy: pull
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq
+        libwebkit2gtk-4.1-dev
+        libappindicator3-dev
+        librsvg2-dev
+        patchelf
+        libssl-dev
+        libdbus-1-dev
+        libsoup-3.0-dev
+        libjavascriptcoregtk-4.1-dev
+        gnome-keyring
+        dbus-x11
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+    - source "${CARGO_HOME}/env"
+    - rustup component add llvm-tools-preview
+    - cargo install cargo-llvm-cov --locked
+  script:
+    - source "${CARGO_HOME}/env"
+    # rust-embed requires dist/ folders with actual files for asset-serving tests
+    - mkdir -p apps/background-webview/dist apps/rendered-webview/dist
+    - echo "// placeholder" > apps/rendered-webview/dist/rendered-auth.js
+    - echo "// placeholder" > apps/background-webview/dist/background-auth.js
+    - mkdir -p src-tauri/coverage
+    # Set up D-Bus + gnome-keyring for keyring tests in Docker
+    - |
+      export XDG_RUNTIME_DIR=/tmp/runtime-ci
+      mkdir -p "$XDG_RUNTIME_DIR" /root/.local/share/keyrings
+      chmod 700 "$XDG_RUNTIME_DIR"
+      eval $(dbus-launch --sh-syntax)
+      eval $(echo "" | gnome-keyring-daemon --unlock --components=secrets)
+      cargo llvm-cov \
+        --manifest-path=src-tauri/Cargo.toml \
+        --lcov \
+        --output-path=src-tauri/coverage/lcov.info
+    - |
+      python3 << 'PYEOF'
+      import os
+
+      lcov_path = "src-tauri/coverage/lcov.info"
+      output_path = "src-tauri/coverage/sonar-coverage.xml"
+      files = {}
+      current_file = None
+
+      with open(lcov_path) as lcov_file:
+          for raw_line in lcov_file:
+              raw_line = raw_line.strip()
+              if raw_line.startswith("SF:"):
+                  current_file = raw_line[3:]
+                  if current_file.startswith("/"):
+                      cwd = os.getcwd()
+                      if current_file.startswith(cwd):
+                          current_file = current_file[len(cwd)+1:]
+                  files[current_file] = []
+              elif raw_line.startswith("DA:") and current_file:
+                  parts = raw_line[3:].split(",")
+                  if len(parts) >= 2:
+                      line_number = parts[0]
+                      hits = parts[1]
+                      covered = hits != "0"
+                      files[current_file].append((line_number, covered))
+
+      with open(output_path, "w") as out:
+          out.write('<coverage version="1">\n')
+          for filepath, file_lines in files.items():
+              out.write(f'  <file path="{filepath}">\n')
+              for line_number, covered in file_lines:
+                  out.write(f'    <lineToCover lineNumber="{line_number}" covered="{str(covered).lower()}"/>\n')
+              out.write("  </file>\n")
+          out.write("</coverage>\n")
+
+      print(f"Converted {len(files)} files to Sonar generic coverage format")
+      PYEOF
+  artifacts:
+    when: always
+    paths:
+      - src-tauri/coverage/lcov.info
+      - src-tauri/coverage/sonar-coverage.xml
+    expire_in: 1 day
+
+# ---------------------------------------------------------------------------
+# Build webview dist artifacts needed by Tauri build (rust-embed)
+# ---------------------------------------------------------------------------
+build:webview-dist:
+  stage: build
+  cache:
+    - key:
+        files:
+          - apps/background-webview/package-lock.json
+        prefix: npm-background
+      paths:
+        - apps/background-webview/node_modules/
+      policy: pull
+    - key:
+        files:
+          - apps/rendered-webview/package-lock.json
+        prefix: npm-rendered
+      paths:
+        - apps/rendered-webview/node_modules/
+      policy: pull
+  script:
+    - cd apps/background-webview && npm ci && npm run build
+    - cd ../../apps/rendered-webview && npm ci && npm run build
+  artifacts:
+    paths:
+      - apps/background-webview/dist/
+      - apps/rendered-webview/dist/
+    expire_in: 1 day
+
+# =============================================================================
+# STAGE 3: SECURITY
+# =============================================================================
+
+sonarqube:
+  stage: security
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  needs:
+    - job: test:background-webview
+      artifacts: true
+    - job: test:rendered-webview
+      artifacts: true
+    - job: test:rust
+      artifacts: true
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - ls -la apps/background-webview/coverage/lcov.info
+    - ls -la apps/rendered-webview/coverage/lcov.info
+    - ls -la src-tauri/coverage/sonar-coverage.xml
+    - sonar-scanner
+        -Dsonar.host.url="${SONAR_HOST_URL}"
+        -Dsonar.token="${SONAR_TOKEN}"
+        -Dsonar.qualitygate.wait=true
+  allow_failure: true
+
+audit:js:
+  stage: security
+  script:
+    - cd apps/background-webview && npm ci --ignore-scripts && npm audit --audit-level=critical
+    - cd ../../apps/rendered-webview && npm ci --ignore-scripts && npm audit --audit-level=critical
+  allow_failure: true
+
+audit:rust:
+  stage: security
+  before_script:
+    - apt-get update -qq
+    - apt-get install -y -qq
+        libwebkit2gtk-4.1-dev
+        libappindicator3-dev
+        librsvg2-dev
+        patchelf
+        libssl-dev
+        libdbus-1-dev
+        libsoup-3.0-dev
+        libjavascriptcoregtk-4.1-dev
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+    - source "${CARGO_HOME}/env"
+    - cargo install cargo-audit --locked
+  script:
+    - source "${CARGO_HOME}/env"
+    - cargo audit --file=src-tauri/Cargo.lock
+  allow_failure: true
+
+secret-detection:
+  stage: security
+  image: zricethezav/gitleaks:latest
+  script:
+    - gitleaks detect --source . --verbose
+  allow_failure: true
+
+# =============================================================================
+# STAGE 4: BUILD — Platform-specific Tauri builds
+# Disabled: requires self-hosted macOS/Windows runners (not available on GitLab SaaS free tier)
+# Use GitHub Actions for platform builds instead (.github/workflows/)
+# =============================================================================
+
+.build:macos:
+  stage: build
+  tags:
+    - macos
+  needs:
+    - job: build:webview-dist
+      artifacts: true
+    - job: test:background-webview
+      optional: true
+    - job: test:rendered-webview
+      optional: true
+    - job: test:rust
+      optional: true
+  cache:
+    - key:
+        files:
+          - src-tauri/Cargo.lock
+        prefix: cargo-macos
+      paths:
+        - .cargo/bin/
+        - .cargo/registry/index/
+        - .cargo/registry/cache/
+        - .cargo/git/db/
+        - src-tauri/target/
+      policy: pull-push
+  before_script:
+    - curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+    - source "${CARGO_HOME}/env"
+    - npm ci
+  script:
+    - source "${CARGO_HOME}/env"
+    - ls apps/background-webview/dist/
+    - ls apps/rendered-webview/dist/
+    - npx tauri build --config '{"build":{"beforeBuildCommand":""}}' --bundles dmg,app
+  artifacts:
+    paths:
+      - src-tauri/target/release/bundle/dmg/*.dmg
+      - src-tauri/target/release/bundle/macos/*.app
+    expire_in: 7 days
+
+.build:windows:
+  stage: build
+  tags:
+    - windows
+  needs:
+    - job: build:webview-dist
+      artifacts: true
+    - job: test:background-webview
+      optional: true
+    - job: test:rendered-webview
+      optional: true
+    - job: test:rust
+      optional: true
+  cache:
+    - key:
+        files:
+          - src-tauri/Cargo.lock
+        prefix: cargo-windows
+      paths:
+        - .cargo/bin/
+        - .cargo/registry/index/
+        - .cargo/registry/cache/
+        - .cargo/git/db/
+        - src-tauri/target/
+      policy: pull-push
+  before_script:
+    - choco install rustup.install -y --no-progress
+    - refreshenv
+    - rustup default stable
+    - npm ci
+  script:
+    - dir apps\background-webview\dist\
+    - dir apps\rendered-webview\dist\
+    - npx tauri build --config '{"build":{"beforeBuildCommand":""}}' --bundles msi,nsis
+  artifacts:
+    paths:
+      - src-tauri/target/release/bundle/msi/*.msi
+      - src-tauri/target/release/bundle/nsis/*.exe
+    expire_in: 7 days

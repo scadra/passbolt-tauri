@@ -14,7 +14,7 @@
 
 import DesktopAuthenticateController from "../controllers/desktopAuthenticateController";
 import CheckPassphraseController from "passbolt-browser-extension/src/all/background_page/controller/crypto/checkPassphraseController";
-import AuthVerifyServerKeyController from "passbolt-browser-extension/src/all/background_page/controller/auth/authVerifyServerKeyController";
+import {DesktopServerKeyVerifier} from "../controllers/authVerifyServerKeyDesktopController";
 import GetServerKeyController from "passbolt-browser-extension/src/all/background_page/controller/auth/getServerKeyController";
 import ReplaceServerKeyController from "passbolt-browser-extension/src/all/background_page/controller/auth/replaceServerKeyController";
 import AuthCheckStatusController from "passbolt-browser-extension/src/all/background_page/controller/auth/authCheckStatusController";
@@ -40,7 +40,8 @@ const listen = function(worker, apiClientOptions, account) {
    * @param requestId {uuid} The request identifier
    */
   worker.port.on('passbolt.auth.verify-server-key', async requestId => {
-    const auth = new AuthVerifyServerKeyController(worker, requestId, apiClientOptions, account);
+    // The controller of the browser extension, except that an account the server no longer knows is reported instead of looking for a browser tab.
+    const auth = new DesktopServerKeyVerifier(worker, requestId, apiClientOptions, account);
     await auth._exec();
   });
 

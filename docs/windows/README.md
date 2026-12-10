@@ -54,3 +54,11 @@ The Windows sources quoted here are those of `passbolt-windows` at version 2.16.
 | [JavaScript code reused](webview-code-reuse.md) | File-by-file diff of the Windows webview sources and `apps/*`: what is identical, what was adapted, what is missing. |
 | [Porting map](porting-map.md) | Every Windows class and its Tauri module. |
 | [Lessons and remaining gaps](lessons-and-gaps.md) | What the port teaches, and what is still to port from the Windows app. |
+
+## Five differences to remember
+
+1. **Platforms.** The Windows app is UWP and WebView2 only. The Tauri app runs on WebView2, WKWebView and WebKitGTK from one Rust code base.
+2. **Network.** Windows intercepted every request of the webviews with `WebResourceRequested` and proxied the server calls with `HttpClient`. Tauri gives the webviews no network at all: Background calls `passbolt.http.fetch` and Rust sends the request with `reqwest`.
+3. **IPC trust.** Windows trusted any whitelisted topic from either webview. Tauri adds the isolation hook, per-webview listeners, reserved topics Rendered may not send, and one-shot request IDs split by direction.
+4. **Storage.** Windows wrote the extension's storage to the real, on-disk `localStorage` of both webviews. Tauri keeps it in memory and copies it to Rendered over IPC.
+5. **Hardening.** Windows disabled devtools, context menus, accelerator keys, password autosave, host objects and script dialogs on WebView2, and filtered every resource by context. On Windows the Tauri app does not apply those settings yet.

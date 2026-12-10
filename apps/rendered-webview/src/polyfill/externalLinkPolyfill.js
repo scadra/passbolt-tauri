@@ -7,13 +7,13 @@
  *
  * The isolation iframe allows plugin:opener|open_url (src/isolation/index.js).
  */
-import { openUrl } from '@tauri-apps/plugin-opener';
+import {openUrl} from '@tauri-apps/plugin-opener';
 
 /**
  * Check if a URL points to an external origin (http/https, different host).
  */
 function isExternalUrl(href) {
-  if (!href) return false;
+  if (!href) { return false; }
   try {
     const urlObj = new URL(href, window.location.href);
     return (urlObj.protocol === 'http:' || urlObj.protocol === 'https:')
@@ -44,7 +44,7 @@ const originalWindowOpen = window.open.bind(window);
 window.open = function(url, target, features) {
   if (url && isExternalUrl(url)) {
     openExternal(url);
-    return { closed: true, close: () => {}, focus: () => {}, blur: () => {}, postMessage: () => {} };
+    return {closed: true, close: () => {}, focus: () => {}, blur: () => {}, postMessage: () => {}};
   }
   return originalWindowOpen(url, target, features);
 };
@@ -53,18 +53,18 @@ window.open = function(url, target, features) {
 function findAnchorAncestor(element) {
   let current = element;
   while (current && current !== document) {
-    if (current.tagName === 'A') return current;
+    if (current.tagName === 'A') { return current; }
     current = current.parentElement;
   }
   return null;
 }
 
-document.addEventListener('click', (event) => {
+document.addEventListener('click', event => {
   const anchor = findAnchorAncestor(event.target);
-  if (!anchor) return;
+  if (!anchor) { return; }
 
   const href = anchor.getAttribute('href');
-  if (!isExternalUrl(href)) return;
+  if (!isExternalUrl(href)) { return; }
 
   event.preventDefault();
   event.stopPropagation();

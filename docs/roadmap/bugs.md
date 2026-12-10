@@ -35,3 +35,10 @@ disappear in [phase 6](migration-phases.md#phase-6-switch-over).
 | Tests use the old domain suffix | `src-tauri/tests/security.rs`, `tests/services/protocol_service.rs`, `tests/services/webview_service.rs` still use `.passbolt.local` | Assertions such as `valid_domain_is_accepted` no longer match `DOMAIN_SUFFIX = ".passbolt.localhost"`. | Use the constant from `config.rs`. |
 | The `IPCHandler` tests test WebView2 | `IPCHandler.test.js` in both apps expect `chrome.webview.postMessage` | They do not cover the Tauri transport; nothing mocks `@tauri-apps/api`. | Mock `@tauri-apps/api/event` and test `emit`, `listen` and `request`. |
 | Keyring tests need a real keyring | 11 tests write to the OS keyring | They fail on Linux without a Secret Service, so in most CI runners. | Put the keyring behind a trait and use an in-memory store in tests. |
+
+## Related
+
+- [Quality and tooling](quality-and-tooling.md)
+- [Security hardening](security-hardening.md)
+- [Webviews](../webviews/README.md)
+- [IPC and topics](../ipc/README.md)

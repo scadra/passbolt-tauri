@@ -38,3 +38,19 @@ Every page reads "previous Windows app, then Tauri". For each difference it says
 | **Regressed** | The Windows app did it, the Tauri app does not do it yet, or does it less well. |
 
 The Windows sources quoted here are those of `passbolt-windows` at version 2.16.0 (package manifest), aligned with browser extension 5.18. The Tauri app embeds browser extension 5.11.1: some differences come from the Windows app having moved on since the fork, and the pages say so.
+
+## Pages
+
+| Page | What it covers |
+|---|---|
+| [The Windows app](windows-app-architecture.md) | The starting point: UWP bootstrap, the two WebView2 controls, virtual hosts and origins, generated index pages, modes, the startup sequence. |
+| [Windows app messaging](windows-app-messaging.md) | `chrome.webview.postMessage`, the `IPC` envelope, `AllowedTopics.cs`, `BackgroundTopic` and `RenderedTopic`, request IDs, buffering, the RBAC rewrite. |
+| [Windows app network, storage and security](windows-app-network-and-security.md) | The `WebResourceRequested` proxy, cookies, CSP, navigation guards, MFA and Duo, WebView2 settings, the Credential Locker, clipboard, downloads, packaging, tests. |
+| [Side-by-side comparison](architecture-comparison.md) | One big table, from the runtime to the tests, with a verdict per row. |
+| [What improved, what regressed](improvements-and-regressions.md) | The verdicts gathered in four lists, with the reason behind each. |
+| [IPC and topics compared](ipc-and-topics-compared.md) | Transport, envelope, routing, whitelists, and the exhaustive diff of the topic lists. |
+| [Security model compared](security-compared.md) | Isolation, CSP, reserved topics, resource filtering, navigation, hardening, secrets. |
+| [Storage, credentials and network compared](storage-credentials-network-compared.md) | `localStorage` against the in-memory store, the Credential Locker against the keyring, the HTTP proxy and the cookies, clipboard and downloads. |
+| [JavaScript code reused](webview-code-reuse.md) | File-by-file diff of the Windows webview sources and `apps/*`: what is identical, what was adapted, what is missing. |
+| [Porting map](porting-map.md) | Every Windows class and its Tauri module. |
+| [Lessons and remaining gaps](lessons-and-gaps.md) | What the port teaches, and what is still to port from the Windows app. |

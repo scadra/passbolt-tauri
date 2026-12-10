@@ -56,6 +56,7 @@ module.exports = {
           { to: "/architecture", label: "Architecture", position: "left" },
           { to: "/ipc", label: "IPC", position: "left" },
           { to: "/security", label: "Security", position: "left" },
+          { to: "/roadmap", label: "Roadmap", position: "left" },
           { href: "https://www.passbolt.com/docs", label: "Passbolt docs", position: "right" },
           { href: `https://github.com/${repository}`, label: "GitHub", position: "right" },
         ],
@@ -71,6 +72,7 @@ module.exports = {
               { label: "Architecture", to: "/architecture" },
               { label: "IPC", to: "/ipc" },
               { label: "Security", to: "/security" },
+              { label: "Roadmap", to: "/roadmap" },
             ],
           },
           {

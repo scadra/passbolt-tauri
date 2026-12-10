@@ -138,6 +138,7 @@ The listener runs in the capture phase and calls `preventDefault()` and `stopImm
 
 ## Related
 
+- [Isolation](../architecture/isolation.md): the two meanings of isolation, explained from the start
 - [Content Security Policy](content-security-policy.md)
 - [IPC whitelisting and response interception](ipc-whitelisting.md)
 - [Navigation and external links](navigation-and-external-links.md)

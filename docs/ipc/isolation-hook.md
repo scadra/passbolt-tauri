@@ -90,6 +90,7 @@ The full CSP of each mode is described with the webviews.
 
 ## Related
 
+- [Isolation](../architecture/isolation.md): what the isolation pattern is and why it encrypts
 - [Traffic overview](overview.md)
 - [Rendered to Background](rendered-to-background.md)
 - [Webviews](../webviews/README.md)

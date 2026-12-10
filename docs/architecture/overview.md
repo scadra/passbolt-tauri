@@ -104,7 +104,7 @@ flowchart TB
 | Rendered entry points | `apps/rendered-webview/index-{import,auth,workspace}.js` | Mount `AppImport`, `AppAuthentication` or `AppWorkspace` with an `IPCHandler` port. |
 | Background entry points | `apps/background-webview/index-{import,auth,workspace}.js` | Load the polyfills, then start `MainImport`, `MainAuth` or `MainWorkspace`. |
 | IPC client | `apps/*/src/shared/IPCHandler.js` | `emit`, `on`, `once`, `request` over Tauri events. |
-| Isolation hook | `src/isolation/index.js` | Filters every IPC call before it leaves a webview. |
+| Isolation hook | `src/isolation/index.js` | Filters every IPC call before it leaves a webview. See [Isolation](isolation.md). |
 
 ## Design principles
 

@@ -98,3 +98,9 @@ Windows paths are relative to `passbolt-windows/passbolt/`, Tauri paths to this 
 | `Strings/*/Resources.resw` | None (window titles set in `webview_service::create_webviews`) |
 | `Webviews/Background`, `Webviews/Rendered` | `apps/background-webview`, `apps/rendered-webview` |
 | `passbolt-windows-tests/` (MSTest) | `src-tauri/tests/` and `#[cfg(test)]` modules |
+
+## Related
+
+- [The Windows app](windows-app-architecture.md)
+- [JavaScript code reused](webview-code-reuse.md)
+- [Services of Passbolt Desktop](../services/README.md)

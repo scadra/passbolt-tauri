@@ -28,12 +28,12 @@ module.exports = {
         { 
           from: 'node_modules/passbolt-styleguide/src/locales/**/*.json',
           to({ absoluteFilename }) {
-            // Extract the locale from the absoluteFilename
-            const locale = absoluteFilename.match(/node_modules\/passbolt-styleguide\/src\/locales\/([a-zA-Z-]+)\//)[1];
-            // Construct the new path using the extracted locale
-            const newPath = `locales/passbolt-${locale}/common.json`;
-            // Return the new path to avoid UWP to interpret it as a locale for the all apps and move the JS to UWP usage which we do not want
-            return newPath;
+            // The source pattern is `.../locales/<locale>/<file>.json`, so the
+            // locale is the immediate parent directory name. Using `path` makes
+            // the extraction work on POSIX (`/`) and Windows (`\`) without relying
+            // on a separator-specific regex.
+            const locale = path.basename(path.dirname(absoluteFilename));
+            return `locales/passbolt-${locale}/common.json`;
           },
         },
       ],

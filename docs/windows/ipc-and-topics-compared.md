@@ -112,3 +112,28 @@ Windows declares 15 in `AllowedTopics.cs`, Tauri 21 in `config.rs`.
 | `UserTopics` | 12 | `user_topics` | 11 |
 
 Counting the native constants, Windows has 154 distinct topic strings and Tauri 155; 136 are common. `passbolt.password-generator.settings` is declared twice on both sides (`PasswordGeneratorTopics.GET_SETTINGS` and `SettingTopics.PASSWORD_GENERATOR_SETTINGS`).
+
+## Topics only in the Windows app
+
+All 18 come from the extension releases the Windows app was aligned with after the fork (5.14 to 5.18, commits `PB-53542` and `PB-55438` among others). They are **Regressed** until the Tauri app moves to the same extension version.
+
+| Topic | Windows constant |
+|---|---|
+| `passbolt.groups.find-by-ids-for-share` | `GroupTopics.FIND_BY_IDS_FOR_SHARE` |
+| `passbolt.keyring.sync` | `KeyringTopics.SYNC` |
+| `passbolt.mfa-setup.abort-webauthn-ceremony` | `MfaTopics.ABORT_WEBAUTHN_CEREMONY` |
+| `passbolt.mfa-setup.begin-webauthn-ceremony` | `MfaTopics.BEGIN_WEBAUTHN_CEREMONY` |
+| `passbolt.mfa-setup.delete-webauthn-credential` | `MfaTopics.DELETE_WEBAUTHN_CREDENTIAL` |
+| `passbolt.mfa-setup.finish-webauthn-ceremony` | `MfaTopics.FINISH_WEBAUTHN_CEREMONY` |
+| `passbolt.mfa-setup.get-webauthn-credentials` | `MfaTopics.GET_WEBAUTHN_CREDENTIALS` |
+| `passbolt.mfa-setup.get-webauthn-settings` | `MfaTopics.GET_WEBAUTHN_SETTINGS` |
+| `passbolt.passkey.get-verification-preference` | `PasskeyTopics.GET_VERIFICATION_PREFERENCE` |
+| `passbolt.passkey.update-verification-preference` | `PasskeyTopics.UPDATE_VERIFICATION_PREFERENCE` |
+| `passbolt.permissions.find-by-ids-for-share` | `PermissionTopics.FIND_BY_IDS_FOR_SHARE` |
+| `passbolt.resource-type.find-all-by-deleted-and-non-deleted` | `ResourceTypeTopics.FIND_ALL_BY_DELETED_AND_NON_DELETED` |
+| `passbolt.resource-types.update-all-deleted-status` | `ResourceTypeTopics.UPDATE_ALL_DELETED_STATUS` |
+| `passbolt.resources.reset-grid-setting` | `ResourceTopics.RESET_GRID_SETTING` |
+| `passbolt.site-settings.find-and-update` | `SettingTopics.FIND_AND_UPDATE` |
+| `passbolt.site-settings.get-or-find` | `SettingTopics.GET` |
+| `passbolt.user-settings.get-legacy-user-settings` | `UserTopics.GET_LEGACY_USER_SETTINGS` |
+| `passbolt.users.get-by-ids` | `UserTopics.GET_BY_IDS` |

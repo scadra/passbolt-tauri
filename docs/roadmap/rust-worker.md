@@ -52,3 +52,78 @@ files and the windows. Four ways to keep that in Rust were compared.
 Option B works because the SDK's `HttpClient` trait lets every request go through the Tauri
 process, as `fetchPolyfill.js` does today. The worker then needs only two pipes, and can lose the
 network, the file system and the right to start processes.
+
+## Target architecture
+
+```mermaid
+flowchart TB
+  subgraph R["Rendered webview: unchanged"]
+    UI["React UI, same topics, same IpcMessage"]
+  end
+  subgraph T["Tauri process: the broker, privileged"]
+    RTS["RenderedTopicService: whitelist"]
+    BTS["BackgroundTopicService: routing"]
+    NAT["Native services: keyring, HTTP and cookies, clipboard, downloads"]
+    BB["BackgroundBackend trait"]
+  end
+  subgraph W["passbolt-background-worker: sandboxed, no network, no disk, no fork"]
+    REG["EventRegistry"]
+    CTRL["Controllers"]
+    SVC["Services"]
+    SDK["passbolt-sdk with rPGP"]
+    HTTP["BrokerHttpClient"]
+  end
+  UI -- "topics" --> RTS
+  RTS --> BB
+  BB -- "anonymous pipes, length and JSON frames" --> REG
+  REG --> CTRL --> SVC --> SDK
+  SDK --> HTTP
+  HTTP -- "passbolt.http.fetch" --> NAT
+  BTS --> UI
+```
+
+- **Rendered does not change**: same topics, same `IpcMessage` envelope, same
+  `localstorage-*` sync.
+- **The router changes little**: `BackgroundTopicService` keeps its cases; only the destination
+  moves from `emit_to(webview)` to a write on the pipe.
+- **The broker does not depend on the worker's logic**, so it cannot call the cryptography by
+  mistake.
+
+### Crates
+
+`src-tauri/` becomes a Cargo workspace. The first member, `passbolt-core`, already exists on
+`feat/rust-worker`; the target layout splits it as follows.
+
+| Crate | Role | Notable dependencies |
+|---|---|---|
+| `background-protocol` | `IpcMessage`, the topic constants moved from `src/topics/`, typed DTOs per topic, framing | `serde` |
+| `background-core` | Registry, controllers, services, storage mirror. No OS access. | `passbolt-sdk` with `default-features = false`, `background-protocol` |
+| `background-sandbox` | The OS policy of each platform; the only crate allowed to use `unsafe` | `windows`, `libsandbox` FFI |
+| `background-worker` (binary) | `main`: applies the sandbox, then reads frames in a loop | The three above |
+| `passbolt` (the Tauri app) | The broker | `background-protocol` only |
+
+### Events, controllers, services
+
+The worker keeps the convention of the browser extension, `XxxEvents.listen(worker)` then a
+controller, a service and a model, so a topic can be ported one at a time.
+
+```rust
+pub trait Controller: Send + Sync + 'static {
+    const TOPIC: &'static str;
+    type Request: DeserializeOwned;
+    type Response: Serialize;
+    async fn execute(&self, context: &RequestContext, request: Self::Request)
+        -> Result<Self::Response, ControllerError>;
+}
+
+pub trait EventGroup {
+    fn listen(registry: &mut EventRegistry, dependencies: &Dependencies);
+}
+```
+
+- `RequestContext` gives what `worker.port` gave: `progress()`, `request_passphrase()`,
+  `request_move_strategy()`, `storage()` and `session()`.
+- One registry per mode (`import`, `auth`, `workspace`); a topic outside the mode gets an `ERROR`.
+- The registry becomes the single source of the whitelist: a test fails if a topic of
+  `AllowedTopics` has no controller and is not marked native or worker-to-Rendered.
+- `ControllerError` serializes to the error shape the styleguide expects.

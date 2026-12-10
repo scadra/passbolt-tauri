@@ -22,3 +22,14 @@ the cookie jar and the CSRF token already live in the Tauri process.
 | [5. Account and admin](#phase-5-account-and-admin) | Users, keys, MFA settings, policies, import and export. | Planned |
 | [6. Switch over](#phase-6-switch-over) | Every topic on the worker, then remove the webview. | Planned |
 | [7. Worker sandbox](#phase-7-worker-sandbox) | OS sandbox, memory locking, watchdog. In parallel from phase 1. | Planned |
+
+## Phase 0: spikes
+
+Each spike must pass, or the plan is revised, starting with the choice of engine.
+
+| Spike | Question | Status |
+|---|---|---|
+| rPGP interop | Do real keys (RSA 3072 and 4096, ECC) and messages from OpenPGP.js 6, gopenpgp and GnuPG decrypt and verify? rPGP is built without bzip2: check that no Passbolt client emits it. | Planned |
+| Performance (D1-2) | How fast does rPGP decrypt the v5 metadata of a large vault? | **Done** on `feat/rust-worker`: 0.10 s to 1.34 s for 4,355 resources on 10 threads. |
+| Login through the broker | Does `PassboltSdk::login` work with an `HttpClient` that goes through `http_fetch_service.rs` and its cookie jar? | Planned |
+| Worker and sandbox | Can a child process with pipes run under `deny default` on macOS and an AppContainer without capabilities on Windows, and fail to open a file or a socket? | Planned |

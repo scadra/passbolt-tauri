@@ -68,3 +68,26 @@ Besides, `MainController.AllowNavigation` sets `CoreWebView2.Settings.IsWebMessa
 | `AddPendingRequest`, `GetPendingRequest`, `HasPendingRequest`, `RemovePendingRequest` | Response interception. |
 
 All these lists are static and shared by both webviews. There is no expiry.
+
+## Routing messages from Background
+
+`BackgroundTopic.ProceedMessage(ipc)` (`passbolt/Models/Messaging/Webviews/BackgroundTopic.cs`) reads `account-metadata` from the Credential Locker on every message, then switches on the topic:
+
+| Topic | Action |
+|---|---|
+| `passbolt.background.is-ready` | With a `pendingRequestId` (import), answers it `SUCCESS` to Rendered. Otherwise sets Background ready; if both are ready, sends `passbolt.background.is-ready` to Rendered and `passbolt.rendered.is-ready` to Background; if a passphrase is held, sends `passbolt.background.store-passphrase` and navigates Rendered to the workspace. |
+| `passbolt.background.get-cookie` | Reads `CookiesManager.getCookie(name)` and answers Background with `topic` set to the request ID. |
+| `passbolt.background.set-theme`, `set-locale`, `set-security-token` | Updates `account-metadata` in the Credential Locker. |
+| `passbolt.background.rotate-private-key` | Replaces `userPrivateArmoredKey` in `account-secret`. No check of the key. |
+| `passbolt.auth.redirect-to-mfa` | MFA navigation, see [The Windows app](windows-app-architecture.md). |
+| `passbolt.background.save-account` | Saves the account, switches Background to auth. |
+| `passbolt.background.authentication-error` | Rolls the import back. |
+| `passbolt.background.download-file` | `DownloadService.Download`. |
+| `passbolt.background.localstorage-update`, `-delete`, `-clear` | Re-sent to Rendered as `passbolt.rendered.localstorage-*`. |
+| `passbolt.auth.logout` | Back to auth mode. |
+| `passbolt.auth.after-login` | Keeps the passphrase, `RedirectToWorkspace()`. |
+| `passbolt.passphrase.request`, the four `passbolt.progress.*` topics, `passbolt.auth.after-logout` | Registers the request ID if any, forwards to Rendered as is. |
+| `passbolt.background.clipboard-set-text` | Writes to the Windows clipboard with `ClipboardContentOptions` `IsAllowedInHistory = false` and `IsRoamable = false`. |
+| Anything else | Must be a registered request ID (`proceedRequestId`); if a pending request is attached to it, `mapResponse` rewrites it; then forwarded to Rendered. |
+
+Note that `passbolt.clipboard.copy` has no case in `BackgroundTopic`: it is a known topic, but it reaches the default branch and is dropped unless it is a request ID.

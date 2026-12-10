@@ -21,3 +21,9 @@ points below is covered yet.
 | Linux | Native webview hardening is a stub; the worker's sandbox targets macOS and Windows first. | Decide whether Linux is supported for the first release. | Proposed |
 | The worker binary | Does not exist yet. | Bundled with `bundle.externalBin`, signed with the app, launched from an absolute path. | Planned |
 | Updates | No update mechanism is configured. | Decide on Tauri's updater plugin with signed update manifests, or the OS stores. | Proposed |
+
+## Related
+
+- [Release builds](../getting-started/release-builds.md)
+- [Security hardening](security-hardening.md)
+- [Quality and tooling](quality-and-tooling.md)

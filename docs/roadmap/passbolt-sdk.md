@@ -59,3 +59,14 @@ the API through the SDK's public request method.
    missing metadata private keys, key passphrase rotation, account recovery, avatar, resend
    invitation, export policies.
 8. **KDBX**: move `crates/passbolt-cli/src/keepass/` into the SDK or a shared crate.
+
+## Workarounds until then
+
+- Lock by dropping the client, unlock by signing in again, as `passbolt-mcp` does. Before login,
+  use the free functions `auth::fetch_server_key` and `crypto::parse_private_key`.
+- The worker owns its `BrokerHttpClient`, so it can call missing endpoints itself with the same
+  cookies and `csrfToken`.
+- Enable `native` in the worker: reqwest is compiled but never used, and the sandbox forbids the
+  network anyway.
+- Cryptography missing from the SDK (account kit signature, key passphrase change, account
+  recovery): depend on the `pgp` crate directly in the worker's core crate.

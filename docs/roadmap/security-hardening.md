@@ -36,3 +36,16 @@ Merged on `master` with `security/d0-hardening`, then the IPC log fix.
 | Authenticate the sender of a message | The listeners registered with `webview.listen()` do not filter the sender in Tauri 2.10.3, so the event name alone tells Rust where a message comes from. See [Security](../security/README.md). | Carry messages through a `#[tauri::command]` that takes a `tauri::Webview` and checks its label; or listen with an explicit target in JavaScript and refuse the other webview's channels per capability. | Proposed |
 | Restrict JavaScript listeners | `listen()` registers with target `Any`, and the isolation hook lets both webviews listen on the four channels. | Per-webview allowed channels: Rendered may listen only on `rendered-ipc-forward`. | Proposed |
 | Sweep `pending_requests` and `pending_messages` | They have no TTL, unlike `request_ids`. | Expire them on the same schedule. | Proposed |
+
+## Next: the webviews
+
+| Item | Where | Idea | Status |
+|---|---|---|---|
+| Native hardening on Windows and Linux | `webview_security.rs`: `apply_windows_settings` and `apply_linux_settings` only log | Apply the WebView2 settings listed in the module (password autosave, host objects, script dialogs, context menus, accelerator keys, swipe) and their WebKitGTK equivalents. | Proposed |
+| Fail closed | `webview_service::create_webviews` shows the webview even if `harden()` fails | Do not show the window. | Proposed |
+| Narrow the opener | `capabilities/rendered-webview.json` grants `opener:default` next to the scoped `opener:allow-open-url` | Drop `opener:default`. | Proposed |
+| Drop `style-src 'unsafe-inline'` | Both CSPs, `local_folder_service.rs` | Hashes or nonces for the styles the bundles inject. | Proposed |
+| Exact host match | `ProtocolService::handle_request` uses `host.starts_with(uuid)` | Compare with `UUID.passbolt.localhost` exactly. | Proposed |
+| Parse external links | `navigation_service::handle_new_window_requested` matches a prefix of the raw string | Parse the URL and compare scheme and host, as `is_trusted_origin` does. | Proposed |
+| Embed only what is served | `RenderedSrcAssets` embeds all of `apps/rendered-webview/src`, tests included | Embed only `Stylesheet.js`. | Proposed |
+| Remove the `test` feature | The `tauri` dependency enables `test` in normal builds | Move it to `[dev-dependencies]`. | Proposed |

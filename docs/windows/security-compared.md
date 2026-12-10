@@ -18,3 +18,31 @@ Both apps rest on the same split, inherited from the Windows app:
 | Native layer | The keyring entries, the cookies, the routing | Yes | Highest |
 
 What changed is how much the native layer trusts each webview. The Windows app trusted any whitelisted topic from either side; Tauri distinguishes the sender.
+
+## Controls side by side
+
+| Control | Previous Windows app | Tauri | Verdict | Why |
+|---|---|---|---|---|
+| Bridge filter | None, any script calls `chrome.webview.postMessage` | Isolation iframe (`src/isolation/index.js`), commands limited to `plugin:event` `emit`, `listen`, `unlisten` and `plugin:opener` `open_url`, event names limited to the four channels | **Improved** | Tauri exposes many commands; the hook keeps only what IPC needs. |
+| Capabilities | Not applicable | `capabilities/background-webview.json` (no opener), `capabilities/rendered-webview.json` (opener scoped to three URL patterns, plus `opener:default`) | **Improved**, with a caveat | `opener:default` widens the scope; see [Security](../security/README.md). |
+| Sender identity | Native: the `CoreWebView2` that posted, and its URL | Event name with per-window listeners | **Regressed (to confirm)** | Tauri events carry no sender; the security pages describe a suspected bypass. |
+| Topic whitelist | `AllowedTopics.IsTopicNameAllowed` + `RenderedTopic` list | `AllowedTopics::is_allowed` | **Changed** | Same idea. |
+| Reserved topics | None | 22 topics refused from Rendered | **Improved** | Rendered cannot send `passbolt.background.save-account`, `passbolt.auth.after-login`, `passbolt.background.store-passphrase`, `passbolt.http.fetch`... |
+| Request IDs | Shared list, one-shot, no expiry | Per direction, one-shot, 30-minute TTL, responses claimed | **Improved** | No cross-direction or replayed answers. |
+| Unknown topics | Dropped; `UnauthorizedTopicException` created but not thrown | Dropped with a `warn!` | **Changed** | |
+| Input sanitizing | Regex removal of `<script>` and `require` in every JSON | Typed deserialization with `serde` | **Changed** | Regex stripping is not a security boundary and can corrupt data. |
+| CSP | Per mode, see below | Per mode, see below | **Trade-off** | |
+| Resource filter | `HttpService.IsResourceAllowed` per context and webview | None besides CSP | **Regressed** | No portable interception API in Tauri. |
+| Background network | `connect-src` to the trusted domain and pwnedpasswords | `connect-src` to IPC and its own origin only | **Improved** | The key holder cannot exfiltrate over the network directly. |
+| Navigation | Regex allow lists of pages and app routes | Own origin; MFA URLs on the trusted origin; Background own origin only | **Changed** | Origin-based instead of path-based. |
+| Frame navigation | Guards written but never subscribed | `default-src 'none'`, `frame-src` only for the isolation iframe | **Improved** | The CSP covers it. |
+| New windows | Always cancelled | `on_new_window` returns `Deny` | **Changed** | |
+| External links | Three URL prefixes | Same three, plus capability scope | **Improved** | |
+| WebView2 settings | Seven settings disabled | None on Windows yet | **Regressed** | See below. |
+| Devtools | Off in every build | Off in release, open in debug | **Changed** | Debug builds are for developers. |
+| Duo MFA | Allowed, scoped to the Duo host seen during the flow | Not allowed | **Regressed** | Not ported. |
+| Secrets in native memory | `string` | `Zeroizing` | **Improved** | |
+| Passphrase hand-over | C# field, set to `null` after use | `AuthState`, `Zeroizing`, taken once | **Improved** | |
+| Rotated key | Stored as received | OpenPGP packet checks before storing | **Improved** | |
+| Clipboard | Excluded from history and roaming | Plain `arboard` write | **Regressed** on Windows | |
+| App sandbox | UWP AppContainer, declared capabilities | Regular desktop process | **Regressed** | The UWP model sandboxes the process; Tauri relies on its own permission system. |

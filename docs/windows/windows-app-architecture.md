@@ -104,3 +104,17 @@ The host names come from `WebviewService.GetApplicationConfiguration()`:
 - With an account and no saved configuration, it generates `GUID.SERVER-HOST` (the host of `account-metadata.domain`, for example `3f2c....passbolt.example.com`) for each webview and saves both in the Credential Locker as `configuration` (`ApplicationConfiguration` with `renderedUrl` and `backgroundUrl`). The origins are then stable across launches.
 
 So a signed-in Background loads `https://GUID.passbolt.example.com/Background/index-auth.html` and its script from `https://background.dist/Background/dist/background-auth.js`.
+
+## Index pages written to disk
+
+`LocalFolderService.InitiateLocalFolder()` recreates `LocalFolder\Webviews\Rendered` and `LocalFolder\Webviews\Background` at each launch (`CreationCollisionOption.ReplaceExisting`). `CreateRenderedIndex(name, script, stylesheet, trustedDomain)` and `CreateBackgroundIndex(name, script, trustedDomain)` then write the page of the current mode:
+
+```html title="LocalFolder/Webviews/Background/index-auth.html"
+<!DOCTYPE html> <html> <head>  <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; form-action 'none'; base-uri 'none'; script-src https://background.dist/Background/; connect-src https://background.dist/Background/dist/locales/ https://passbolt.example.com/;" />
+<body> <script src="https://background.dist/Background/dist/background-auth.js"></script> </body></html>
+```
+
+The Rendered page also loads `https://rendered.dist/Rendered/src/js/stylesheet.js` with `data-file` set to `ext_authentication.min.css` or `ext_app.min.css`. The CSP of each mode is detailed in [Windows app network, storage and security](windows-app-network-and-security.md).
+
+On each mode change, `BackgroundTopic` deletes the previous index files (`LocalFolderService.RemoveFile`) and writes the new ones.

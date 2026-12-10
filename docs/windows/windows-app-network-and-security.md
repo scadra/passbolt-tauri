@@ -140,3 +140,10 @@ The user name is the Windows account: `LocalUserManager.GetCurrentUser()` asks `
 - Distributed through the Microsoft Store (product `9PFXS2WVKVPB`). Debug packages are attached to GitHub releases with a `.cer` to trust manually.
 - `.github/workflows/release.yaml` and `release_candidate.yaml` only create the GitHub release from `RELEASE_NOTES.md`; the build is done in Visual Studio with the UWP workload.
 - Requires a Passbolt API 4.2.0 or later (`README.md`).
+
+## Tests
+
+| Suite | Where | Size |
+|---|---|---|
+| C# | `passbolt-windows-tests/` (MSTest, a UWP test app with its own `Package.appxmanifest`) | 83 `[TestMethod]` in 20 files: `MainPageController`, the four navigation services, `HttpService`, `MfaService`, `DownloadService`, the Credential Locker models, `AllowedTopics`, `IPC`, and the `Utils` helpers |
+| JavaScript | `passbolt/Webviews/*/src/**/*.test.js` (Jest) | 27 test files |

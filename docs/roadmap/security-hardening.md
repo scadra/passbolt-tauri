@@ -92,3 +92,11 @@ These come with the [migration](migration-phases.md), mostly in phase 7.
 | `cargo deny` and `cargo audit` in CI. | Proposed |
 | Decide on RUSTSEC-2023-0071 (Marvin attack on the `rsa` crate, a timing side channel in RSA decryption), which rPGP depends on. | Planned |
 | `npm audit` and `lockfile-lint` in CI for both webviews; fix the stale `--allowed-urls` value of the Background. | Proposed |
+
+## What does not change
+
+- The passphrase is typed in Rendered and crosses the broker: a script injected in Rendered can
+  read it, today and with the worker. The broker must stop caching it.
+- Decrypted secrets cross the broker to be shown.
+- MFA loads the server's page in Rendered with the session cookie. A test should prove that a
+  remote origin has no IPC access.

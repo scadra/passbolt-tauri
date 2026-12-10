@@ -118,3 +118,13 @@ So a signed-in Background loads `https://GUID.passbolt.example.com/Background/in
 The Rendered page also loads `https://rendered.dist/Rendered/src/js/stylesheet.js` with `data-file` set to `ext_authentication.min.css` or `ext_app.min.css`. The CSP of each mode is detailed in [Windows app network, storage and security](windows-app-network-and-security.md).
 
 On each mode change, `BackgroundTopic` deletes the previous index files (`LocalFolderService.RemoveFile`) and writes the new ones.
+
+## Modes
+
+The same three modes as in Passbolt Desktop, each with a bundle pair built by the webpack configs of `passbolt/Webviews/*/webpack.config.js`:
+
+| Mode | Files | Bundles | When |
+|---|---|---|---|
+| Import | `index-import.html` | `rendered-import.js`, `background-import.js` | No `account-metadata` in the Credential Locker |
+| Auth | `index-auth.html` | `rendered-auth.js`, `background-auth.js` | An account exists, user not signed in |
+| Workspace | `index-workspace.html` | `rendered-workspace.js`, `background-workspace.js` | After sign-in (and MFA) |

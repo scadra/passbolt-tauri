@@ -32,3 +32,47 @@ Keep it inside the security model:
 - A tray action that needs the Background (lock, logout) goes through the same native topics as
   the interface, such as the logout handled by `auth_service`.
 - Hiding the window keeps secrets in memory longer: pair close to tray with an inactivity lock.
+
+## Passkeys
+
+Passbolt keeps passkeys as `v5-passkey` resources (Passbolt 5.19, with the passkey resource types
+enabled by an administrator). The browser extension registers and signs in with them on websites;
+`passbolt-sdk` and its CLI do the same from any language, byte for byte compatible with the
+extension.
+
+The desktop is behind: it builds on `passbolt-browser-extension` 5.11.1 and `passbolt-styleguide`
+5.11.3, older than passkeys.
+
+### 1. Show and manage passkeys in the workspace
+
+| Item | Idea | Status |
+|---|---|---|
+| Understand the `v5-passkey` type | Today the workspace does not know the type. Upgrade the styleguide and the extension code to a version with passkeys, or, with the worker, handle the type in Rust through the SDK. | Proposed |
+| Never show the secret | As in the SDK: the private key and PRF secrets are never displayed nor exported; only rename, URIs, description, sharing and deletion. | Proposed |
+| Exports skip passkeys | CSV and KDBX exports leave passkeys out, as the SDK does. | Proposed |
+
+### 2. Sign in with a passkey from the desktop
+
+The desktop has no browser tab, so it cannot answer a website's `navigator.credentials` call the
+way the extension does. The SDK already holds the ceremony: given the origin, the WebAuthn options
+in JSON and whether the user was verified, it registers a passkey or signs with one.
+
+| Item | Idea | Status |
+|---|---|---|
+| Sign with the SDK | Once the [Rust worker](rust-worker.md) runs on `passbolt-sdk`, registration and sign-in are SDK calls; the private key is decrypted in the worker, used, and dropped. | Proposed |
+| User verification | The passphrase typed again, or the OS's biometrics, before each ceremony that requires it. | Proposed |
+
+### 3. Be a passkey provider for the operating system
+
+The most useful step: let other apps and browsers on the machine use the passkeys kept in
+Passbolt, as they use those of the OS's own password manager.
+
+| Platform | Idea | Status |
+|---|---|---|
+| macOS | A credential provider extension (AuthenticationServices), which macOS offers to third-party password managers for passkeys. It runs as a separate signed extension that talks to the app. | Proposed |
+| Windows | The third-party passkey provider support of Windows 11, which lets a password manager answer WebAuthn requests. | Proposed |
+| Linux | No system-wide passkey provider API to plug into. | Proposed |
+
+Each provider must keep the rules of the SDK: the secret leaves the encrypted resource only in the
+memory of the process that signs, never on disk and never in the OS keyring, so sharing and
+unsharing in Passbolt keep their meaning.

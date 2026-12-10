@@ -1,17 +1,37 @@
 //! File download service — decodes a Data URL and saves to ~/Downloads.
 //!
-//! Mirrors the Windows UWP `DownloadService` behavior:
 //! - No "Save As" dialog — writes directly to the Downloads folder.
-//! - `GenerateUniqueName` collision handling: `file (1).csv`, `file (2).csv`, etc.
+//! - Collision handling: `file (1).csv`, `file (2).csv`, etc.
 
 use base64::Engine;
 use log::{info, warn};
 use std::path::{Path, PathBuf};
 
-/// Decode a Data URL and save the resulting bytes to ~/Downloads.
-///
-/// `content` is a Data URL: `data:mime;base64,XXXX`.
-/// `filename` is the suggested file name (e.g. `passbolt-export-2026-04-22.csv`).
+use crate::models::download_request::DownloadRequest;
+use crate::models::ipc_message::{IpcMessage, unwrap_ipc_array};
+
+/// Handle file download IPC request.
+pub fn download_from_ipc(ipc: &IpcMessage) {
+    let payload = match ipc.message.as_ref() {
+        Some(message) => unwrap_ipc_array(message).clone(),
+        None => {
+            warn!("[DownloadService] Missing payload");
+            return;
+        }
+    };
+
+    let request: DownloadRequest = match serde_json::from_value(payload) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            warn!("[DownloadService] Invalid payload: {}", error);
+            return;
+        }
+    };
+
+    download(&request.content, &request.filename);
+}
+
+/// Decode a Data URL (`data:mime;base64,XXXX`) and save to ~/Downloads.
 pub fn download(content: &str, filename: &str) {
     // Parse data URL: split on first comma to separate header from base64 payload
     let base64_data = match content.split_once(',') {
@@ -44,12 +64,8 @@ pub fn download(content: &str, filename: &str) {
     }
 }
 
-/// Sanitize a filename by extracting only the final component, stripping
-/// directory separators and parent-directory references.
-///
-/// Security: prevents path traversal attacks where a malicious filename
-/// like `../../../etc/something` could escape the Downloads directory.
-fn sanitize_filename(raw_filename: &str) -> String {
+/// Sanitize a filename — extract final path component to prevent traversal attacks.
+pub fn sanitize_filename(raw_filename: &str) -> String {
     // Use Path to extract only the final component (handles both / and \ separators)
     let file_component = std::path::Path::new(raw_filename)
         .file_name()
@@ -67,7 +83,6 @@ fn sanitize_filename(raw_filename: &str) -> String {
 }
 
 /// Generate a unique file path, appending (1), (2), etc. on collision.
-/// Same as Windows `CreationCollisionOption.GenerateUniqueName`.
 fn unique_path(dir: &Path, filename: &str) -> PathBuf {
     let path = dir.join(filename);
     if !path.exists() {
@@ -94,44 +109,4 @@ fn unique_path(dir: &Path, filename: &str) -> PathBuf {
     }
 
     path
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_sanitize_normal_filename() {
-        assert_eq!(sanitize_filename("passbolt-export.csv"), "passbolt-export.csv");
-    }
-
-    #[test]
-    fn test_sanitize_path_traversal_unix() {
-        assert_eq!(sanitize_filename("../../../etc/passwd"), "passwd");
-    }
-
-    #[test]
-    fn test_sanitize_path_traversal_relative() {
-        assert_eq!(sanitize_filename("../../secret.txt"), "secret.txt");
-    }
-
-    #[test]
-    fn test_sanitize_dotdot_only() {
-        assert_eq!(sanitize_filename(".."), "download");
-    }
-
-    #[test]
-    fn test_sanitize_empty_string() {
-        assert_eq!(sanitize_filename(""), "download");
-    }
-
-    #[test]
-    fn test_sanitize_absolute_path() {
-        assert_eq!(sanitize_filename("/etc/passwd"), "passwd");
-    }
-
-    #[test]
-    fn test_sanitize_preserves_extension() {
-        assert_eq!(sanitize_filename("../report.pdf"), "report.pdf");
-    }
 }

@@ -105,3 +105,20 @@ Note that `passbolt.clipboard.copy` has no case in `BackgroundTopic`: it is a kn
 7. Otherwise: `PostWebMessageAsJson` to Background, unchanged.
 
 Rendered can send any topic of the topic classes, including `passbolt.background.save-account`, `passbolt.auth.after-login` or `passbolt.auth.redirect-to-mfa`. These are forwarded to Background, not handled by C#, so Rendered cannot make C# save an account; but Background receives them as if they were legitimate.
+
+## Request IDs and responses
+
+```mermaid
+sequenceDiagram
+  participant RV as Rendered
+  participant CS as C# MainController
+  participant BG as Background
+  RV->>CS: topic passbolt.resources.update, requestId R
+  CS->>CS: RenderedTopic: AddRequestId R
+  CS->>BG: same message
+  BG->>CS: topic R, status SUCCESS
+  CS->>CS: IsTopicNameAllowed R, BackgroundTopic default: proceedRequestId R
+  CS->>RV: topic R, status SUCCESS
+```
+
+The same list serves both directions: a request ID registered by Background (a passphrase prompt) can be answered by Rendered, and one registered by Rendered can be answered by Background.

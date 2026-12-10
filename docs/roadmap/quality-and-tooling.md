@@ -47,3 +47,11 @@ CI runs the Rust or JavaScript tests, the linters or the audits.
 | Imported but not declared | `uuid` and `node-fetch` in the Background webview: they work only as transitive dependencies. | Proposed |
 | Tauri versions out of step | The root lockfile pins `@tauri-apps/api` 2.5.0 while the `tauri` crate is 2.10.3; the CLI may refuse the mismatch. | Proposed |
 | A stale lockfile-lint option | The Background's `--allowed-urls` value is not a URL. | Proposed |
+
+## Project documents
+
+| Item | Status |
+|---|---|
+| Update `CLAUDE.md`: the `.passbolt.localhost` suffix, 21 native topics, the split services, the `state/` folder, no debug credential files, `PasswordVault` on Windows. | Proposed |
+| Add `LICENSE`, `CONTRIBUTING.md` and `SECURITY.md` at the root, as in the other Passbolt projects; set `license` and `authors` in `Cargo.toml`. | Proposed |
+| Move or archive `plans/` once the work it describes is merged. | Proposed |

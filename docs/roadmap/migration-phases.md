@@ -48,3 +48,19 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
   handles. No `shell` permission granted to any webview.
 - An IPC recorder in debug builds that writes each request and response as a reference fixture per
   topic, on test accounts only.
+
+## Phase 2: import and auth
+
+- SDK: an unauthenticated client, `lock()`, a public authenticated request method (see
+  [passbolt-sdk work](passbolt-sdk.md)).
+- Controllers: `AuthImportEvents` (check the account kit, check the passphrase, import),
+  `AuthEvents` (sign in; server key: verify, read, replace), `DesktopEvents` (logout,
+  `rendered.is-ready`), `ConfigEvents`, `LocaleEvents`, `OrganizationSettingsEvents`.
+- The flow of `DesktopAuthenticateController`: check the passphrase, read the organization
+  settings, sign in, then `auth.redirect-to-mfa` or `auth.after-login`. Neither message carries
+  the passphrase any more.
+- Worker services: a `PassphraseStore` (`SecretString` with expiry), the session check and
+  keep-alive that replace `alarmPolyfill` and `authSessionCheckService`, and
+  `auth.after-logout`.
+- Keep the current guard: `background.authentication-error` rolls back an import only while one is
+  pending.

@@ -91,3 +91,9 @@ Verdict: **Trade-off**. Tauri removes the server and pwnedpasswords from Backgro
 | `IsWebMessageEnabled` per navigation | Not applicable | Not set | Not applicable |
 
 The JavaScript polyfill can be bypassed by a script that runs before it or removes its listeners; the native settings cannot. Porting `apply_windows_settings` is the most direct way to recover the Windows app's level.
+
+## Related
+
+- [Windows app network, storage and security](windows-app-network-and-security.md)
+- [What improved, what regressed](improvements-and-regressions.md)
+- [Security of Passbolt Desktop](../security/README.md)

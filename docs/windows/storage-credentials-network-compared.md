@@ -60,3 +60,22 @@ Details: [Webviews](../webviews/README.md).
 - Why a fixed user name: no `userAccountInformation` capability, and no dependency on a profile name that can change.
 - Cost: the entries are not those of the Windows app (different user name and package), so a user moving from the Windows app imports the account kit again.
 - Caching avoids repeated keyring prompts on macOS; the security pages note that the cache is not cleared at logout.
+
+## HTTP
+
+| | Previous Windows app | Tauri |
+|---|---|---|
+| Who sends | WebView2 sends; C# intercepts every request with `WebResourceRequested` | Background calls `fetch`, `fetchPolyfill.js` sends `passbolt.http.fetch`; Rust sends with `reqwest` (`services/http_fetch_service.rs`) |
+| Trusted domain | Proxied by `HttpClient` | Proxied by `reqwest` |
+| pwnedpasswords | Reached directly by the webview | Proxied, without credentials headers or cookies |
+| Locales | Fetched from `rendered.dist` and `background.dist` | Served by `passbolt.rendered.asset-fetch` (Rendered) and the `passbolt://` protocol |
+| Other origins | Duo and amplitude during MFA; everything else refused with `403` | Refused with `403 Unauthorized domain` |
+| `OPTIONS` | Answered locally, `200` + CORS headers | Answered locally (`FetchResponse::preflight()`) |
+| Redirects | Never followed | Followed on the same origin only |
+| Bodies | Streams, binary safe | Text |
+| Errors | `400` with `header.message` and `body` | `502` with `Request failed: ...` |
+| TLS | System trust store | System trust store |
+
+**Verdict: Trade-off.** One choke point in Rust, identical on every OS, with origin checks done on parsed URLs. In exchange, every request is an IPC round trip with JSON-encoded bodies, binary responses are not supported, and nothing caps the body size.
+
+Why: Tauri has no cross-platform equivalent of `WebResourceRequested`. Intercepting with a custom protocol would not work for `https://` requests, so the app removed the network from the webviews instead.

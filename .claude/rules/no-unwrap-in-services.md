@@ -1,0 +1,1 @@
+No `.unwrap()` or `.expect()` in `src-tauri/src/services/**` and `src-tauri/src/state/**` — a panic there freezes both webviews. Propagate via `?` with `AppError`, use `let Some(x) = … else { warn!(…); return }` for options, and rely on `utils/sync` for poison-free locks. Tests and `main.rs` bootstrap may use `.expect("...")`.

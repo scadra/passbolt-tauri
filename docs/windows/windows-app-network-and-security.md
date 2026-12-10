@@ -133,3 +133,10 @@ The user name is the Windows account: `LocalUserManager.GetCurrentUser()` asks `
 | Crash | `App_UnhandledException` shows the message and stack trace in a dialog and exits. |
 | Logging | `Debug.WriteLine` and `Console.WriteLine` only; no log file. |
 | Localization | `passbolt/Strings/*/Resources.resw` in 14 locales, for package strings such as `AppDisplayName`. The UI strings come from the styleguide. |
+
+## Packaging and release
+
+- MSIX bundle (`AppxBundle` `Always`, `AppxBundlePlatforms` `x86|x64|arm|arm64`), identity `Passbolt.Passbolt`, capabilities `internetClient`, `userAccountInformation`, `privateNetworkClientServer`.
+- Distributed through the Microsoft Store (product `9PFXS2WVKVPB`). Debug packages are attached to GitHub releases with a `.cer` to trust manually.
+- `.github/workflows/release.yaml` and `release_candidate.yaml` only create the GitHub release from `RELEASE_NOTES.md`; the build is done in Visual Studio with the UWP workload.
+- Requires a Passbolt API 4.2.0 or later (`README.md`).

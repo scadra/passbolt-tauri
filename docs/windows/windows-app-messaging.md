@@ -128,3 +128,17 @@ The same list serves both directions: a request ID registered by Background (a p
 `WebviewOrchestratorService` holds `Rendered` and `Background` booleans, both `true` at start. `MainController` sets Rendered to `false` on every Rendered navigation other than the MFA URLs, and on every non-`about:blank` Background navigation.
 
 `BackgroundTopic.canProceedMessage(ipc)` adds the message to `pendingMessages` when Rendered is not ready, but always returns `true`. The message is therefore forwarded at once **and** replayed when Rendered says it is ready.
+
+## RBAC rewrite
+
+When Background answers a `passbolt.rbacs.find-me` request, `BackgroundTopic.mapResponse` deserializes the array of `RbacEntity` and `RbacService.AddDesktopRbac` sets `control_function` to `Deny` for seven UI actions, adding them when missing:
+
+| UI action | Hides |
+|---|---|
+| `Administration.viewWorkspace` | The administration workspace |
+| `Duo.configuration` | Duo MFA setup |
+| `Passkeys.configuration` | Passkey setup |
+| `Avatar.upload` | Avatar upload |
+| `Mobile.transfer` | Transfer to the mobile app |
+| `Desktop.transfer` | Transfer to another desktop |
+| `Profil.accountRecovery` | Account recovery in the profile |

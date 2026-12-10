@@ -117,3 +117,16 @@ The broker treats the worker as untrusted for anything privileged: HTTP to the t
 binary bodies in base64, sanitized download names in a fixed folder, a bounded clipboard, a
 validated schema for keyring writes, and frames with a maximum size, `deny_unknown_fields` and a
 timeout per request.
+
+## How it is verified
+
+- **Contract tests**: for each topic, replay the recorded fixtures against the Rust controller with
+  a mocked API (`wiremock`) and compare the JSON.
+- **Shadow mode** for read-only topics: the router sends the request to both backends and logs the
+  differences, in debug builds. It compares structures or hashes, never values.
+- **Existing tests** stay green; the passphrase relay tests are rewritten in phase 2.
+- **Sandbox tests** per OS: a test binary tries to open a file, a socket and to start a process;
+  all three must fail.
+- **Fuzzing** with `cargo fuzz`: the frame decoder and the request of each controller.
+- **End to end** against a local Passbolt Pro API: import, sign in with and without MFA, list,
+  decrypt, create, share, update a group, export, log out, on a v4 and a v5 account.

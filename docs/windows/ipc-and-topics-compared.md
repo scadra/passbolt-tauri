@@ -19,3 +19,15 @@ The Windows lists come from `passbolt/Models/Messaging/AllowedTopics.cs` and `pa
 | Off on foreign hosts | `IsWebMessageEnabled = IsVirtualHost(uri)` on every navigation | Capabilities bound to the window labels, no `remote` URLs | **Changed**: equivalent intent, different mechanism. |
 | Delivery to a loading page | Posted at once | Buffered until `*_page_loaded` (Rendered) or dropped with a warning (Background) | **Trade-off**: avoids WKWebView deadlocks, but a message to a loading Background is lost. |
 | Concurrency | No limit | One request at a time per webview, others queued, 1 s slot timer (`IPCHandler.js`) | **Trade-off**: ordering is predictable; throughput is lower. |
+
+## Envelope
+
+| Field | Windows `IPC.cs` | Tauri `IpcMessage` (`models/ipc_message.rs`) |
+|---|---|---|
+| `topic` | `string`, `[Required]` | `String` |
+| `status` | `string` | `Option<String>`, omitted when `None` |
+| `message` | `object` | `Option<serde_json::Value>` |
+| `requestId` | `string` | `Option<String>`; responses also carry it |
+| `withMultipleParam` | `bool` | `bool`, kept for compatibility; the Tauri JS sends arguments as a JSON array instead |
+
+Windows sanitized every incoming JSON with `SerializationHelper.SanitizeData` (removes `<script>` blocks and the word `require`). Tauri parses with `serde_json` and validates by type: **Changed**, the regex stripping could alter legitimate data (a secret containing `require`).

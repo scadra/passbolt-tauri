@@ -35,3 +35,20 @@ resources):
 ```bash
 cargo test -p passbolt-core --release --test metadata_decryption -- --ignored --nocapture
 ```
+
+## Keep the isolation
+
+The hidden webview has one quality the migration must not lose: the private key and the parsing
+of data from the server stay out of the privileged process, the one that holds the keyring, the
+files and the windows. Four ways to keep that in Rust were compared.
+
+| Option | What it isolates | Cost | Verdict |
+|---|---|---|---|
+| A. A module inside the Tauri process | Nothing at the OS level: only the types | Low | Not enough: hostile parsing and the unlocked key would live next to the keyring. |
+| **B. A separate worker process, without network or disk, HTTP through the broker** | A separate memory space and an OS sandbox: the exact equivalent of the hidden webview | Medium, with sandbox code per OS | **Chosen** |
+| C. A crypto-only process behind the SDK's `Engine` trait | The private key only; plaintexts and API parsing stay in the main process | Medium | Worse than B for a similar cost. |
+| D. The SDK as WASM in wasmtime | Portable memory isolation | High: `passbolt-wasm` targets wasm-bindgen, not WASI, and wasmtime grows the trusted base | Rejected |
+
+Option B works because the SDK's `HttpClient` trait lets every request go through the Tauri
+process, as `fetchPolyfill.js` does today. The worker then needs only two pipes, and can lose the
+network, the file system and the right to start processes.

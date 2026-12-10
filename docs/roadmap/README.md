@@ -1,0 +1,29 @@
+---
+title: Roadmap
+sidebar_position: 1
+---
+
+# Roadmap
+
+See where Passbolt Desktop is going: a background written entirely in Rust on `passbolt-sdk`, a
+hardened security model, and a codebase ready to ship.
+
+Today the hidden Background webview runs the code of the browser extension and OpenPGP.js. The
+main track of the roadmap replaces it with a Rust worker built on
+[passbolt-sdk](https://github.com/scadra/passbolt-rust-sdk) and its rPGP engine. Every other
+track either prepares that move or stands on its own.
+
+```mermaid
+flowchart LR
+  D0["D0 hardening: done"] --> P0["Phase 0: spikes"]
+  P0 --> P1["Phase 1: foundations"]
+  P1 --> P2["Phase 2: import and auth"]
+  P2 --> P3["Phase 3: workspace, read"]
+  P3 --> P4["Phase 4: workspace, write"]
+  P4 --> P5["Phase 5: account and admin"]
+  P5 --> P6["Phase 6: switch over, remove Background"]
+  P1 -.-> P7["Phase 7: worker sandbox, in parallel"]
+  SDK["passbolt-sdk work"] -.-> P2
+  SDK -.-> P4
+  SDK -.-> P5
+```

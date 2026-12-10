@@ -48,3 +48,14 @@ Identical in both repositories, among others:
 Some adapted files still carry debugging output, for example `console.log` calls in `Stylesheet.js` and around `navigator.clipboard.writeText` in `main-workspace.js`.
 
 **Verdict: Changed.** The adaptations follow from the transport and the storage model; none changes what the extension code does.
+
+## Only in the Tauri app
+
+| File | Role |
+|---|---|
+| `apps/background-webview/src/polyfill/fetchPolyfill.js` | `window.fetch` over `passbolt.http.fetch` |
+| `apps/*/src/polyfill/browserSecurityPolyfill.js` | Blocks browser shortcuts and the native context menu |
+| `apps/background-webview/src/services/workspaceAccountService.js` (+ test) | Receives the account kit and republishes `_passbolt_data` in workspace mode |
+| `apps/rendered-webview/src/polyfill/browserPolyfill.js` | Sets `window.chrome.webview = true`: the styleguide detects the desktop app by this property, which WebView2 provided natively in the Windows app |
+| `apps/rendered-webview/src/polyfill/externalLinkPolyfill.js` | Opens allowed external links with the opener plugin |
+| `apps/rendered-webview/src/polyfill/fetchPolyfill.js` | Routes `fetch` of `passbolt://` assets (the locales) through `passbolt.rendered.asset-fetch`, because WKWebView blocks `fetch` on custom schemes |

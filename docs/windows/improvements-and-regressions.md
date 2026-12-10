@@ -55,3 +55,19 @@ Each item says what the Windows app did, what Tauri does, and why. The full tabl
 | Ready handshake | `WebviewOrchestratorService` | `NavigationState` ready and page-loaded flags |
 | Import answer | `pendingRequestId` answered on `is-ready` | `take_pending_request_by_topic(SAVE_ACCOUNT)` on `is-ready` |
 | System tray | None | None |
+
+## Regressed, or not ported yet
+
+| Topic | Windows app | Tauri today | Why | Where to fix |
+|---|---|---|---|---|
+| WebView2 hardening | Devtools, swipe, password autosave, host objects, script dialogs, context menus and accelerator keys disabled | Devtools off in release only; `apply_windows_settings` only logs; keyboard and context menu blocked in JS | Not implemented yet for WebView2 and WebKitGTK. | `src-tauri/src/services/webview_security.rs` |
+| Resource filter | Per webview and per resource context; media and websocket refused | CSP only | No portable interception API. | CSP, or a WebView2-specific filter |
+| Sender check | WebView2 tells which control posted | Events carry no sender; suspected cross-webview emission in Tauri 2.10.3 | Tauri event model. | See [Security](../security/README.md) |
+| Web messages off on foreign hosts | `IsWebMessageEnabled` toggled per navigation | Relies on Tauri not granting capabilities to remote pages | Different model; to verify on the MFA pages. | `capabilities/*.json` |
+| Duo MFA | Duo hosts, prompt and callback, amplitude | Not allowed | Not ported. | `mfa_service.rs`, `navigation_service.rs` |
+| Clipboard history | Excluded from history and roaming | `arboard` default | No flag set on Windows. | `clipboard_service.rs` |
+| RBAC | Seven Deny rules | Six, no `Passkeys.configuration` | Added in Windows after the fork. | `rbac_service.rs` |
+| Topics of extension 5.12 to 5.18 | 18 topics, passkeys, WebAuthn MFA, site settings | Absent | The Windows app kept aligning. | [IPC and topics compared](ipc-and-topics-compared.md) |
+| Desktop controllers | Theme, locale, security token, site settings controllers; session-expired dialog; workspace gate | Absent | Same. | [JavaScript code reused](webview-code-reuse.md) |
+| Packaging | MSIX for four architectures, Microsoft Store, UWP sandbox | `tauri bundle`, placeholder name and identifier | Release work not done. | [Roadmap](../roadmap/README.md) |
+| Crash dialog | Message and stack trace shown | Process aborts | Not ported. | `main.rs` |

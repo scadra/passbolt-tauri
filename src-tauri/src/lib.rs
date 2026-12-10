@@ -21,5 +21,6 @@ pub mod config;
 pub mod error;
 pub mod state;
 pub mod models;
+pub mod utils;
 pub mod topics;
 pub mod services;

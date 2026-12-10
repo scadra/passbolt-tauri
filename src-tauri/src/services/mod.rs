@@ -22,8 +22,9 @@ pub mod protocol_service;
 pub mod local_folder_service;
 pub mod navigation_service;
 pub mod keyring_service;
+pub mod tray_service;
 
 // ── Platform utilities ────────────────────────────────────────
 pub mod webview_security;
 pub mod url_validation;
-pub mod key_validation;
+pub mod debug_service;

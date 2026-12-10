@@ -1,0 +1,1 @@
+In `apps/*/src/`, use the `Logger` from `shared/Logger.js` instead of `console.*` — `Logger` is silent in production, `console.*` leaks IPC payloads and passphrases to release-build logs. Always lead with a bracketed area tag: `Logger.debug("[IPCHandler]", message)`. Test files may keep `console.*`.

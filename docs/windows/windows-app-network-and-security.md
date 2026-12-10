@@ -122,3 +122,14 @@ The webviews use the browser's own `localStorage`, persisted on disk in the WebV
 | `configuration` | `renderedUrl`, `backgroundUrl` | `ApplicationConfiguration.cs` |
 
 The user name is the Windows account: `LocalUserManager.GetCurrentUser()` asks `Windows.System.User.FindAllAsync()` for the locally authenticated local user and takes its `AccountName`, else `DisplayName`, else first and last name. This is why the manifest declares the `userAccountInformation` capability.
+
+## Native side effects
+
+| Feature | Implementation |
+|---|---|
+| Clipboard | `passbolt.background.clipboard-set-text`: `Clipboard.SetContentWithOptions` with `IsAllowedInHistory = false` and `IsRoamable = false`, so the secret stays out of Windows clipboard history and cloud sync. |
+| Downloads | `passbolt.background.download-file`: `DownloadService` decodes the data URL and writes through the UWP `DownloadsFolder.CreateFileAsync(filename, CreationCollisionOption.GenerateUniqueName)`. |
+| External links | `Windows.System.Launcher.LaunchUriAsync`. |
+| Crash | `App_UnhandledException` shows the message and stack trace in a dialog and exits. |
+| Logging | `Debug.WriteLine` and `Console.WriteLine` only; no log file. |
+| Localization | `passbolt/Strings/*/Resources.resw` in 14 locales, for package strings such as `AppDisplayName`. The UI strings come from the styleguide. |

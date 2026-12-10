@@ -87,3 +87,20 @@ flowchart TB
 | `BackgroundTopic`, `RenderedTopic` | `passbolt/Models/Messaging/Webviews/` | Route messages from each webview; see [Windows app messaging](windows-app-messaging.md). |
 
 `LocalStorageService` (`passbolt/Services/LocalStorage/LocalStorageService.cs`) and the models `PassboltData` and `PassboltConfig` (`passbolt/Models/LocalStorage/`) are present but not referenced by the running code.
+
+## Origins and virtual hosts
+
+WebView2 has no custom scheme in this app. Each webview gets **virtual host mappings** (`CoreWebView2.SetVirtualHostNameToFolderMapping`): an `https://` host name that WebView2 serves from a local folder.
+
+| Host | Folder | Access kind | Serves |
+|---|---|---|---|
+| `UUID.passbolt.local` (import) or `UUID.SERVER-HOST` (after an account exists) | `ApplicationData.Current.LocalFolder\Webviews` | `DenyCors` | The generated `index-*.html` under `/Rendered/` or `/Background/` |
+| `rendered.dist` | The installed `Webviews` folder (`Package.Current.InstalledLocation`) | `Allow` | Rendered scripts, themes, fonts, images, locales |
+| `background.dist` | The installed `Webviews` folder | `Allow` | Background scripts and locales |
+
+The host names come from `WebviewService.GetApplicationConfiguration()`:
+
+- With no account, each call generates `Guid.NewGuid() + ".passbolt.local"` for each webview. Nothing is stored.
+- With an account and no saved configuration, it generates `GUID.SERVER-HOST` (the host of `account-metadata.domain`, for example `3f2c....passbolt.example.com`) for each webview and saves both in the Credential Locker as `configuration` (`ApplicationConfiguration` with `renderedUrl` and `backgroundUrl`). The origins are then stable across launches.
+
+So a signed-in Background loads `https://GUID.passbolt.example.com/Background/index-auth.html` and its script from `https://background.dist/Background/dist/background-auth.js`.

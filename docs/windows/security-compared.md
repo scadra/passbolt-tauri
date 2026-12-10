@@ -73,3 +73,21 @@ What changed is how much the native layer trusts each webview. The Windows app t
 | `connect-src` workspace | `.../locales/ DOMAIN/ https://api.pwnedpasswords.com` | `IPC ORIGIN` |
 
 Verdict: **Trade-off**. Tauri removes the server and pwnedpasswords from Background's `connect-src` and adds `object-src 'none'`, but allows inline `style` elements in both webviews, which Windows limited to style attributes in Rendered and did not allow at all in Background.
+
+## WebView2 hardening still to port
+
+`src-tauri/src/services/webview_security.rs` maps each Windows setting to its Tauri equivalent. Status today:
+
+| Windows `CoreWebView2.Settings` | macOS (WKWebView) | Windows (WebView2) in Tauri | Linux |
+|---|---|---|---|
+| `AreDevToolsEnabled = false` | `.devtools(false)` in release | `.devtools(false)` in release | Same |
+| `IsSwipeNavigationEnabled = false` | `setAllowsBackForwardNavigationGestures(false)` | Not set | Not set |
+| `IsPasswordAutosaveEnabled = false` | Not applicable | Not set | Not applicable |
+| `AreHostObjectsAllowed = false` | Not applicable | Not set | Not applicable |
+| `AreDefaultScriptDialogsEnabled = false` | Not applicable | Not set | Not set |
+| `AreDefaultContextMenusEnabled = false` | `WKContentView` method replaced | JS only (`browserSecurityPolyfill.js`) | JS only |
+| `AreBrowserAcceleratorKeysEnabled = false` | JS (`browserSecurityPolyfill.js`) | JS only | JS only |
+| `NewWindowRequested` handled | `on_new_window` `Deny` | Same | Same |
+| `IsWebMessageEnabled` per navigation | Not applicable | Not set | Not applicable |
+
+The JavaScript polyfill can be bypassed by a script that runs before it or removes its listeners; the native settings cannot. Porting `apply_windows_settings` is the most direct way to recover the Windows app's level.

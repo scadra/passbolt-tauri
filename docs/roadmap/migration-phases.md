@@ -83,3 +83,10 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
   and dry run), progress events.
 - SDK: batch decryption without the `native` feature, crypto off the executor thread, zeroized
   outputs.
+
+## Phase 5: account and admin
+
+- Users (CRUD, avatar, security token, resend invitation), keys (info, download, passphrase
+  rotation), theme, locale, MFA settings, password and passphrase policies, expiry, secret history,
+  account recovery, CSV then KDBX import and export, pwned passwords.
+- SDK: the missing endpoints and KDBX in a shared crate.

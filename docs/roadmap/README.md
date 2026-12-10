@@ -27,3 +27,12 @@ flowchart LR
   SDK -.-> P4
   SDK -.-> P5
 ```
+
+## Status
+
+| Status | Meaning |
+|---|---|
+| **Done** | Merged on `master`. |
+| **In progress** | Work exists on a branch. |
+| **Planned** | Decided, with a design, not started. |
+| **Proposed** | Found while reading the code; not decided yet. |

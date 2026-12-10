@@ -100,3 +100,9 @@ These come with the [migration](migration-phases.md), mostly in phase 7.
 - Decrypted secrets cross the broker to be shown.
 - MFA loads the server's page in Rendered with the session cookie. A test should prove that a
   remote origin has no IPC access.
+
+## Related
+
+- [Security](../security/README.md)
+- [Rust worker](rust-worker.md)
+- [Migration phases](migration-phases.md)

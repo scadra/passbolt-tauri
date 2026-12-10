@@ -70,3 +70,11 @@ the API through the SDK's public request method.
   network anyway.
 - Cryptography missing from the SDK (account kit signature, key passphrase change, account
   recovery): depend on the `pgp` crate directly in the worker's core crate.
+
+## Integration constraints
+
+- **Rust 1.88**, required by `pgp` 0.21: `rust-version` moves from 1.80.0 to 1.88 (done on
+  `feat/rust-worker`).
+- **rPGP only**: `default-features = false`, since the default `openpgpjs` feature embeds QuickJS.
+- **Optimized crypto in debug**: copy the `opt-level = 3` overrides of the SDK's workspace.
+- **Pinned source**: a `git` dependency with a pinned `rev` for CI, or the crates.io release.

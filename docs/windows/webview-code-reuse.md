@@ -59,3 +59,20 @@ Some adapted files still carry debugging output, for example `console.log` calls
 | `apps/rendered-webview/src/polyfill/browserPolyfill.js` | Sets `window.chrome.webview = true`: the styleguide detects the desktop app by this property, which WebView2 provided natively in the Windows app |
 | `apps/rendered-webview/src/polyfill/externalLinkPolyfill.js` | Opens allowed external links with the opener plugin |
 | `apps/rendered-webview/src/polyfill/fetchPolyfill.js` | Routes `fetch` of `passbolt://` assets (the locales) through `passbolt.rendered.asset-fetch`, because WKWebView blocks `fetch` on custom schemes |
+
+## Only in the Windows app (not ported yet)
+
+All were added to the Windows app after the fork, while aligning with extension 5.14 to 5.18.
+
+| File | Role | Added in |
+|---|---|---|
+| `Background/src/controllers/getSiteSettingsDesktopController.js` (+ test) | Site settings without the extension's local storage services | `PB-53542`, 5.14 alignment |
+| `Background/src/events/siteSettingsEvents.js` | Listens to `passbolt.site-settings.*` | `PB-53542` |
+| `Background/src/controllers/getLocaleDesktopController.js`, `updateLocaleDesktopController.js` (+ tests) | Locale read, and locale update that also notifies the native app | Alignment work |
+| `Background/src/controllers/updateThemeDesktopController.js` (+ test) | Theme update that keeps the theme in the legacy data and notifies the native app | `PB-56680`, 5.18 alignment |
+| `Background/src/controllers/updateSecurityTokenDesktopController.js` (+ test) | Security token update that notifies the native app | Alignment work |
+| `Background/src/services/locale/findLocaleService.js` (+ tests) | Locale lookup | Alignment work |
+| `Rendered/src/components/WorkspaceGate.js`, `DisplayResourcesDesktopWorkspace.js` | Remounts the resources workspace once the resource types arrive | `PB-52292` |
+| `Rendered/src/components/HandleSessionExpired.js`, `NotifyExpiredSession.js` | Desktop session-expired dialog whose sign-in button sends `passbolt.tab.reload` | `PB-53786` |
+
+**Verdict: Regressed** until ported. They fix real behaviours (session expiry redirection, grid columns, theme persistence) and come with the topics listed in [IPC and topics compared](ipc-and-topics-compared.md).

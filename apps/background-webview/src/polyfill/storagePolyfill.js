@@ -13,7 +13,7 @@
  */
 
 import {LOCALSTORAGE_CLEAR, LOCALSTORAGE_DELETE, LOCALSTORAGE_UPDATE} from "../enumerations/appEventEnumeration";
-import { emit } from '@tauri-apps/api/event';
+import {emit} from '@tauri-apps/api/event';
 
 /**
  * In-memory storage (Map) with sessionStorage fallback for _passbolt_data.
@@ -74,8 +74,10 @@ class StoragePolyfill {
           sessionStorage.clear();
           this.onStorageCleared();
         },
-        // Flush pending debounced updates immediately. Called by IPCHandler
-        // before emitting responses so storage sync reaches Rendered first.
+        /*
+         * Flush pending debounced updates immediately. Called by IPCHandler
+         * before emitting responses so storage sync reaches Rendered first.
+         */
         _flush: () => this._flush(),
       }
     };
@@ -165,5 +167,8 @@ class StoragePolyfill {
  */
 if (!window.chrome.storage?.local) {
   new StoragePolyfill();
-  Object.freeze(window.chrome.storage.local);
+  // Only freeze in production — Jest needs writable properties for spyOn.
+  if (typeof jest === 'undefined') {
+    Object.freeze(window.chrome.storage.local);
+  }
 }

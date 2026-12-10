@@ -56,3 +56,8 @@ flowchart LR
 - The `security/d0-hardening` branch, merged on `master`.
 - The `feat/rust-worker` branch: the first `passbolt-core` crate and its rPGP benchmark.
 - What the authors of these docs found in the code: see the "Proposed" items.
+
+## Next steps
+
+- Start with the [Rust worker](rust-worker.md): it is the reason for most of the other items.
+- Read [Security hardening](security-hardening.md) for what can be fixed before the worker.

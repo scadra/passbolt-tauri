@@ -48,3 +48,11 @@ flowchart LR
 | [Bugs found in the code](bugs.md) | Functional defects spotted while writing these docs. | Proposed |
 | [Quality and tooling](quality-and-tooling.md) | CI for the tests, stale tests, dead code and dependencies. | Proposed |
 | [Release and distribution](release-and-distribution.md) | Signing, production bundles, the product's name and identifier. | Proposed |
+
+## Where the roadmap comes from
+
+- The migration plan of the Rust worker, written after exploring the Background webview, the
+  browser extension and `passbolt-sdk`.
+- The `security/d0-hardening` branch, merged on `master`.
+- The `feat/rust-worker` branch: the first `passbolt-core` crate and its rPGP benchmark.
+- What the authors of these docs found in the code: see the "Proposed" items.

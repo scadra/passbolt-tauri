@@ -86,3 +86,19 @@ The trusted domain is set from `account-metadata.domain` at launch or when Backg
 ### New windows and external links
 
 `NewWindowRequested` is always marked handled, so no window ever opens. For Rendered, `RenderedNavigationService.CanOpenBrowser` launches the default browser for URLs starting with `https://help.passbolt.com/` or `https://www.passbolt.com/`, or equal to `https://en.wikipedia.org/wiki/Phishing`. `RenderedTopic.CanOpenToBrowser` also opens `https://help.passbolt.com/` URLs sent as a message payload.
+
+## WebView2 settings
+
+`MainController.SetWebviewSettings`, applied to both controls on their first `about:blank` navigation:
+
+| Setting | Value | Effect |
+|---|---|---|
+| `AreDevToolsEnabled` | `false` | No devtools, even in debug |
+| `IsSwipeNavigationEnabled` | `false` | No back/forward swipe |
+| `IsPasswordAutosaveEnabled` | `false` | Edge does not offer to save passwords |
+| `AreHostObjectsAllowed` | `false` | No C# object exposed to JavaScript |
+| `AreDefaultScriptDialogsEnabled` | `false` | No `alert`, `confirm`, `prompt` |
+| `AreDefaultContextMenusEnabled` | `false` | No browser context menu |
+| `AreBrowserAcceleratorKeysEnabled` | `false` | No F12, Ctrl+R, Ctrl+P... |
+| `NewWindowRequested` | handler | No new window |
+| `IsWebMessageEnabled` | per navigation | Off while on a foreign host |

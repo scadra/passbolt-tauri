@@ -46,3 +46,30 @@ What changed is how much the native layer trusts each webview. The Windows app t
 | Rotated key | Stored as received | OpenPGP packet checks before storing | **Improved** | |
 | Clipboard | Excluded from history and roaming | Plain `arboard` write | **Regressed** on Windows | |
 | App sandbox | UWP AppContainer, declared capabilities | Regular desktop process | **Regressed** | The UWP model sandboxes the process; Tauri relies on its own permission system. |
+
+## CSP, page by page
+
+`DOMAIN/` is the trusted domain with a trailing slash. `BASE` is the Tauri asset base, `passbolt://UUID.passbolt.localhost/apps/rendered-webview/` (or `background-webview`), on Windows `https://passbolt.UUID.passbolt.localhost/apps/...`. `IPC` is the three `ipc://localhost/plugin:event...` URLs (`https://ipc.localhost/...` on Windows). `ORIGIN` is the webview's own origin.
+
+| Directive | Windows Rendered | Tauri Rendered |
+|---|---|---|
+| Common | `default-src 'none'; form-action 'none'; base-uri 'none'` | Same, plus `object-src 'none'` and `frame-src` for the isolation iframe |
+| `script-src` | `https://rendered.dist/Rendered/` | `BASE` |
+| `style-src` | `https://rendered.dist/Rendered/dist/themes/` and `style-src-attr 'unsafe-inline'` | `'self' 'unsafe-inline' BASE` + `dist/themes/` |
+| `font-src` | `https://rendered.dist/Rendered/fonts/` | `BASE` + `fonts/` |
+| `img-src` import | `.../Rendered/img/` | `BASE` + `img/` |
+| `img-src` auth | `.../img/ DOMAIN/` | `BASE` + `img/ DOMAIN/` |
+| `img-src` workspace | `.../img/ DOMAIN/ data: blob:` | `BASE` + `img/ DOMAIN/ data: blob:` |
+| `connect-src` import | none | `IPC` |
+| `connect-src` auth, workspace | `https://rendered.dist/Rendered/dist/locales/` | `IPC ORIGIN` |
+
+| Directive | Windows Background | Tauri Background |
+|---|---|---|
+| Common | `default-src 'none'; form-action 'none'; base-uri 'none'` | Same, plus `object-src 'none'` and `frame-src` for isolation |
+| `script-src` | `https://background.dist/Background/` | `BASE` |
+| `style-src` | none | `'unsafe-inline'` |
+| `connect-src` import | `.../Background/dist/locales/` | `IPC ORIGIN` |
+| `connect-src` auth | `.../locales/ DOMAIN/` | `IPC ORIGIN` |
+| `connect-src` workspace | `.../locales/ DOMAIN/ https://api.pwnedpasswords.com` | `IPC ORIGIN` |
+
+Verdict: **Trade-off**. Tauri removes the server and pwnedpasswords from Background's `connect-src` and adds `object-src 'none'`, but allows inline `style` elements in both webviews, which Windows limited to style attributes in Rendered and did not allow at all in Background.

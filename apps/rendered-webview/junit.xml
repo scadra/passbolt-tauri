@@ -1,33 +1,229 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="jest tests" tests="14" failures="0" errors="0" time="6.101">
-  <testsuite name="IPCHandler" errors="0" failures="0" skipped="0" timestamp="2025-06-11T11:59:17" time="1.911" tests="14">
-    <testcase classname="IPCHandler IPCHandler:on should add a listener when on is called" name="IPCHandler IPCHandler:on should add a listener when on is called" time="0.001">
+<testsuites name="jest tests" tests="104" failures="0" errors="0" time="10.078">
+  <testsuite name="browserSecurityPolyfill" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.23" tests="19">
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+R (reload on macOS)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+R (reload on macOS)" time="0.015">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:once should add a listener that only triggers once when once is called" name="IPCHandler IPCHandler:once should add a listener that only triggers once when once is called" time="0">
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Ctrl+R (reload on Windows/Linux)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Ctrl+R (reload on Windows/Linux)" time="0.001">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:emit should emit function sends message via postMessage" name="IPCHandler IPCHandler:emit should emit function sends message via postMessage" time="0.002">
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+Shift+R (hard reload on macOS)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+Shift+R (hard reload on macOS)" time="0">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:emit should correctly form ipc for topic and message" name="IPCHandler IPCHandler:emit should correctly form ipc for topic and message" time="0">
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+F (find on macOS)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+F (find on macOS)" time="0">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:emit should pass the raw requestArgs if the first argument is not a string" name="IPCHandler IPCHandler:emit should pass the raw requestArgs if the first argument is not a string" time="0">
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Ctrl+F (find on Windows/Linux)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Ctrl+F (find on Windows/Linux)" time="0.001">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:emit should correctly form ipc for topic and SUCCESS status" name="IPCHandler IPCHandler:emit should correctly form ipc for topic and SUCCESS status" time="0">
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+P (print on macOS)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+P (print on macOS)" time="0">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:request should request function emits request and registers one-time listener for response" name="IPCHandler IPCHandler:request should request function emits request and registers one-time listener for response" time="0.001">
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+U (view source on macOS)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+U (view source on macOS)" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+O (open file on macOS)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+O (open file on macOS)" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+J (downloads on macOS)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked keyboard shortcuts should block Cmd+J (downloads on macOS)" time="0.001">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked F-keys should block F3 (find)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked F-keys should block F3 (find)" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked F-keys should block F5 (reload)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked F-keys should block F5 (reload)" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:blocked F-keys should block F10 (Windows context menu)" name="browserSecurityPolyfill browserSecurityPolyfill:blocked F-keys should block F10 (Windows context menu)" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Cmd+C (copy)" name="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Cmd+C (copy)" time="0.001">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Cmd+V (paste)" name="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Cmd+V (paste)" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Cmd+A (select all)" name="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Cmd+A (select all)" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Tab (focus navigation)" name="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Tab (focus navigation)" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block regular letter keys" name="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block regular letter keys" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Cmd+Z (undo)" name="browserSecurityPolyfill browserSecurityPolyfill:allowed keyboard shortcuts should not block Cmd+Z (undo)" time="0">
+    </testcase>
+    <testcase classname="browserSecurityPolyfill browserSecurityPolyfill:context menu should block the native context menu" name="browserSecurityPolyfill browserSecurityPolyfill:context menu should block the native context menu" time="0">
+    </testcase>
+  </testsuite>
+  <testsuite name="dragAndDropPolyfill" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.233" tests="9">
+    <testcase classname="dragAndDropPolyfill MockDataTransfer should create a MockDataTransfer with setData/getData on dragstart" name="dragAndDropPolyfill MockDataTransfer should create a MockDataTransfer with setData/getData on dragstart" time="0.019">
+    </testcase>
+    <testcase classname="dragAndDropPolyfill MockDataTransfer should return empty string for unknown format in getData" name="dragAndDropPolyfill MockDataTransfer should return empty string for unknown format in getData" time="0.001">
+    </testcase>
+    <testcase classname="dragAndDropPolyfill MockDataTransfer should clear specific data format with clearData" name="dragAndDropPolyfill MockDataTransfer should clear specific data format with clearData" time="0.001">
+    </testcase>
+    <testcase classname="dragAndDropPolyfill DragAndDropPolyfill:mousedown should not start drag on non-draggable elements" name="dragAndDropPolyfill DragAndDropPolyfill:mousedown should not start drag on non-draggable elements" time="0">
+    </testcase>
+    <testcase classname="dragAndDropPolyfill DragAndDropPolyfill:mousedown should not start drag on right click" name="dragAndDropPolyfill DragAndDropPolyfill:mousedown should not start drag on right click" time="0.001">
+    </testcase>
+    <testcase classname="dragAndDropPolyfill DragAndDropPolyfill:dead zone should not trigger dragstart when mouse moves less than 5px" name="dragAndDropPolyfill DragAndDropPolyfill:dead zone should not trigger dragstart when mouse moves less than 5px" time="0">
+    </testcase>
+    <testcase classname="dragAndDropPolyfill DragAndDropPolyfill:drag lifecycle should fire dragstart when mouse moves beyond threshold on draggable element" name="dragAndDropPolyfill DragAndDropPolyfill:drag lifecycle should fire dragstart when mouse moves beyond threshold on draggable element" time="0">
+    </testcase>
+    <testcase classname="dragAndDropPolyfill DragAndDropPolyfill:drag lifecycle should fire dragend on mouseup after a drag" name="dragAndDropPolyfill DragAndDropPolyfill:drag lifecycle should fire dragend on mouseup after a drag" time="0.001">
+    </testcase>
+    <testcase classname="dragAndDropPolyfill DragAndDropPolyfill:drag lifecycle should find draggable ancestor from nested child" name="dragAndDropPolyfill DragAndDropPolyfill:drag lifecycle should find draggable ancestor from nested child" time="0">
+    </testcase>
+  </testsuite>
+  <testsuite name="externalLinkPolyfill" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.279" tests="9">
+    <testcase classname="externalLinkPolyfill externalLinkPolyfill:window.open override should route external http URL through openUrl" name="externalLinkPolyfill externalLinkPolyfill:window.open override should route external http URL through openUrl" time="0.041">
+    </testcase>
+    <testcase classname="externalLinkPolyfill externalLinkPolyfill:window.open override should route external http URL and return a mock window object" name="externalLinkPolyfill externalLinkPolyfill:window.open override should route external http URL and return a mock window object" time="0.002">
+    </testcase>
+    <testcase classname="externalLinkPolyfill externalLinkPolyfill:window.open override should not route same-host URLs through openUrl" name="externalLinkPolyfill externalLinkPolyfill:window.open override should not route same-host URLs through openUrl" time="0.001">
+    </testcase>
+    <testcase classname="externalLinkPolyfill externalLinkPolyfill:window.open override should not route passbolt protocol URLs through openUrl" name="externalLinkPolyfill externalLinkPolyfill:window.open override should not route passbolt protocol URLs through openUrl" time="0.003">
+    </testcase>
+    <testcase classname="externalLinkPolyfill externalLinkPolyfill:window.open override should not route null URL through openUrl" name="externalLinkPolyfill externalLinkPolyfill:window.open override should not route null URL through openUrl" time="0.001">
+    </testcase>
+    <testcase classname="externalLinkPolyfill externalLinkPolyfill:anchor click interception should intercept clicks on anchors with external href" name="externalLinkPolyfill externalLinkPolyfill:anchor click interception should intercept clicks on anchors with external href" time="0.014">
+    </testcase>
+    <testcase classname="externalLinkPolyfill externalLinkPolyfill:anchor click interception should intercept clicks on child elements of external anchors" name="externalLinkPolyfill externalLinkPolyfill:anchor click interception should intercept clicks on child elements of external anchors" time="0.004">
+    </testcase>
+    <testcase classname="externalLinkPolyfill externalLinkPolyfill:anchor click interception should not intercept clicks on anchors with internal href" name="externalLinkPolyfill externalLinkPolyfill:anchor click interception should not intercept clicks on anchors with internal href" time="0.006">
+    </testcase>
+    <testcase classname="externalLinkPolyfill externalLinkPolyfill:anchor click interception should not intercept clicks on non-anchor elements" name="externalLinkPolyfill externalLinkPolyfill:anchor click interception should not intercept clicks on non-anchor elements" time="0.001">
+    </testcase>
+  </testsuite>
+  <testsuite name="fetchPolyfill" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.28" tests="10">
+    <testcase classname="fetchPolyfill fetchPolyfill:non-passbolt URLs should delegate non-passbolt URLs to original fetch" name="fetchPolyfill fetchPolyfill:non-passbolt URLs should delegate non-passbolt URLs to original fetch" time="0.015">
+    </testcase>
+    <testcase classname="fetchPolyfill fetchPolyfill:non-passbolt URLs should delegate relative URLs to original fetch" name="fetchPolyfill fetchPolyfill:non-passbolt URLs should delegate relative URLs to original fetch" time="0.002">
+    </testcase>
+    <testcase classname="fetchPolyfill fetchPolyfill:passbolt URLs without port should delegate to original fetch when no port is set" name="fetchPolyfill fetchPolyfill:passbolt URLs without port should delegate to original fetch when no port is set" time="0.002">
+    </testcase>
+    <testcase classname="fetchPolyfill fetchPolyfill:passbolt URLs with port should extract asset path and route through IPC" name="fetchPolyfill fetchPolyfill:passbolt URLs with port should extract asset path and route through IPC" time="0.004">
+    </testcase>
+    <testcase classname="fetchPolyfill fetchPolyfill:passbolt URLs with port should handle nested asset paths" name="fetchPolyfill fetchPolyfill:passbolt URLs with port should handle nested asset paths" time="0.001">
+    </testcase>
+    <testcase classname="fetchPolyfill fetchPolyfill:passbolt URLs with port should return a Response with correct status and headers" name="fetchPolyfill fetchPolyfill:passbolt URLs with port should return a Response with correct status and headers" time="0.003">
+    </testcase>
+    <testcase classname="fetchPolyfill fetchPolyfill:passbolt URLs with port should return text body for non-base64 encoding" name="fetchPolyfill fetchPolyfill:passbolt URLs with port should return text body for non-base64 encoding" time="0.002">
+    </testcase>
+    <testcase classname="fetchPolyfill fetchPolyfill:passbolt URLs with port should decode base64-encoded binary body" name="fetchPolyfill fetchPolyfill:passbolt URLs with port should decode base64-encoded binary body" time="0.002">
+    </testcase>
+    <testcase classname="fetchPolyfill fetchPolyfill:passbolt URLs with port should delegate to original fetch when passbolt URL has no matching path" name="fetchPolyfill fetchPolyfill:passbolt URLs with port should delegate to original fetch when passbolt URL has no matching path" time="0.002">
+    </testcase>
+    <testcase classname="fetchPolyfill fetchPolyfill:passbolt URLs with port should handle Request object input" name="fetchPolyfill fetchPolyfill:passbolt URLs with port should handle Request object input" time="0.002">
+    </testcase>
+  </testsuite>
+  <testsuite name="ResourcesWebviewContext" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.407" tests="5">
+    <testcase classname="ResourcesWebviewContext ResourcesWebviewContext:componentDidMount should register a storage event listener on mount" name="ResourcesWebviewContext ResourcesWebviewContext:componentDidMount should register a storage event listener on mount" time="0.01">
+    </testcase>
+    <testcase classname="ResourcesWebviewContext ResourcesWebviewContext:componentWillUnmount should remove the storage event listener on unmount" name="ResourcesWebviewContext ResourcesWebviewContext:componentWillUnmount should remove the storage event listener on unmount" time="0.002">
+    </testcase>
+    <testcase classname="ResourcesWebviewContext ResourcesWebviewContext:handleLocalStorageChange should navigate to /app/passwords when resources change and filter is NONE" name="ResourcesWebviewContext ResourcesWebviewContext:handleLocalStorageChange should navigate to /app/passwords when resources change and filter is NONE" time="0.002">
+    </testcase>
+    <testcase classname="ResourcesWebviewContext ResourcesWebviewContext:handleLocalStorageChange should not navigate when resources change but filter is not NONE" name="ResourcesWebviewContext ResourcesWebviewContext:handleLocalStorageChange should not navigate when resources change but filter is not NONE" time="0.002">
+    </testcase>
+    <testcase classname="ResourcesWebviewContext ResourcesWebviewContext:handleLocalStorageChange should not navigate when a different key changes" name="ResourcesWebviewContext ResourcesWebviewContext:handleLocalStorageChange should not navigate when a different key changes" time="0.001">
+    </testcase>
+  </testsuite>
+  <testsuite name="RenderedWebview" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.415" tests="8">
+    <testcase classname="RenderedWebview RenderedWebview:render should render children" name="RenderedWebview RenderedWebview:render should render children" time="0.015">
+    </testcase>
+    <testcase classname="RenderedWebview RenderedWebview:componentDidMount should register 3 IPC listeners on mount" name="RenderedWebview RenderedWebview:componentDidMount should register 3 IPC listeners on mount" time="0.003">
+    </testcase>
+    <testcase classname="RenderedWebview RenderedWebview:handleLocalStorageUpdate should dispatch a StorageEvent with key and value" name="RenderedWebview RenderedWebview:handleLocalStorageUpdate should dispatch a StorageEvent with key and value" time="0.001">
+    </testcase>
+    <testcase classname="RenderedWebview RenderedWebview:handleLocalStorageUpdate should send is-ready request on first resources update" name="RenderedWebview RenderedWebview:handleLocalStorageUpdate should send is-ready request on first resources update" time="0.003">
+    </testcase>
+    <testcase classname="RenderedWebview RenderedWebview:handleLocalStorageUpdate should send is-ready only once even on multiple resources updates" name="RenderedWebview RenderedWebview:handleLocalStorageUpdate should send is-ready only once even on multiple resources updates" time="0.001">
+    </testcase>
+    <testcase classname="RenderedWebview RenderedWebview:handleLocalStorageUpdate should not send is-ready for non-resources keys" name="RenderedWebview RenderedWebview:handleLocalStorageUpdate should not send is-ready for non-resources keys" time="0.001">
+    </testcase>
+    <testcase classname="RenderedWebview RenderedWebview:handleLocalStorageClear should not throw when called" name="RenderedWebview RenderedWebview:handleLocalStorageClear should not throw when called" time="0.001">
+    </testcase>
+    <testcase classname="RenderedWebview RenderedWebview:handleLocalStorageDelete should not throw when called" name="RenderedWebview RenderedWebview:handleLocalStorageDelete should not throw when called" time="0.001">
+    </testcase>
+  </testsuite>
+  <testsuite name="AppAuthentication" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.714" tests="8">
+    <testcase classname="AppAuthentication AppAuthentication:componentDidMount should register a listener for background.is-ready" name="AppAuthentication AppAuthentication:componentDidMount should register a listener for background.is-ready" time="0.11">
+    </testcase>
+    <testcase classname="AppAuthentication AppAuthentication:componentDidMount should emit rendered.is-ready on mount" name="AppAuthentication AppAuthentication:componentDidMount should emit rendered.is-ready on mount" time="0.003">
+    </testcase>
+    <testcase classname="AppAuthentication AppAuthentication:handleBackgroundReady should request site settings when background is ready" name="AppAuthentication AppAuthentication:handleBackgroundReady should request site settings when background is ready" time="0.026">
+    </testcase>
+    <testcase classname="AppAuthentication AppAuthentication:handleBackgroundReady should request extension version when background is ready" name="AppAuthentication AppAuthentication:handleBackgroundReady should request extension version when background is ready" time="0.006">
+    </testcase>
+    <testcase classname="AppAuthentication AppAuthentication:handleBackgroundReady should request locale when background is ready" name="AppAuthentication AppAuthentication:handleBackgroundReady should request locale when background is ready" time="0.007">
+    </testcase>
+    <testcase classname="AppAuthentication AppAuthentication:handleBackgroundReady should remove temporary skeleton from DOM" name="AppAuthentication AppAuthentication:handleBackgroundReady should remove temporary skeleton from DOM" time="0.006">
+    </testcase>
+    <testcase classname="AppAuthentication AppAuthentication:initializeUserSettings should initialize user settings from storage when data is available" name="AppAuthentication AppAuthentication:initializeUserSettings should initialize user settings from storage when data is available" time="0.011">
+    </testcase>
+    <testcase classname="AppAuthentication AppAuthentication:initLocale should default to en-UK when locale response has no locale" name="AppAuthentication AppAuthentication:initLocale should default to en-UK when locale response has no locale" time="0.005">
+    </testcase>
+  </testsuite>
+  <testsuite name="IPCHandler" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.877" tests="14">
+    <testcase classname="IPCHandler IPCHandler:on should add a listener when on is called" name="IPCHandler IPCHandler:on should add a listener when on is called" time="0.015">
+    </testcase>
+    <testcase classname="IPCHandler IPCHandler:once should add a listener that only triggers once when once is called" name="IPCHandler IPCHandler:once should add a listener that only triggers once when once is called" time="0.002">
+    </testcase>
+    <testcase classname="IPCHandler IPCHandler:emit should emit via tauriEmit with correct IPC payload" name="IPCHandler IPCHandler:emit should emit via tauriEmit with correct IPC payload" time="0.002">
+    </testcase>
+    <testcase classname="IPCHandler IPCHandler:emit should correctly form ipc for topic and message" name="IPCHandler IPCHandler:emit should correctly form ipc for topic and message" time="0.002">
+    </testcase>
+    <testcase classname="IPCHandler IPCHandler:emit should pass the raw requestArgs if the first argument is not a string" name="IPCHandler IPCHandler:emit should pass the raw requestArgs if the first argument is not a string" time="0.002">
+    </testcase>
+    <testcase classname="IPCHandler IPCHandler:emit should correctly form ipc for topic and SUCCESS status" name="IPCHandler IPCHandler:emit should correctly form ipc for topic and SUCCESS status" time="0.001">
+    </testcase>
+    <testcase classname="IPCHandler IPCHandler:request should request function emits request and registers one-time listener for response" name="IPCHandler IPCHandler:request should request function emits request and registers one-time listener for response" time="0.002">
     </testcase>
     <testcase classname="IPCHandler IPCHandler:request should request generates a requestId and adds it to the request parameters" name="IPCHandler IPCHandler:request should request generates a requestId and adds it to the request parameters" time="0.001">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:request should request resolve in case of status is success" name="IPCHandler IPCHandler:request should request resolve in case of status is success" time="0.001">
+    <testcase classname="IPCHandler IPCHandler:request should request resolve in case of status is success" name="IPCHandler IPCHandler:request should request resolve in case of status is success" time="0.009">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:request should request reject in case of status is error" name="IPCHandler IPCHandler:request should request reject in case of status is error" time="0">
+    <testcase classname="IPCHandler IPCHandler:request should request reject in case of status is error" name="IPCHandler IPCHandler:request should request reject in case of status is error" time="0.001">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:initListener should register a message topic listener on chrome.webview with initListener" name="IPCHandler IPCHandler:initListener should register a message topic listener on chrome.webview with initListener" time="0">
+    <testcase classname="IPCHandler IPCHandler:initListener should register a listener on rendered-ipc-forward via Tauri listen" name="IPCHandler IPCHandler:initListener should register a listener on rendered-ipc-forward via Tauri listen" time="0">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with correct arguments" name="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with correct arguments" time="0">
+    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with correct arguments" name="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with correct arguments" time="0.002">
     </testcase>
-    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" name="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" time="0">
+    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" name="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" time="0.001">
     </testcase>
     <testcase classname="IPCHandler IPCHandler:_addListener _addListener adds listener object to listeners" name="IPCHandler IPCHandler:_addListener _addListener adds listener object to listeners" time="0.001">
+    </testcase>
+  </testsuite>
+  <testsuite name="WebviewStorage" errors="0" failures="0" skipped="0" timestamp="2026-05-07T12:46:26" time="1.921" tests="22">
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should read a value from renderedStore" name="WebviewStorage WebviewStorage:getStorage should read a value from renderedStore" time="0.003">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should fall back to sessionStorage when renderedStore has no entry" name="WebviewStorage WebviewStorage:getStorage should fall back to sessionStorage when renderedStore has no entry" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should return null when neither renderedStore nor sessionStorage has the key" name="WebviewStorage WebviewStorage:getStorage should return null when neither renderedStore nor sessionStorage has the key" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should extract the first element when key is an array" name="WebviewStorage WebviewStorage:getStorage should extract the first element when key is an array" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should return raw value when JSON parsing fails" name="WebviewStorage WebviewStorage:getStorage should return raw value when JSON parsing fails" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:getStorage should prioritize renderedStore over sessionStorage" name="WebviewStorage WebviewStorage:getStorage should prioritize renderedStore over sessionStorage" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:setStorage should write JSON-stringified value to renderedStore" name="WebviewStorage WebviewStorage:setStorage should write JSON-stringified value to renderedStore" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:setStorage should trigger storage event listeners when a listener is registered" name="WebviewStorage WebviewStorage:setStorage should trigger storage event listeners when a listener is registered" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:removeStorage should delete the key from renderedStore" name="WebviewStorage WebviewStorage:removeStorage should delete the key from renderedStore" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:removeStorage should trigger storage event with null newValue" name="WebviewStorage WebviewStorage:removeStorage should trigger storage event with null newValue" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:clearStorage should clear all entries from renderedStore" name="WebviewStorage WebviewStorage:clearStorage should clear all entries from renderedStore" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:clearStorage should not trigger listeners because key is null" name="WebviewStorage WebviewStorage:clearStorage should not trigger listeners because key is null" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.addListener should register a callback" name="WebviewStorage WebviewStorage:storage.onChanged.addListener should register a callback" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.addListener should not add the same callback twice" name="WebviewStorage WebviewStorage:storage.onChanged.addListener should not add the same callback twice" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.addListener should create a window storage event listener on first add" name="WebviewStorage WebviewStorage:storage.onChanged.addListener should create a window storage event listener on first add" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.addListener should not create a second window listener on subsequent adds" name="WebviewStorage WebviewStorage:storage.onChanged.addListener should not create a second window listener on subsequent adds" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.removeListener should remove a registered callback" name="WebviewStorage WebviewStorage:storage.onChanged.removeListener should remove a registered callback" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.removeListener should clean up the window storage listener when last callback removed" name="WebviewStorage WebviewStorage:storage.onChanged.removeListener should clean up the window storage listener when last callback removed" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.removeListener should not remove window listener if other callbacks remain" name="WebviewStorage WebviewStorage:storage.onChanged.removeListener should not remove window listener if other callbacks remain" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged.removeListener should be a no-op for an unregistered callback" name="WebviewStorage WebviewStorage:storage.onChanged.removeListener should be a no-op for an unregistered callback" time="0.001">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged listener receives changes should receive parsed JSON newValue when storage event fires" name="WebviewStorage WebviewStorage:storage.onChanged listener receives changes should receive parsed JSON newValue when storage event fires" time="0">
+    </testcase>
+    <testcase classname="WebviewStorage WebviewStorage:storage.onChanged listener receives changes should receive raw newValue when JSON parsing fails" name="WebviewStorage WebviewStorage:storage.onChanged listener receives changes should receive raw newValue when JSON parsing fails" time="0">
     </testcase>
   </testsuite>
 </testsuites>

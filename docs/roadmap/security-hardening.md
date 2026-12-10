@@ -59,3 +59,14 @@ Merged on `master` with `security/d0-hardening`, then the IPC log fix.
 | Clear the credential cache on logout | `auth_service::logout` | Clear `CredentialCache` if the auth screen can read the keyring again. | Proposed |
 | No raw payload on a parse error | `ipc_listener_service` logs the full payload at `error!`, even in release builds | Log the length. | Proposed |
 | No profiling output in release | `[MFA_PERF]` lines go to stderr in every build | Gate them behind `debug_assertions` or `log`. | Proposed |
+
+## Next: network and native side effects
+
+| Item | Where | Idea | Status |
+|---|---|---|---|
+| Pin the server | `build_http_client` trusts the system store only | Optional pinning of the server certificate or key recorded at import. | Proposed |
+| A real cookie jar | `CookieState` keeps `name=value` only | Honour path, expiry and `Secure`, for example with reqwest's `cookie_store`. | Proposed |
+| Bound response bodies | `handle_fetch` reads the body fully | Cap the size. | Proposed |
+| Clear the clipboard | `clipboard_service.rs` | Clear it after a delay if it still holds the secret. | Proposed |
+| Bound downloads | `download_service.rs` has no size limit and overwrites after 99 name clashes | Cap the size; fail instead of overwriting. | Proposed |
+| Update the pinned server key | No topic writes `server_public_armored_key` after a server key replacement | A native topic with validation. | Proposed |

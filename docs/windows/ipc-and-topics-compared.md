@@ -167,3 +167,9 @@ Two groups. The native topics are new by design. The others are topics the Windo
 :::note
 The plan `plans/elegant-painting-origami.md` of the Tauri repository listed differences found at an earlier point; most have been fixed since (`passbolt.error`, `passbolt.tab.reload`, `passbolt.http.fetch` in the native list...). The tables above reflect the code as it is now.
 :::
+
+## Related
+
+- [Windows app messaging](windows-app-messaging.md)
+- [Security model compared](security-compared.md)
+- [IPC of Passbolt Desktop](../ipc/README.md)

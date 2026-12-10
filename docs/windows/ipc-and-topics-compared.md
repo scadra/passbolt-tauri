@@ -137,3 +137,33 @@ All 18 come from the extension releases the Windows app was aligned with after t
 | `passbolt.site-settings.get-or-find` | `SettingTopics.GET` |
 | `passbolt.user-settings.get-legacy-user-settings` | `UserTopics.GET_LEGACY_USER_SETTINGS` |
 | `passbolt.users.get-by-ids` | `UserTopics.GET_BY_IDS` |
+
+## Topics only in the Tauri app
+
+Two groups. The native topics are new by design. The others are topics the Windows app removed while aligning with newer extensions (for example `passbolt.groups.find-all` and `passbolt.share.get-folders` disappeared in `PB-55438`, `passbolt.organization-settings.get` in `PB-53542`), or desktop additions of the Tauri app.
+
+| Topic | Tauri constant | Kind |
+|---|---|---|
+| `passbolt.account.set-current` | `config::ACCOUNT_SET_CURRENT` | Native; a hard-coded string in Windows |
+| `passbolt.background.listener-ready` | `config::BACKGROUND_LISTENER_READY` | Native, new |
+| `passbolt.http.fetch` | `config::BACKGROUND_HTTP_FETCH` | Native, new |
+| `passbolt.rendered.asset-fetch` | `config::RENDERED_ASSET_FETCH` | Native, new |
+| `passbolt.desktop.authenticate` | `AuthenticationTopics::DESKTOP_AUTHENTICATE_DESKTOP` | Desktop sign-in listened by `apps/background-webview/src/events/authEvents.js`; absent from the Windows lists |
+| `passbolt.users.update-avatar` | `UserTopics::UPDATE_AVATAR` | Tauri addition (avatar upload is denied by RBAC anyway) |
+| `passbolt.user-passphrase-policies.save` | `PasswordPoliciesTopics::POLICIES_SAVE_USER_SETTINGS` | Tauri addition |
+| `passbolt.secret-revisions.save-settings` | `SecretHistoryTopics::SAVE_SETTINGS` | Tauri addition |
+| `passbolt.folders.create` | `FolderTopics::CREATE` | Not in the current Windows lists |
+| `passbolt.folders.delete` | `FolderTopics::DELETE` | Not in the current Windows lists |
+| `passbolt.folders.move-by-id` | `FolderTopics::OPEN_DIALOG` | Not in the current Windows lists |
+| `passbolt.folders.move-strategy.request` | `FolderTopics::MOVE_STRATEGY_REQUEST` | Prompt answered by Rendered |
+| `passbolt.folders.update-local-storage` | `FolderTopics::UPDATE_LOCALSTORAGE` | Not in the current Windows lists |
+| `passbolt.groups.find-all` | `GroupTopics::FINDALL` | Removed from Windows in 5.17 alignment |
+| `passbolt.groups.update-local-storage` | `GroupTopics::UPDATE_LOCALESTORAGE` | Not in the current Windows lists |
+| `passbolt.organization-settings.get` | `SettingTopics::GET` | Removed from Windows in 5.14 alignment |
+| `passbolt.resources.find-all-by-ids-for-display-permissions` | `ResourceTopics::FIND_ALL_BY_IDS_FOR_DISPLAY_PERMISSIONS` | Not in the current Windows lists |
+| `passbolt.resources.update-local-storage-by-folder-parent-id` | `ResourceTopics::RESOURCES_UPDATE_LOCAL_STORAGE_BY_FOLDER_PARENT_ID` | Not in the current Windows lists |
+| `passbolt.share.get-folders` | `ShareTopics::GET_FOLDERS` | Removed from Windows in 5.17 alignment |
+
+:::note
+The plan `plans/elegant-painting-origami.md` of the Tauri repository listed differences found at an earlier point; most have been fixed since (`passbolt.error`, `passbolt.tab.reload`, `passbolt.http.fetch` in the native list...). The tables above reflect the code as it is now.
+:::

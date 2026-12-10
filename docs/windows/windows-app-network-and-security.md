@@ -6,3 +6,52 @@ sidebar_position: 4
 # Windows app network, storage and security
 
 See how the Windows app reaches the Passbolt server, keeps its data and secrets, and protects its two WebView2 controls, down to the packaging and the tests.
+
+## HTTP: intercept and proxy
+
+The webviews of the Windows app make real HTTP requests; C# intercepts all of them. `MainController.LoadWebviews` calls `AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All)` on both controls and subscribes `WebResourceRequested`.
+
+```mermaid
+flowchart TD
+  Req["Request from a webview"] --> Allowed{"HttpService.IsResourceAllowed: context, origin, webview"}
+  Allowed -- no --> Block["BlockRequest: 403 Forbidden"]
+  Allowed -- yes --> Xhr{"Context is XmlHttpRequest?"}
+  Xhr -- no --> Pass["Served by WebView2: virtual host or network"]
+  Xhr -- yes --> Opt{"Method OPTIONS?"}
+  Opt -- yes --> Pre["ResolveOptionMethod: 200 + CORS headers"]
+  Opt -- no --> Srv{"isCallToServer: same origin as trusted domain?"}
+  Srv -- yes --> Proxy["BuildHttpRequest, HttpClient.SendAsync, SendResponseToWebview"]
+  Srv -- no --> Direct["Reaches its origin directly: locales, pwnedpasswords, Duo, amplitude"]
+```
+
+### The per-context filter
+
+`HttpService.IsResourceAllowed(uri, context, isRendered)` allows, per `CoreWebView2WebResourceContext`:
+
+| Context | Background | Rendered |
+|---|---|---|
+| `XmlHttpRequest` | Own virtual host, `background.dist`, trusted domain, `https://api.pwnedpasswords.com` | Own virtual host, `rendered.dist`, trusted domain, pwnedpasswords, Duo host and `https://api2.amplitude.com/2/httpapi` during a Duo MFA |
+| `Script` | Own virtual host, `background.dist` | Same, plus trusted domain and Duo |
+| `Stylesheet`, `Image` | Refused | Own host, `rendered.dist`, trusted domain, Duo |
+| `Font` | Refused | Own host, `rendered.dist`, trusted domain |
+| `Media`, `Websocket` | Refused | Refused |
+| Other (`Document`...) | Left to the navigation guard | Left to the navigation guard |
+
+Origins are compared with `UriBuilderHelper.IsSameOrigin` (scheme, host case-insensitive, port).
+
+### The proxy
+
+For an allowed `XmlHttpRequest` to the trusted domain, `HttpService`:
+
+1. `BuildHttpRequest`: copies method, URI, body stream and headers (`Content-Type` goes to the content headers).
+2. Sends it with an `HttpClient` whose handler has `AllowAutoRedirect = false`: redirects are returned to the webview, never followed.
+3. `SendResponseToWebview`: adds `Access-Control-Allow-Origin` (the webview's origin), `Access-Control-Allow-Credentials: true`, `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers`, copies every response header, extracts the `Set-Cookie` lines into `CookiesManager`, and returns a `CoreWebView2WebResourceResponse` with the body as a stream (binary bodies are kept).
+4. On an `HttpRequestException` (TLS error, unreachable host), `SendErrorToWebview` answers `400` with `{"header": {"message": ...}, "body": ...}` so that the extension's `toJson()` works.
+
+`OPTIONS` requests never reach the server: the API does not support them, so `ResolveOptionMethod` answers `200` with the CORS headers.
+
+The trusted domain is set from `account-metadata.domain` at launch or when Background starts the auth app, and unset when Background goes back to import.
+
+### Cookies
+
+`CookiesManager` keeps a `Dictionary<string, string>`. `addCookie` accepts a `Set-Cookie` line only if it matches a strict regex of the expected attributes, then keeps `name=value`. Background reads a value with `passbolt.background.get-cookie`, which `cookiePolyfill.js` sends for `chrome.cookies.get`. Because the synthesized response also carries the server's `Set-Cookie` headers, WebView2 receives them too.

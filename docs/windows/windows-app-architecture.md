@@ -186,3 +186,10 @@ Details worth knowing:
 ## There is no tray icon
 
 The Windows app has no system tray icon, no minimize-to-tray and no `NotifyIcon`: a search of the C# sources, the XAML and the manifest finds none. The app is a single window; closing it ends the session. The Tauri app has no tray either.
+
+## Related
+
+- [Windows app messaging](windows-app-messaging.md)
+- [Windows app network, storage and security](windows-app-network-and-security.md)
+- [Side-by-side comparison](architecture-comparison.md)
+- [Architecture of Passbolt Desktop](../architecture/README.md)

@@ -76,3 +76,9 @@ All were added to the Windows app after the fork, while aligning with extension 
 | `Rendered/src/components/HandleSessionExpired.js`, `NotifyExpiredSession.js` | Desktop session-expired dialog whose sign-in button sends `passbolt.tab.reload` | `PB-53786` |
 
 **Verdict: Regressed** until ported. They fix real behaviours (session expiry redirection, grid columns, theme persistence) and come with the topics listed in [IPC and topics compared](ipc-and-topics-compared.md).
+
+## Related
+
+- [IPC and topics compared](ipc-and-topics-compared.md)
+- [Porting map](porting-map.md)
+- [Webviews of Passbolt Desktop](../webviews/README.md)

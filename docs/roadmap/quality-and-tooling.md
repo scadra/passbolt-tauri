@@ -38,3 +38,12 @@ CI runs the Rust or JavaScript tests, the linters or the audits.
 | `NavigationState.isolation_schema` | Written at startup, never read. | Proposed |
 | A capability for a window that does not exist | `capabilities/rendered-webview.json` lists a `main` window. | Proposed |
 | `debug_ping` | The only Tauri command; the isolation hook refuses every `invoke`, so no webview can call it. | Proposed |
+
+## Dependencies
+
+| Item | Where | Status |
+|---|---|---|
+| Declared but never imported | `build`, `run`, `npm`, `formdata-node` and `setimmediate` in the Background webview. | Proposed |
+| Imported but not declared | `uuid` and `node-fetch` in the Background webview: they work only as transitive dependencies. | Proposed |
+| Tauri versions out of step | The root lockfile pins `@tauri-apps/api` 2.5.0 while the `tauri` crate is 2.10.3; the CLI may refuse the mismatch. | Proposed |
+| A stale lockfile-lint option | The Background's `--allowed-urls` value is not a URL. | Proposed |

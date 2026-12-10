@@ -38,3 +38,24 @@ the API through the SDK's public request method.
 | MFA: detect and report the required providers, without Yubikey or Duo interaction. | The registry, controllers, styleguide DTOs, storage mirror, progress, dialogs. |
 | Crypto off the executor thread, zeroized outputs, batch decryption without the `native` feature. | Theme, locale, security token, grid settings, the desktop RBAC overrides. |
 | KDBX, moved out of the CLI into a shared crate. | Clipboard, downloads, export to a file, avatar; REST endpoints without crypto that only the UI needs. |
+
+## The gaps, in order of need
+
+1. **Session**: `PassboltSdk::login` is the only constructor and there is no lock. Add an
+   unauthenticated client (server key check, organization settings), `lock()`, and a passphrase
+   given per operation or by a provider.
+2. **MFA**: without an `MfaProvider`, the SDK already returns `AuthError::MfaRequired` or
+   `MfaUnsupported { providers }`. One error carrying the list of providers would be simpler.
+3. **Raw requests**: `get` and `post` are `pub(crate)`. Expose an authenticated request method for
+   the endpoints the SDK does not model yet.
+4. **Features**: `decrypt_secret_texts_batch` sits behind `native` (reqwest and a full tokio).
+   Decouple batch decryption from reqwest so the worker builds without a network stack.
+5. **Blocking crypto**: rPGP runs synchronously inside the future. Move RSA and S2K work to a
+   thread pool.
+6. **Zeroization**: decrypted secrets come out as plain `String`. Offer `Zeroizing` or
+   `SecretString` variants.
+7. **Missing endpoints**: account kit import and check, key info and passphrase check, RBAC and
+   roles, account settings, user passphrase policies, MFA settings, action logs, secret history,
+   missing metadata private keys, key passphrase rotation, account recovery, avatar, resend
+   invitation, export policies.
+8. **KDBX**: move `crates/passbolt-cli/src/keepass/` into the SDK or a shared crate.

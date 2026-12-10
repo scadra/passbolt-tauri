@@ -74,3 +74,10 @@ flowchart LR
 | Tests | MSTest, 83 C# tests; Jest, 27 test files | Rust, 216 tests; Jest, 22 test files | More native tests; a few Windows JS tests were not ported (see [JavaScript code reused](webview-code-reuse.md)). | **Improved** |
 | Extension version | `passbolt-browser-extension` 5.18 | 5.11.1 | The Windows app kept being aligned with each extension release after the fork. | **Regressed** (to align) |
 | System tray | None | None | Neither app has one. | **Changed** (none in either) |
+
+## Related
+
+- [What improved, what regressed](improvements-and-regressions.md)
+- [Security model compared](security-compared.md)
+- [Storage, credentials and network compared](storage-credentials-network-compared.md)
+- [Architecture of Passbolt Desktop](../architecture/README.md)

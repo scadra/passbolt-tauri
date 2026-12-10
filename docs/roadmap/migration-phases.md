@@ -130,3 +130,9 @@ timeout per request.
 - **Fuzzing** with `cargo fuzz`: the frame decoder and the request of each controller.
 - **End to end** against a local Passbolt Pro API: import, sign in with and without MFA, list,
   decrypt, create, share, update a group, export, log out, on a v4 and a v5 account.
+
+## Related
+
+- [Rust worker](rust-worker.md)
+- [passbolt-sdk work](passbolt-sdk.md)
+- [Security hardening](security-hardening.md)

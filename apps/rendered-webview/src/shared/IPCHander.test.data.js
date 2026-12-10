@@ -28,8 +28,8 @@ export const errorTopic = {
   message: 'error message'
 };
 
-export function buildMessage(topic, requestId) {
-  const data = Object.assign({}, topic);
-  data.requestId = requestId;
-  return {data};
+export function buildMessage(topicData, messageRequestId) {
+  const payload = Object.assign({}, topicData);
+  payload.requestId = messageRequestId;
+  return {payload};
 }

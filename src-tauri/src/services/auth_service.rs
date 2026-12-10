@@ -3,7 +3,7 @@
 //! Centralizes passphrase caching, cookie injection, mode transitions,
 //! and webview navigation that were previously scattered across handlers.
 
-use log::{debug, info};
+use log::{debug, info, warn};
 use tauri::{AppHandle, Manager};
 
 use crate::config;
@@ -39,6 +39,18 @@ pub fn require_mfa(app: &AppHandle, state: &AppState, request: &MfaRequest) {
     // The server accepted the key and the passphrase: only the second factor is left.
     mark_signed_in(state);
 
+    // Hide the tray popup if it was the entry point of the login. The popup
+    // can't host the MFA UI (rendered in the main webview at the server's
+    // MFA page), so the user has nothing to do in it. The JS-side
+    // `mfaRequiredCallback` is supposed to close it but the chain races with
+    // the rendered navigation we trigger below and observably leaves the
+    // popup stuck on the login screen — close it from here, idempotent.
+    if let Some(tray_window) = app.get_webview_window(config::TRAY_WEBVIEW_LABEL) {
+        if let Err(error) = tray_window.hide() {
+            warn!("[AuthService] failed to hide tray popup on MFA: {}", error);
+        }
+    }
+
     // Cache passphrase for later workspace transition
     if let Some(ref passphrase) = request.passphrase {
         state.auth.set_passphrase(passphrase.as_str().to_owned());
@@ -56,7 +68,7 @@ pub fn require_mfa(app: &AppHandle, state: &AppState, request: &MfaRequest) {
         }
     }
 
-    // AllowMfaUrls equivalent — enable MFA URL allowlist in navigation guard
+    // Enable MFA URL allowlist in navigation guard
     state.navigation.set_mfa_active(true);
 
     // Navigate Rendered WebView to the server's MFA verification page
@@ -72,7 +84,6 @@ pub fn require_mfa(app: &AppHandle, state: &AppState, request: &MfaRequest) {
 /// static identity data needed by the auth screen.
 pub fn logout(app: &AppHandle, state: &AppState) {
     info!("[AuthService] Logout — redirecting to auth");
-    state.cookies.clear();
     redirect_to_auth(app, state);
 }
 
@@ -83,9 +94,7 @@ pub fn after_logout(state: &AppState) {
     state.navigation.set_mode(AppMode::Auth);
 }
 
-/// Deliver the account kit (metadata + secret) to the Background webview.
-///
-/// Uses the credential cache first, falling back to the OS keyring.
+/// Send cached or keyring-loaded account credentials to Background.
 pub fn send_account_kit(app: &AppHandle, state: &AppState) {
     let metadata = state.credentials.get_metadata()
         .or_else(|| {
@@ -116,7 +125,7 @@ pub fn send_account_kit(app: &AppHandle, state: &AppState) {
         let mut msg = IpcMessage::new(config::ACCOUNT_SET_CURRENT, Some(account_kit));
         msg.request_id = Some(request_id.clone());
 
-        state.ipc.add_request_id(&request_id);
+        state.ipc.add_request_id(&request_id, crate::state::ipc_state::WebviewOrigin::Rendered);
 
         handlers::forward_to_background(app, &msg);
         debug!("[AuthService] Account kit sent (requestId: {})", request_id);
@@ -138,6 +147,54 @@ pub fn redirect_to_workspace(app: &AppHandle, state: &AppState) {
         &AppMode::Workspace,
     );
     handlers::navigate_webview(app, config::BACKGROUND_WEBVIEW_LABEL, &url);
+
+    // Tray popup uses the same bundle in all modes (`ExtQuickAccess` handles
+    // both authenticated and unauthenticated states), but its React state is
+    // frozen at mount time — `getBootstrapRoute` is called once and only
+    // routes to login if `isAuthenticated` was false then. Reload the popup
+    // webview so it remounts, re-checks auth status, and routes to the home
+    // screen now that BG will be in workspace mode.
+    let tray_url = build_webview_url(
+        "rendered-webview",
+        &state.navigation.get_tray_uuid(),
+        &AppMode::Tray,
+    );
+    handlers::navigate_webview(app, config::TRAY_WEBVIEW_LABEL, &tray_url);
+}
+
+/// Handle session expiry (API redirected to `/auth/login`).
+pub fn handle_session_expiry(app: &AppHandle, state: &AppState) {
+    info!("[AuthService] Session expired (detected by navigation guard)");
+    logout(app, state);
+}
+
+/// Handle MFA completion detected by a navigation guard or page load event.
+///
+/// Disables the MFA URL allowlist, navigates Background to workspace, and
+/// extracts MFA cookies from the webview off the main thread.
+pub fn handle_mfa_completed(app: &AppHandle, state: &AppState) {
+    state.navigation.set_mfa_active(false);
+
+    // Extract cookies, then navigate Background to workspace. Rendered navigation
+    // is handled by deliver_cached_passphrase() when Background signals ready.
+    let app_handle = app.clone();
+    let cookie_state = state.cookies.clone();
+    let trusted_domain = state.navigation.get_trusted_domain();
+
+    // Navigate Background to workspace
+    redirect_to_workspace(app, state);
+
+    // Extract MFA cookies off the main thread (cookies_for_url deadlocks on
+    // Windows main thread).
+    tauri::async_runtime::spawn(async move {
+        if let Some(webview) = app_handle.get_webview_window(config::RENDERED_WEBVIEW_LABEL) {
+            if let Some(domain) = &trusted_domain {
+                crate::services::cookie_service::extract_cookies_from_webview(
+                    &webview, &cookie_state, domain,
+                );
+            }
+        }
+    });
 }
 
 /// Navigate both webviews to auth mode.
@@ -145,10 +202,7 @@ pub fn redirect_to_auth(app: &AppHandle, state: &AppState) {
     crate::services::navigation_service::navigate_both_webviews(app, state, AppMode::Auth);
 }
 
-/// Navigate Rendered to the current mode URL.
-///
-/// Spawned async to avoid blocking the IPC thread while the main thread
-/// processes pending evaluateJavaScript calls from Background.
+/// Navigate Rendered to the current mode URL (async to avoid blocking IPC thread).
 pub fn navigate_rendered(app: &AppHandle, state: &AppState) {
     eprintln!("[MFA_PERF] navigate_rendered — dispatching");
     let mode = state.navigation.get_mode();
@@ -163,10 +217,7 @@ pub fn navigate_rendered(app: &AppHandle, state: &AppState) {
     });
 }
 
-/// Deliver cached passphrase to Background webview during mode transition.
-///
-/// Called from the bilateral ready handshake when Background has booted
-/// in workspace mode and a passphrase was cached during login/MFA.
+/// Deliver cached passphrase to Background (login/MFA -> workspace transition).
 pub fn deliver_cached_passphrase(app: &AppHandle, state: &AppState) {
     if let Some(passphrase) = state.auth.take_passphrase() {
         eprintln!("[MFA_PERF] deliver_cached_passphrase — sending passphrase + navigating Rendered");

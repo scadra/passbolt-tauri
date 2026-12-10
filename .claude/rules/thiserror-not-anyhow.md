@@ -1,0 +1,1 @@
+Add new error variants to `AppError` in `src-tauri/src/error.rs` with `thiserror`. Do not introduce `anyhow`. For new external error types, add a `#[from]` conversion so `?` keeps working. `AppError` is the project's single error contract for IPC and Tauri commands.

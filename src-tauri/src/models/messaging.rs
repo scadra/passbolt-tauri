@@ -37,7 +37,9 @@ impl Default for AllowedTopics {
             permission_topics::PermissionTopics::values(),
             powned_password_topics::PownedPasswordTopics::values(),
             progress_topics::ProgressTopics::values(),
+            quickaccess_topics::QuickAccessTopics::values(),
             rbac_topics::RbacTopics::values(),
+            remember_me_topics::RememberMeTopics::values(),
             resource_topics::ResourceTopics::values(),
             resource_type_topics::ResourceTypeTopics::values(),
             role_topics::RoleTopics::values(),
@@ -45,8 +47,10 @@ impl Default for AllowedTopics {
             secret_topics::SecretTopics::values(),
             settings_topics::SettingTopics::values(),
             share_topics::ShareTopics::values(),
+            sso_topics::SsoTopics::values(),
             tag_topics::TagTopics::values(),
             theme_topics::ThemeTopics::values(),
+            tray_topics::TrayTopics::values(),
             user_topics::UserTopics::values(),
         ];
 

@@ -1,53 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="jest tests" tests="21" failures="0" errors="0" time="15.746">
-  <testsuite name="Alarm Polyfill class" errors="0" failures="0" skipped="0" timestamp="2026-04-21T07:32:51" time="1.969" tests="8">
-    <testcase classname="Alarm Polyfill class ::create should create an alarm with delayInMinutes option" name="Alarm Polyfill class ::create should create an alarm with delayInMinutes option" time="0.02">
+<testsuites name="jest tests" tests="14" failures="0" errors="0" time="5.274">
+  <testsuite name="IPCHandler" errors="0" failures="0" skipped="0" timestamp="2026-05-07T11:38:51" time="2.414" tests="14">
+    <testcase classname="IPCHandler IPCHandler:on should add a listener when on is called" name="IPCHandler IPCHandler:on should add a listener when on is called" time="0.002">
     </testcase>
-    <testcase classname="Alarm Polyfill class ::create should create an alarm with when option" name="Alarm Polyfill class ::create should create an alarm with when option" time="0">
+    <testcase classname="IPCHandler IPCHandler:once should add a listener that only triggers once when once is called" name="IPCHandler IPCHandler:once should add a listener that only triggers once when once is called" time="0.001">
     </testcase>
-    <testcase classname="Alarm Polyfill class ::get should retrieve an existing alarm" name="Alarm Polyfill class ::get should retrieve an existing alarm" time="0.001">
+    <testcase classname="IPCHandler IPCHandler:emit should emit function sends message via Tauri event system" name="IPCHandler IPCHandler:emit should emit function sends message via Tauri event system" time="0.001">
     </testcase>
-    <testcase classname="Alarm Polyfill class ::get should not retrieve a non existing alarm" name="Alarm Polyfill class ::get should not retrieve a non existing alarm" time="0">
+    <testcase classname="IPCHandler IPCHandler:emit should correctly form ipc for topic and message" name="IPCHandler IPCHandler:emit should correctly form ipc for topic and message" time="0">
     </testcase>
-    <testcase classname="Alarm Polyfill class ::getAll should retrieve all existing alarm" name="Alarm Polyfill class ::getAll should retrieve all existing alarm" time="0">
+    <testcase classname="IPCHandler IPCHandler:emit should pass the raw requestArgs if the first argument is not a string" name="IPCHandler IPCHandler:emit should pass the raw requestArgs if the first argument is not a string" time="0.001">
     </testcase>
-    <testcase classname="Alarm Polyfill class ::getAll should not retrieve a non existing alarm" name="Alarm Polyfill class ::getAll should not retrieve a non existing alarm" time="0.001">
+    <testcase classname="IPCHandler IPCHandler:emit should correctly form ipc for topic and SUCCESS status" name="IPCHandler IPCHandler:emit should correctly form ipc for topic and SUCCESS status" time="0">
     </testcase>
-    <testcase classname="Alarm Polyfill class ::clear should clear an existing alarm" name="Alarm Polyfill class ::clear should clear an existing alarm" time="0">
+    <testcase classname="IPCHandler IPCHandler:request should request function emits request and registers one-time listener for response" name="IPCHandler IPCHandler:request should request function emits request and registers one-time listener for response" time="0.001">
     </testcase>
-    <testcase classname="Alarm Polyfill class ::clearAll should clear all existing alarms" name="Alarm Polyfill class ::clearAll should clear all existing alarms" time="0">
+    <testcase classname="IPCHandler IPCHandler:request should request generates a requestId and adds it to the request parameters" name="IPCHandler IPCHandler:request should request generates a requestId and adds it to the request parameters" time="0">
     </testcase>
-  </testsuite>
-  <testsuite name="AuthImportStorageService" errors="0" failures="0" skipped="0" timestamp="2026-04-21T07:32:51" time="4.817" tests="4">
-    <testcase classname="AuthImportStorageService AuthImportStorageService:set should store the provided authImportEntity" name="AuthImportStorageService AuthImportStorageService:set should store the provided authImportEntity" time="0.023">
+    <testcase classname="IPCHandler IPCHandler:request should request resolve in case of status is success" name="IPCHandler IPCHandler:request should request resolve in case of status is success" time="0.03">
     </testcase>
-    <testcase classname="AuthImportStorageService AuthImportStorageService:get should return the stored authImportEntity" name="AuthImportStorageService AuthImportStorageService:get should return the stored authImportEntity" time="0">
+    <testcase classname="IPCHandler IPCHandler:request should request reject in case of status is error" name="IPCHandler IPCHandler:request should request reject in case of status is error" time="0.002">
     </testcase>
-    <testcase classname="AuthImportStorageService AuthImportStorageService:get should return null if no authImportEntity is set" name="AuthImportStorageService AuthImportStorageService:get should return null if no authImportEntity is set" time="0.001">
+    <testcase classname="IPCHandler IPCHandler:initListener should register a Tauri event listener for background-ipc-forward" name="IPCHandler IPCHandler:initListener should register a Tauri event listener for background-ipc-forward" time="0">
     </testcase>
-    <testcase classname="AuthImportStorageService AuthImportStorageService:flush should clear the stored authImportEntity" name="AuthImportStorageService AuthImportStorageService:flush should clear the stored authImportEntity" time="0">
+    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with status and message when both requestId and status are present" name="IPCHandler IPCHandler:_onMessage _onMessage triggers registered callbacks with status and message when both requestId and status are present" time="0">
     </testcase>
-  </testsuite>
-  <testsuite name="LoginUserService" errors="0" failures="0" skipped="0" timestamp="2026-04-21T07:32:51" time="5.467" tests="7">
-    <testcase classname="LoginUserService checkPassphrase should throw an error if checkPassphrase is called without arguments" name="LoginUserService checkPassphrase should throw an error if checkPassphrase is called without arguments" time="0.03">
+    <testcase classname="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" name="IPCHandler IPCHandler:_onMessage _onMessage removes once listener after first trigger" time="0">
     </testcase>
-    <testcase classname="LoginUserService checkPassphrase should throw an error if checkPassphrase is called with non-string argument" name="LoginUserService checkPassphrase should throw an error if checkPassphrase is called with non-string argument" time="0">
-    </testcase>
-    <testcase classname="LoginUserService checkPassphrase should call CheckPassphraseService.checkPassphrase with correct arguments" name="LoginUserService checkPassphrase should call CheckPassphraseService.checkPassphrase with correct arguments" time="0">
-    </testcase>
-    <testcase classname="LoginUserService login should call authVerifyLoginChallengeService.verifyAndValidateLoginChallenge with correct arguments" name="LoginUserService login should call authVerifyLoginChallengeService.verifyAndValidateLoginChallenge with correct arguments" time="0.001">
-    </testcase>
-    <testcase classname="LoginUserService login should handle general error correctly" name="LoginUserService login should handle general error correctly" time="0.001">
-    </testcase>
-    <testcase classname="LoginUserService isMfaRequired should call AuthenticationStatusService and return false when mfa is not required" name="LoginUserService isMfaRequired should call AuthenticationStatusService and return false when mfa is not required" time="0">
-    </testcase>
-    <testcase classname="LoginUserService isMfaRequired should return the provider if mfa is required" name="LoginUserService isMfaRequired should return the provider if mfa is required" time="0.001">
-    </testcase>
-  </testsuite>
-  <testsuite name="AuthVerifyServerKeyDesktopController.test" errors="0" failures="0" skipped="0" timestamp="2026-04-21T07:32:51" time="10.262" tests="2">
-    <testcase classname="AuthVerifyServerKeyDesktopController.test ExportResourcesFileDesktopController:exec Should call authVerifyServerKeyController from bext" name="AuthVerifyServerKeyDesktopController.test ExportResourcesFileDesktopController:exec Should call authVerifyServerKeyController from bext" time="0.02">
-    </testcase>
-    <testcase classname="AuthVerifyServerKeyDesktopController.test ExportResourcesFileDesktopController:exec Should logout the user and retry" name="AuthVerifyServerKeyDesktopController.test ExportResourcesFileDesktopController:exec Should logout the user and retry" time="0">
+    <testcase classname="IPCHandler IPCHandler:_addListener _addListener adds listener object to listeners" name="IPCHandler IPCHandler:_addListener _addListener adds listener object to listeners" time="0.001">
     </testcase>
   </testsuite>
 </testsuites>

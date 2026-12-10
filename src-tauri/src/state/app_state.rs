@@ -39,5 +39,6 @@ impl AppState {
     pub fn reset_for_navigation(&self) {
         self.navigation.reset_ready_flags();
         self.ipc.clear_pending_messages();
+        self.ipc.clear_pending_messages_tray();
     }
 }

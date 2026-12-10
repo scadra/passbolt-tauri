@@ -1,21 +1,21 @@
 use passbolt::config;
 
-/// Each webview gets a unique origin: `passbolt://<uuid>.passbolt.local`.
-/// An attacker could try to craft a domain that ends with `.passbolt.local`
-/// but isn't a legitimate UUID origin — ex. `evil.passbolt.local.attacker.com`
-/// or the bare suffix `passbolt.local` without a UUID prefix.
+/// Each webview gets a unique origin: `passbolt://<uuid>.passbolt.localhost`.
+/// An attacker could try to craft a domain that ends with `.passbolt.localhost`
+/// but isn't a legitimate UUID origin — ex. `evil.passbolt.localhost.attacker.com`
+/// or the bare suffix `passbolt.localhost` without a UUID prefix.
 ///
 /// This test verifies that the domain validation logic rejects:
 /// - Foreign domains (`evil.com`)
-/// - The bare suffix without a UUID (`passbolt.local`, `.passbolt.local`)
+/// - The bare suffix without a UUID (`passbolt.localhost`, `.passbolt.localhost`)
 /// - Domains where the suffix appears in the middle, not at the end
 #[test]
 fn domain_validation_rejects_invalid_domains() {
     let invalid_hosts = vec![
         "evil.com",
-        "passbolt.local",
-        ".passbolt.local",
-        "evil.passbolt.local.attacker.com",
+        "passbolt.localhost",
+        ".passbolt.localhost",
+        "evil.passbolt.localhost.attacker.com",
     ];
 
     for host in invalid_hosts {
@@ -28,11 +28,11 @@ fn domain_validation_rejects_invalid_domains() {
 }
 
 /// A valid virtual host has a UUID prefix followed by the domain suffix.
-/// Example: `abc123.passbolt.local` — ends with `.passbolt.local` and
+/// Example: `abc123.passbolt.localhost` — ends with `.passbolt.localhost` and
 /// has content before the suffix.
 #[test]
 fn valid_domain_is_accepted() {
-    let valid_host = "abc123.passbolt.local";
+    let valid_host = "abc123.passbolt.localhost";
     assert!(valid_host.ends_with(config::DOMAIN_SUFFIX));
 }
 

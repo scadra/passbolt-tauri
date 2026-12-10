@@ -14,9 +14,12 @@
 
 import DesktopAuthenticateController from "../controllers/desktopAuthenticateController";
 import CheckPassphraseController from "passbolt-browser-extension/src/all/background_page/controller/crypto/checkPassphraseController";
-import AuthVerifyServerKeyDesktopController from "../controllers/authVerifyServerKeyDesktopController";
+import {DesktopServerKeyVerifier} from "../controllers/authVerifyServerKeyDesktopController";
 import GetServerKeyController from "passbolt-browser-extension/src/all/background_page/controller/auth/getServerKeyController";
 import ReplaceServerKeyController from "passbolt-browser-extension/src/all/background_page/controller/auth/replaceServerKeyController";
+import AuthCheckStatusController from "passbolt-browser-extension/src/all/background_page/controller/auth/authCheckStatusController";
+import AuthLogoutController from "passbolt-browser-extension/src/all/background_page/controller/auth/authLogoutController";
+import AuthIsMfaRequiredController from "passbolt-browser-extension/src/all/background_page/controller/auth/authIsMfaRequiredController";
 
 const listen = function(worker, apiClientOptions, account) {
   /*
@@ -37,7 +40,8 @@ const listen = function(worker, apiClientOptions, account) {
    * @param requestId {uuid} The request identifier
    */
   worker.port.on('passbolt.auth.verify-server-key', async requestId => {
-    const auth = new AuthVerifyServerKeyDesktopController(worker, requestId, apiClientOptions, account);
+    // The controller of the browser extension, except that an account the server no longer knows is reported instead of looking for a browser tab.
+    const auth = new DesktopServerKeyVerifier(worker, requestId, apiClientOptions, account);
     await auth._exec();
   });
 
@@ -85,6 +89,47 @@ const listen = function(worker, apiClientOptions, account) {
    */
   worker.port.on('passbolt.auth.post-login-redirect', requestId => {
     worker.port.emit(requestId, 'SUCCESS');
+  });
+
+  /*
+   * Check authentication status. Required by the tray quick-access popup
+   * (`ExtQuickAccess.checkAuthStatus`) which boots while the app is still in
+   * Auth mode — it expects this topic to resolve so it can route to its own
+   * login UI when `isAuthenticated === false`.
+   *
+   * @listens passbolt.auth.check-status
+   * @param requestId {uuid} The request identifier
+   */
+  worker.port.on('passbolt.auth.check-status', async requestId => {
+    const controller = new AuthCheckStatusController(worker, requestId);
+    controller._exec();
+  });
+
+  /*
+   * Logout. Mirrors the workspace-mode handler so the tray popup can sign
+   * the user out without needing to wait for a workspace mode transition.
+   *
+   * @listens passbolt.auth.logout
+   * @param requestId {uuid} The request identifier
+   * @param withRedirection {boolean} Whether to redirect after logout
+   */
+  worker.port.on('passbolt.auth.logout', async (requestId, withRedirection) => {
+    const controller = new AuthLogoutController(worker, requestId, apiClientOptions);
+    await controller._exec(withRedirection);
+  });
+
+  /*
+   * Probe whether MFA is required after a successful passphrase login.
+   * `LoginPage.handleLoginSuccess` calls this right after `auth.login` to
+   * decide whether to navigate to `home` or hand off to the main window's
+   * MFA flow via `mfaRequiredCallback`.
+   *
+   * @listens passbolt.auth.is-mfa-required
+   * @param requestId {uuid} The request identifier
+   */
+  worker.port.on('passbolt.auth.is-mfa-required', async requestId => {
+    const controller = new AuthIsMfaRequiredController(worker, requestId);
+    controller._exec();
   });
 };
 

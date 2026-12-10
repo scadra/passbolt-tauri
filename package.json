@@ -14,17 +14,19 @@
     "tauri:dev:debug": "RUST_LOG=debug tauri dev",
     "tauri:dev:trace": "RUST_LOG=trace tauri dev",
     "tauri:dev:release": "tauri dev -- --release",
-    "account:delete:macos": "security delete-generic-password -s com.passbolt.desktop -a account-metadata; security delete-generic-password -s com.passbolt.desktop -a account-secret; echo 'Account deleted from keychain'"
+    "account:delete:macos": "security delete-generic-password -s com.passbolt.desktop -a account-metadata; security delete-generic-password -s com.passbolt.desktop -a account-secret; echo 'Account deleted from keychain'",
+    "prepare": "husky"
   },
   "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
     "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-opener": "^2"
+    "@tauri-apps/plugin-opener": "^2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2",
     "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.3",
-    "@tauri-apps/cli": "^2"
+    "husky": "^9.1.7",
+    "vite": "^6.0.3"
   }
 }

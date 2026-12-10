@@ -26,6 +26,18 @@ window.chrome.webview = {
     if (event === "message") {
       callback()
     }
-  })  
+  })
 }
+
+// Mock Tauri internals for IPCHandler tests
+window.__TAURI_INTERNALS__ = {
+  transformCallback: jest.fn((callback) => {
+    const callbackId = Math.random().toString(36).substring(7);
+    if (callback) {
+      window[`_${callbackId}`] = callback;
+    }
+    return callbackId;
+  }),
+  invoke: jest.fn(),
+};
 

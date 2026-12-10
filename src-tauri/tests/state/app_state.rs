@@ -1,17 +1,18 @@
-use passbolt::state::{AppMode, AppState};
+use passbolt::state::{AppMode, AppState, ClaimedResponse};
+use passbolt::state::ipc_state::WebviewOrigin;
 
 // ── IPC state ───────────────────────────────────────────────────
 
 /// A requestId is consumed on first `proceed_request_id` (one-shot).
-/// A second call with the same ID returns false — this prevents
+/// A second call with the same ID returns None — this prevents
 /// response replay attacks.
 #[test]
 fn request_id_is_consumed_on_first_use() {
     let state = AppState::new();
 
-    state.ipc.add_request_id("valid-request");
-    assert!(state.ipc.proceed_request_id("valid-request"));
-    assert!(!state.ipc.proceed_request_id("valid-request"));
+    state.ipc.add_request_id("valid-request", WebviewOrigin::Rendered);
+    assert_eq!(state.ipc.proceed_request_id("valid-request"), Some(WebviewOrigin::Rendered));
+    assert_eq!(state.ipc.proceed_request_id("valid-request"), None);
 }
 
 /// Pending requests map a requestId to its original topic.
@@ -152,7 +153,7 @@ fn import_pending_lifecycle() {
 #[test]
 fn response_is_claimed_once_with_its_original_topic() {
     let state = AppState::new();
-    state.ipc.add_request_id("request-rbac");
+    state.ipc.add_request_id("request-rbac", WebviewOrigin::Rendered);
     state.ipc.add_pending_request("request-rbac", "passbolt.rbacs.find-me");
 
     let claimed = state.ipc.claim_response("request-rbac");
@@ -170,11 +171,14 @@ fn response_is_claimed_once_with_its_original_topic() {
 #[test]
 fn response_without_post_processing_is_claimed() {
     let state = AppState::new();
-    state.ipc.add_request_id("request-plain");
+    state.ipc.add_request_id("request-plain", WebviewOrigin::Tray);
 
     let claimed = state.ipc.claim_response("request-plain");
 
-    assert_eq!(claimed.map(|response| response.original_topic), Some(None));
+    assert_eq!(
+        claimed,
+        Some(ClaimedResponse { origin: WebviewOrigin::Tray, original_topic: None })
+    );
 }
 
 /// Nobody is waiting for a response to an unknown request.
@@ -201,7 +205,7 @@ fn background_request_is_answered_once() {
 #[test]
 fn request_directions_are_kept_apart() {
     let state = AppState::new();
-    state.ipc.add_request_id("from-rendered");
+    state.ipc.add_request_id("from-rendered", WebviewOrigin::Rendered);
     state.ipc.add_background_request_id("from-background");
 
     assert!(!state.ipc.proceed_background_request_id("from-rendered"));

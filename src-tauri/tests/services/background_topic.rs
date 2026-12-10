@@ -1,5 +1,6 @@
 use passbolt::models::ipc_message::IpcMessage;
 use passbolt::state::{AppMode, AppState};
+use passbolt::state::ipc_state::WebviewOrigin;
 
 // ── Ready handshake ─────────────────────────────────────────────
 
@@ -131,10 +132,10 @@ fn logout_resets_state_and_switches_to_auth() {
 fn response_forward_consumes_request_id() {
     let state = AppState::new();
 
-    state.ipc.add_request_id("req-abc");
+    state.ipc.add_request_id("req-abc", WebviewOrigin::Rendered);
 
-    assert!(state.ipc.proceed_request_id("req-abc"));
-    assert!(!state.ipc.proceed_request_id("req-abc"));
+    assert_eq!(state.ipc.proceed_request_id("req-abc"), Some(WebviewOrigin::Rendered));
+    assert_eq!(state.ipc.proceed_request_id("req-abc"), None);
 }
 
 /// When a response matches a pending_request (e.g. RBAC), the
@@ -143,10 +144,10 @@ fn response_forward_consumes_request_id() {
 fn response_forward_with_rbac_interception() {
     let state = AppState::new();
 
-    state.ipc.add_request_id("req-rbac");
+    state.ipc.add_request_id("req-rbac", WebviewOrigin::Rendered);
     state.ipc.add_pending_request("req-rbac", "passbolt.rbacs.find-me");
 
-    assert!(state.ipc.proceed_request_id("req-rbac"));
+    assert_eq!(state.ipc.proceed_request_id("req-rbac"), Some(WebviewOrigin::Rendered));
     let original_topic = state.ipc.get_pending_request("req-rbac");
     assert_eq!(original_topic, Some("passbolt.rbacs.find-me".to_string()));
 

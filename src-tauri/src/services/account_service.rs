@@ -50,17 +50,17 @@ pub fn save_account(
     state.credentials.set_metadata(metadata.clone());
     state.credentials.set_secret(secret.clone());
     state.navigation.set_trusted_domain(metadata.domain.clone());
+    state.cookies.clear();
     state.navigation.set_mode(AppMode::Auth);
     state.navigation.set_import_pending(true);
 
     // Store the requestId from the payload — will be resolved
-    // when Background auth boots (pendingRequestId pattern from WinUI 3)
+    // when Background auth boots.
     if let Some(request_id) = payload.get("requestId").and_then(|value| value.as_str()) {
         state.ipc.add_pending_request(request_id, config::SAVE_ACCOUNT);
     }
 
-    // Navigate BOTH webviews to auth with the new trusted domain.
-    // Like UWP: Import → Auth reloads both webviews with the API domain.
+    // Navigate both webviews to auth with the new trusted domain.
     let bg_url = build_webview_url(
         "background-webview",
         &state.navigation.get_background_uuid(),

@@ -31,7 +31,7 @@ describe('DesktopSetAccountController', () => {
     enableFetchMocks();
     worker = {port: new IPCHandler()};
     jest.spyOn(AuthModel.prototype, 'logout').mockResolvedValue();
-    desktopSetAccountController = new DesktopSetAccountController(worker, requestId, JSON.stringify(accountKit));
+    desktopSetAccountController = new DesktopSetAccountController(worker, requestId, accountKit);
   });
   describe('DesktopSetAccountController', () => {
     describe('DesktopSetAccountController:_exec', () => {
@@ -64,10 +64,10 @@ describe('DesktopSetAccountController', () => {
       it('Should init storage with the account kit', async() => {
         expect.assertions(2);
         jest.spyOn(LocalStorage, "init");
-        localStorage.removeItem("_passbolt_data");
 
         await desktopSetAccountController.exec();
-        const passboltData = JSON.parse(localStorage.getItem("_passbolt_data"));
+        const storageResult = await window.chrome.storage.local.get("_passbolt_data");
+        const passboltData = storageResult._passbolt_data;
 
         expect(passboltData.config['user.settings.trustedDomain']).toEqual(defaultAccountDto().domain);
         expect(LocalStorage.init).toHaveBeenCalled();
@@ -95,7 +95,8 @@ describe('DesktopSetAccountController', () => {
         expect.assertions(1);
 
         await desktopSetAccountController.exec();
-        const passboltData = JSON.parse(localStorage.getItem("_passbolt_data"));
+        const storageResult = await window.chrome.storage.local.get("_passbolt_data");
+        const passboltData = storageResult._passbolt_data;
 
         expect(passboltData.config['user.settings.locale']).toEqual("fr-FR");
       });
@@ -104,7 +105,8 @@ describe('DesktopSetAccountController', () => {
         expect.assertions(1);
 
         await desktopSetAccountController.exec();
-        const passboltData = JSON.parse(localStorage.getItem("_passbolt_data"));
+        const storageResult = await window.chrome.storage.local.get("_passbolt_data");
+        const passboltData = storageResult._passbolt_data;
 
         expect(passboltData.config['user.settings.theme']).toEqual("solarized_light");
       });

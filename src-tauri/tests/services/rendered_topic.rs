@@ -64,11 +64,11 @@ fn valid_request_id_is_registered_in_whitelist() {
 
     if let Some(ref id) = ipc.request_id {
         if is_valid_uuid(id) {
-            state.ipc.add_request_id(id);
+            state.ipc.add_request_id(id, passbolt::state::ipc_state::WebviewOrigin::Rendered);
         }
     }
 
-    assert!(state.ipc.proceed_request_id("8a7d7f1b-9e32-4d5c-8d21-3b6c9a2f1a55"));
+    assert!(state.ipc.proceed_request_id("8a7d7f1b-9e32-4d5c-8d21-3b6c9a2f1a55").is_some());
 }
 
 /// An invalid UUID in the requestId field must NOT be registered.
@@ -87,11 +87,11 @@ fn invalid_request_id_is_not_registered() {
 
     if let Some(ref id) = ipc.request_id {
         if is_valid_uuid(id) {
-            state.ipc.add_request_id(id);
+            state.ipc.add_request_id(id, passbolt::state::ipc_state::WebviewOrigin::Rendered);
         }
     }
 
-    assert!(!state.ipc.proceed_request_id("invalid-uuid"));
+    assert!(state.ipc.proceed_request_id("invalid-uuid").is_none());
 }
 
 // ── RENDERED_READY ──────────────────────────────────────────────
@@ -153,10 +153,10 @@ fn request_response_lifecycle_is_one_shot() {
     let state = AppState::new();
 
     let request_id = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-    state.ipc.add_request_id(request_id);
+    state.ipc.add_request_id(request_id, passbolt::state::ipc_state::WebviewOrigin::Rendered);
 
-    assert!(state.ipc.proceed_request_id(request_id));
-    assert!(!state.ipc.proceed_request_id(request_id));
+    assert!(state.ipc.proceed_request_id(request_id).is_some());
+    assert!(state.ipc.proceed_request_id(request_id).is_none());
 }
 
 /// Full RBAC interception lifecycle:
@@ -169,10 +169,10 @@ fn rbac_intercept_lifecycle() {
 
     let request_id = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
-    state.ipc.add_request_id(request_id);
+    state.ipc.add_request_id(request_id, passbolt::state::ipc_state::WebviewOrigin::Rendered);
     state.ipc.add_pending_request(request_id, "passbolt.rbacs.find-me");
 
-    assert!(state.ipc.proceed_request_id(request_id));
+    assert!(state.ipc.proceed_request_id(request_id).is_some());
 
     let original = state.ipc.get_pending_request(request_id);
     assert_eq!(original, Some("passbolt.rbacs.find-me".to_string()));

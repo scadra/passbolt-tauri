@@ -17,7 +17,7 @@ fn blocks_external_url_when_mfa_inactive() {
     let state = state_with_domain();
     assert!(!state.navigation.is_mfa_active());
 
-    let url: tauri::Url = "https://evil.com".parse().unwrap();
+    let _evil_url: tauri::Url = "https://evil.com".parse().unwrap();
     // Can't call rendered_navigation_starting without AppHandle,
     // so test the allow function logic via state directly.
     assert!(!state.navigation.is_mfa_active());

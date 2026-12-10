@@ -12,8 +12,9 @@
  * @since         0.0.1
  */
 
-import { listen, emit as tauriEmit } from '@tauri-apps/api/event';
-import { v4 as uuidv4 } from "uuid";
+import {listen, emit as tauriEmit} from '@tauri-apps/api/event';
+import {v4 as uuidv4} from "uuid";
+import Logger from './Logger';
 
 let _instance = null;
 
@@ -62,14 +63,16 @@ class IPCHandler {
   }
 
   async initListener() {
-    const unlisten = await listen('background-ipc-forward', (event) => {
+    const unlisten = await listen('background-ipc-forward', event => {
       this._onMessage(event);
     });
     this._globalUnlisten = unlisten;
 
-    // Clean up the Tauri event listener on page unload (mode transitions).
-    // Without this, the old listener leaks when the page reloads for
-    // import→auth→workspace transitions, causing duplicate handlers.
+    /*
+     * Clean up the Tauri event listener on page unload (mode transitions).
+     * Without this, the old listener leaks when the page reloads for
+     * import→auth→workspace transitions, causing duplicate handlers.
+     */
     window.addEventListener('beforeunload', () => {
       this.destroy();
     });
@@ -178,9 +181,16 @@ class IPCHandler {
       ipc = requestArgs[0];
     }
 
-    // Flush pending storage updates before sending responses.
-    // The storage polyfill debounces writes (50ms), but the response must
-    // arrive AFTER the storage sync so Rendered has up-to-date data.
+    if (!ipc) {
+      Logger.warn("[IPCHandler]", "emit() called with invalid args, dropping:", requestArgs);
+      return;
+    }
+
+    /*
+     * Flush pending storage updates before sending responses.
+     * The storage polyfill debounces writes (50ms), but the response must
+     * arrive AFTER the storage sync so Rendered has up-to-date data.
+     */
     if (ipc.status) {
       await window.chrome?.storage?.local?._flush?.();
     }
@@ -225,15 +235,6 @@ class IPCHandler {
 
       this.emit.apply(this, requestArgs);
     });
-  }
-
-  destroy() {
-    if (this._globalUnlisten) {
-      this._globalUnlisten();
-    }
-    this._eventListeners.forEach(unlisten => unlisten());
-    this._eventListeners.clear();
-    this._listeners = {};
   }
 }
 

@@ -50,18 +50,6 @@ class DesktopSetAccountController {
    * @return {Promise<void>}
    */
   async exec() {
-    await this.initAccount();
-    //Call the main process
-    this.worker.port.emit(BACKGROUND_READY);
-  }
-
-  /**
-   * Store the account kit as the current account: local storage, then
-   * configuration, theme and locale. Does not announce that the background
-   * is ready, so that a caller with more to set up can do it once done.
-   * @return {Promise<void>}
-   */
-  async initAccount() {
     const accountDto = new AccountEntity({...this.accountKit.accountMetaData, ...this.accountKit.accountSecret});
     this.initPassboltDataLocalStorageService = new InitPassboltDataLocalStorageService();
     await this.initPassboltDataLocalStorageService.initPassboltData(accountDto);
@@ -72,6 +60,8 @@ class DesktopSetAccountController {
     if (this.accountKit.accountMetaData?.locale) {
       Config.write('user.settings.locale', this.accountKit.accountMetaData.locale);
     }
+    //Call the main process
+    this.worker.port.emit(BACKGROUND_READY);
   }
 }
 

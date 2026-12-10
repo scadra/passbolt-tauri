@@ -1,0 +1,1 @@
+Use `Arc<RwLock<T>>` over `Arc<Mutex<T>>` in `src-tauri/`, via the poison-free wrappers in `src-tauri/src/utils/sync.rs` (never `std::sync` directly). Keep `Mutex` only for write-only fields like `pending_messages`. If a function reads then writes the same lock, drop the read guard before taking the write guard — `RwLock` has no upgrade path.

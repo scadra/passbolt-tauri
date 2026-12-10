@@ -32,7 +32,8 @@ describe('ExportResourcesFileService', () => {
   let exportResourcesFileService, exportEntity;
 
   beforeEach(async() => {
-    exportResourcesFileService = new ExportResourcesFileService(null, defaultApiClientOptions(), new AccountEntity(accountDto));
+    const mockWorker = {port: {emit: jest.fn(), on: jest.fn(), request: jest.fn()}};
+    exportResourcesFileService = new ExportResourcesFileService(mockWorker, defaultApiClientOptions(), new AccountEntity(accountDto));
     exportEntity = new ExportResourcesFileEntity(resourceToExport);
     jest.spyOn(User, "getInstance").mockImplementation(() => ({get: () => ({id: 1})}));
     jest.spyOn(exportResourcesFileService.progressService, "start").mockImplementation(() => {});
@@ -72,7 +73,10 @@ describe('ExportResourcesFileService', () => {
       await exportResourcesFileService.generateBlob(exportEntity);
 
       expect(FileService.blobToDataURL).toHaveBeenCalled();
-      expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(`{\"topic\":\"${DOWNLOAD_FILE}\",\"message\":{\"filename\":\"${filename}\"}}`);
+      expect(exportResourcesFileService.worker.port.emit).toHaveBeenCalledWith(
+        DOWNLOAD_FILE,
+        expect.objectContaining({filename})
+      );
     });
   });
 });

@@ -18,6 +18,8 @@ import IPCHandler from './shared/IPCHandler';
 import BuildApiClientOptionsService from 'passbolt-browser-extension/src/all/background_page/service/account/buildApiClientOptionsService';
 import {OrganizationSettingsEvents} from 'passbolt-browser-extension/src/all/background_page/event/organizationSettingsEvents';
 import {ConfigEvents} from 'passbolt-browser-extension/src/all/background_page/event/configEvents';
+import {AccountEvents} from 'passbolt-browser-extension/src/all/background_page/event/accountEvents';
+import {RememberMeEvents} from 'passbolt-browser-extension/src/all/background_page/event/rememberMeEvents';
 import {LocaleEvents} from './events/localeEvents';
 import {DesktopEvents} from './events/desktopEvents';
 import DesktopSetAccountController from './controllers/desktopSetAccountController';
@@ -53,9 +55,9 @@ export default class MainAuth {
           entriesToKeep[key] = localStorage.getItem(key);
         }
       }
-      
+
       localStorage.clear();
-      
+
       for (const [key, value] of Object.entries(entriesToKeep)) {
         localStorage.setItem(key, value);
       }
@@ -72,10 +74,31 @@ export default class MainAuth {
     const account = await GetLegacyAccountService.get();
     const apiClientOptions = await BuildApiClientOptionsService.buildFromAccount(account);
     AuthEvents.listen(this.worker, apiClientOptions, account);
+    AccountEvents.listen(this.worker, apiClientOptions, account);
+    RememberMeEvents.listen(this.worker, apiClientOptions, account);
     ConfigEvents.listen(this.worker);
     LocaleEvents.listen(this.worker);
     DesktopEvents.listen(this.worker, apiClientOptions, account);
     OrganizationSettingsEvents.listen(this.worker);
+
+    /*
+     * SSO is not supported on desktop. The tray quick-access (`ExtQuickAccess`)
+     * still probes for a local SSO provider on mount via `SsoContext`. Stub
+     * a `null` reply so the popup unblocks and skips its SSO UI section
+     * instead of pulling in the browser-extension SSO controller (which
+     * would query a kit format we don't store).
+     */
+    this.worker.port.on('passbolt.sso.get-local-configured-provider', requestId => {
+      this.worker.port.emit(requestId, 'SUCCESS', null);
+    });
+
+    /*
+     * Stub `passbolt.quickaccess.prepare-resource` for the tray "Create new"
+     * flow — see main-workspace.js for full rationale.
+     */
+    this.worker.port.on('passbolt.quickaccess.prepare-resource', requestId => {
+      this.worker.port.emit(requestId, 'SUCCESS', { name: '', uris: [''], username: '', secret_clear: '' });
+    });
   }
 }
 

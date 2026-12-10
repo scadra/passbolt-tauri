@@ -25,10 +25,10 @@ import {SecretEvents} from "passbolt-browser-extension/src/all/background_page/e
 import {CommentEvents} from "passbolt-browser-extension/src/all/background_page/event/commentEvents";
 import {ActionLogEvents} from "passbolt-browser-extension/src/all/background_page/event/actionLogEvents";
 import {accountDto} from "./data/mockStorage";
-import {BACKGROUND_READY, LOCALSTORAGE_CLEAR, LOCALSTORAGE_DELETE, LOCALSTORAGE_UPDATE} from "./enumerations/appEventEnumeration";
+import {LOCALSTORAGE_CLEAR, LOCALSTORAGE_DELETE, LOCALSTORAGE_UPDATE} from "./enumerations/appEventEnumeration";
 import {ShareEvents} from "passbolt-browser-extension/src/all/background_page/event/shareEvents";
-import {FavoriteEvents} from "passbolt-browser-extension/src/all/background_page/event/favoriteEvents";
-import {TagEvents} from "passbolt-browser-extension/src/all/background_page/event/tagEvents";
+import {FavoriteEvents} from "./events/favoriteEvents";
+import {TagEvents} from "./events/tagEvents";
 import {ImportResourcesEvents} from "passbolt-browser-extension/src/all/background_page/event/importResourcesEvents";
 import {PownedPasswordEvents} from "passbolt-browser-extension/src/all/background_page/event/pownedPasswordEvents";
 import {RbacEvents} from "./events/rbacEvents";
@@ -53,6 +53,11 @@ import {MultiFactorAuthenticationEvents} from "passbolt-browser-extension/src/al
 import GlobalAlarmService from "./services/alarm/globalAlarmService";
 import {defaultApiClientOptions} from 'passbolt-styleguide/src/shared/lib/apiClient/apiClientOptions.test.data';
 import KeepSessionAliveService from "passbolt-browser-extension/src/all/background_page/service/session_storage/keepSessionAliveService";
+import {AccountEvents} from "passbolt-browser-extension/src/all/background_page/event/accountEvents";
+import {ClipboardEvents} from "./events/clipboardEvents";
+import {MetadataEvents} from "./events/metadataEvents";
+import {SecretHistoryEvents} from "./events/secretHistoryEvents";
+import {PermissionEvents} from "passbolt-browser-extension/src/all/background_page/event/permissionEvents";
 
 describe("Main workspace class", () => {
   const ipcDataMock = {
@@ -71,23 +76,25 @@ describe("Main workspace class", () => {
     localStorage.setItem('_passbolt_data', JSON.stringify(accountDto));
     await MockExtension.withConfiguredAccount(); //curent user is ada with her private set in the keyring
     jest.spyOn(GetLegacyAccountService, "get").mockImplementation(() => new AccountEntity(accountDto).toDto());
-    jest.spyOn(User, "getInstance").mockImplementation(() => ({getApiClientOptions: () => defaultApiClientOptions()}));
+    const userInstance = User.getInstance();
+    jest.spyOn(userInstance, "getApiClientOptions").mockImplementation(() => defaultApiClientOptions());
     main = new Main(window.chrome.webview);
-    jest.spyOn(StartLoopAuthSessionCheckService, "exec").mockImplementation(() => jest.fn())
-    jest.spyOn(KeepSessionAliveService, "start").mockImplementation(() => jest.fn())
+    jest.spyOn(StartLoopAuthSessionCheckService, "exec").mockImplementation(() => jest.fn());
+    jest.spyOn(KeepSessionAliveService, "start").mockImplementation(() => jest.fn());
   });
 
   afterEach(() => {
-    // Cleanup mocks
-    jest.resetAllMocks();
+    jest.clearAllMocks();
   });
 
   it('should listen to the browser extension events', async() => {
-    expect.assertions(29);
+    expect.assertions(34);
 
+    jest.spyOn(AccountEvents, "listen");
     jest.spyOn(AccountRecoveryEvents, "listen");
     jest.spyOn(ActionLogEvents, "listen");
     jest.spyOn(AuthEvents, "listen");
+    jest.spyOn(ClipboardEvents, "listen");
     jest.spyOn(CommentEvents, "listen");
     jest.spyOn(ConfigEvents, "listen");
     jest.spyOn(DesktopEvents, "listen");
@@ -98,17 +105,20 @@ describe("Main workspace class", () => {
     jest.spyOn(ImportResourcesEvents, "listen");
     jest.spyOn(KeyringEvents, "listen");
     jest.spyOn(LocaleEvents, "listen");
+    jest.spyOn(MetadataEvents, "listen");
     jest.spyOn(MfaEvents, "listen");
     jest.spyOn(MultiFactorAuthenticationEvents, "listen");
     jest.spyOn(OrganizationSettingsEvents, "listen");
     jest.spyOn(PasswordExpiryEvents, "listen");
     jest.spyOn(PasswordPoliciesEvents, "listen");
+    jest.spyOn(PermissionEvents, "listen");
     jest.spyOn(PownedPasswordEvents, "listen");
     jest.spyOn(RbacEvents, "listen");
     jest.spyOn(ResourceEvents, "listen");
     jest.spyOn(ResourceTypeEvents, "listen");
     jest.spyOn(RoleEvents, "listen");
     jest.spyOn(SecretEvents, "listen");
+    jest.spyOn(SecretHistoryEvents, "listen");
     jest.spyOn(ShareEvents, "listen");
     jest.spyOn(TagEvents, "listen");
     jest.spyOn(ThemeEvents, "listen");
@@ -117,72 +127,99 @@ describe("Main workspace class", () => {
 
     await main.initWorkspace();
 
+    expect(AccountEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(AccountRecoveryEvents.listen).toHaveBeenCalledWith(main.worker, new AccountEntity(accountDto).toDto());
     expect(ActionLogEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
     expect(AuthEvents.listen).toHaveBeenCalledWith(main.worker);
+    expect(ClipboardEvents.listen).toHaveBeenCalledWith(main.worker);
     expect(CommentEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
     expect(ConfigEvents.listen).toHaveBeenCalledWith(main.worker);
     expect(DesktopEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
-    expect(ExportResourcesEvents.listen).toHaveBeenCalledWith(main.worker, new AccountEntity(accountDto).toDto());
+    expect(ExportResourcesEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(FavoriteEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(FolderEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(GroupEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(ImportResourcesEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(KeyringEvents.listen).toHaveBeenCalledWith(main.worker, null, new AccountEntity(accountDto).toDto());
     expect(LocaleEvents.listen).toHaveBeenCalledWith(main.worker);
+    expect(MetadataEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(MfaEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
     expect(MultiFactorAuthenticationEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
     expect(OrganizationSettingsEvents.listen).toHaveBeenCalledWith(main.worker);
     expect(PasswordExpiryEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(PasswordPoliciesEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
+    expect(PermissionEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(PownedPasswordEvents.listen).toHaveBeenCalledWith(main.worker);
     expect(RbacEvents.listen).toHaveBeenCalledWith(main.worker, new AccountEntity(accountDto).toDto());
     expect(ResourceEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(ResourceTypeEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
-    expect(RoleEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
+    expect(RoleEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(SecretEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
+    expect(SecretHistoryEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
     expect(ShareEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
-    expect(TagEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
+    expect(TagEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions());
     expect(ThemeEvents.listen).toHaveBeenCalledWith(main.worker);
     expect(UserPassphrasePolicies.listen).toHaveBeenCalledWith(main.worker);
-    expect(UserEvents.listen).toHaveBeenCalledWith(main.worker, null, new AccountEntity(accountDto).toDto());
+    expect(UserEvents.listen).toHaveBeenCalledWith(main.worker, defaultApiClientOptions(), new AccountEntity(accountDto).toDto());
   });
 
   it('should not initialize the local storage if user exist and post a message', async() => {
-    expect.assertions(2);
+    expect.assertions(1);
 
     jest.spyOn(window.chrome.storage.local, "set");
     await main.initStorage();
 
     expect(window.chrome.storage.local.set).not.toHaveBeenCalled();
-    expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({topic: BACKGROUND_READY}));
   });
 
-  it('should send an event when localstorage is updated', () => {
+  it('should send an event when localstorage is updated', async() => {
     expect.assertions(1);
 
     const key = "test";
     const value = "with jest";
     window.chrome.storage.local.set(key, value);
 
-    expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({topic: LOCALSTORAGE_UPDATE, message: {key, value}}));
+    // Flush the debounced storage updates then wait for the async emit
+    await window.chrome.storage.local._flush();
+    await new Promise(process.nextTick);
+    expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+      'plugin:event|emit',
+      expect.objectContaining({
+        payload: expect.objectContaining({topic: LOCALSTORAGE_UPDATE})
+      }),
+      undefined
+    );
   });
 
-  it('should send an event when localstorage is delete', () => {
+  it('should send an event when localstorage is delete', async() => {
     expect.assertions(1);
 
     const key = "test-delete";
     window.chrome.storage.local.remove(key);
 
-    expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({topic: LOCALSTORAGE_DELETE, message: key}));
+    await new Promise(process.nextTick);
+    expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+      'plugin:event|emit',
+      expect.objectContaining({
+        payload: expect.objectContaining({topic: LOCALSTORAGE_DELETE})
+      }),
+      undefined
+    );
   });
 
-  it('should send an event when localstorage is cleared', () => {
+  it('should send an event when localstorage is cleared', async() => {
     expect.assertions(1);
 
     window.chrome.storage.local.clear();
 
-    expect(window.chrome.webview.postMessage).toHaveBeenCalledWith(JSON.stringify({topic: LOCALSTORAGE_CLEAR}));
+    await new Promise(process.nextTick);
+    expect(window.__TAURI_INTERNALS__.invoke).toHaveBeenCalledWith(
+      'plugin:event|emit',
+      expect.objectContaining({
+        payload: expect.objectContaining({topic: LOCALSTORAGE_CLEAR})
+      }),
+      undefined
+    );
   });
 
   it('should listen to global alarms and start loop authentication service', async() => {

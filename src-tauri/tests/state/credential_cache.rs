@@ -1,5 +1,6 @@
 use passbolt::models::account_metadata::{AccountMetadata, SecurityToken};
 use passbolt::models::account_secret::AccountSecret;
+use passbolt::state::credential_cache::CredentialCache;
 use passbolt::state::AppState;
 
 fn test_metadata() -> AccountMetadata {
@@ -72,6 +73,148 @@ fn with_secret_accesses_without_clone() {
         secret.map(|s| s.user_id.clone())
     });
     assert_eq!(user_id.unwrap(), "uuid-1");
+}
+
+fn make_test_metadata() -> AccountMetadata {
+    AccountMetadata {
+        domain: "https://cloud.passbolt.com".to_string(),
+        user_id: "user-uuid-001".to_string(),
+        username: "ada@passbolt.com".to_string(),
+        first_name: "Ada".to_string(),
+        last_name: "Lovelace".to_string(),
+        security_token: SecurityToken {
+            code: "ABC".to_string(),
+            color: "#ff5733".to_string(),
+            text_color: "#ffffff".to_string(),
+        },
+        server_public_armored_key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nserver\n-----END PGP PUBLIC KEY BLOCK-----".to_string(),
+        user_public_armored_key: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nuser\n-----END PGP PUBLIC KEY BLOCK-----".to_string(),
+        theme: None,
+        locale: Some("en-UK".to_string()),
+    }
+}
+
+fn make_test_secret() -> AccountSecret {
+    AccountSecret {
+        user_id: "user-uuid-001".to_string(),
+        user_private_armored_key: "-----BEGIN PGP PRIVATE KEY BLOCK-----\nfake\n-----END PGP PRIVATE KEY BLOCK-----".to_string(),
+    }
+}
+
+#[test]
+fn test_get_metadata_returns_none_by_default() {
+    let cache = CredentialCache::default();
+    assert!(cache.get_metadata().is_none());
+}
+
+#[test]
+fn test_set_and_get_metadata() {
+    let cache = CredentialCache::default();
+    let metadata = make_test_metadata();
+
+    cache.set_metadata(metadata.clone());
+    let retrieved = cache.get_metadata().expect("metadata should be present");
+    assert_eq!(retrieved, metadata);
+}
+
+#[test]
+fn test_overwrite_metadata() {
+    let cache = CredentialCache::default();
+    let original = make_test_metadata();
+
+    cache.set_metadata(original);
+
+    let updated = AccountMetadata {
+        username: "betty@passbolt.com".to_string(),
+        first_name: "Betty".to_string(),
+        ..make_test_metadata()
+    };
+    cache.set_metadata(updated.clone());
+
+    let retrieved = cache.get_metadata().expect("metadata should be present");
+    assert_eq!(retrieved.username, "betty@passbolt.com");
+    assert_eq!(retrieved.first_name, "Betty");
+}
+
+#[test]
+fn test_get_secret_returns_none_by_default() {
+    let cache = CredentialCache::default();
+    assert!(cache.get_secret().is_none());
+}
+
+#[test]
+fn test_set_and_get_secret() {
+    let cache = CredentialCache::default();
+    let secret = make_test_secret();
+
+    cache.set_secret(secret.clone());
+    let retrieved = cache.get_secret().expect("secret should be present");
+    assert_eq!(retrieved, secret);
+}
+
+#[test]
+fn test_overwrite_secret() {
+    let cache = CredentialCache::default();
+    cache.set_secret(make_test_secret());
+
+    let updated_secret = AccountSecret {
+        user_id: "user-uuid-002".to_string(),
+        user_private_armored_key: "-----BEGIN PGP PRIVATE KEY BLOCK-----\nnew-key\n-----END PGP PRIVATE KEY BLOCK-----".to_string(),
+    };
+    cache.set_secret(updated_secret.clone());
+
+    let retrieved = cache.get_secret().expect("secret should be present");
+    assert_eq!(retrieved.user_id, "user-uuid-002");
+}
+
+#[test]
+fn test_with_secret_accesses_without_cloning() {
+    let cache = CredentialCache::default();
+    let secret = make_test_secret();
+    cache.set_secret(secret.clone());
+
+    let user_id = cache.with_secret(|maybe_secret| {
+        maybe_secret.map(|account_secret| account_secret.user_id.clone())
+    });
+    assert_eq!(user_id, Some("user-uuid-001".to_string()));
+}
+
+#[test]
+fn test_with_secret_returns_none_when_empty() {
+    let cache = CredentialCache::default();
+    let result = cache.with_secret(|maybe_secret| maybe_secret.is_some());
+    assert!(!result);
+}
+
+#[test]
+fn test_clear_removes_both_metadata_and_secret() {
+    let cache = CredentialCache::default();
+    cache.set_metadata(make_test_metadata());
+    cache.set_secret(make_test_secret());
+
+    cache.clear();
+
+    assert!(cache.get_metadata().is_none());
+    assert!(cache.get_secret().is_none());
+}
+
+#[test]
+fn test_clear_on_empty_cache_is_safe() {
+    let cache = CredentialCache::default();
+    cache.clear();
+    assert!(cache.get_metadata().is_none());
+    assert!(cache.get_secret().is_none());
+}
+
+#[test]
+fn test_default_and_new_are_equivalent() {
+    let from_default = CredentialCache::default();
+    let from_new = CredentialCache::new();
+
+    assert!(from_default.get_metadata().is_none());
+    assert!(from_default.get_secret().is_none());
+    assert!(from_new.get_metadata().is_none());
+    assert!(from_new.get_secret().is_none());
 }
 
 /// After a rotation, the cache holds the new private key: the next sign-in

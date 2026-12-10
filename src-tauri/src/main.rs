@@ -1,7 +1,14 @@
+// Hide the Windows console window in release builds. In debug we keep it so
+// `eprintln!` traces (e.g. `[PL_LOCK]`, `[on_new_window]`) remain visible
+// while developing.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use log::{info, error, debug};
 use tauri::Manager;
 
 use passbolt::config;
+use passbolt::services::ipc_listener_service;
+use passbolt::services::tray_service;
 use passbolt::services::webview_service;
 use passbolt::services::protocol_service::ProtocolService;
 use passbolt::state::{AppMode, AppState};
@@ -40,21 +47,32 @@ fn main() {
                 state.navigation.set_isolation_schema(schema.clone());
             }
 
+            if let Err(tray_error) = tray_service::init(&app.handle().clone()) {
+                error!("[Setup] Tray init failed: {}", tray_error);
+            }
+
+            // Register IPC listeners ONCE here (not per-webview). JS `emit()`
+            // broadcasts to all listeners with the same event name; per-webview
+            // registration ran the handler N times → duplicate side effects
+            // (e.g. login controller posted stage2 twice → 409).
+            ipc_listener_service::register_listeners(&app.handle().clone());
+
             debug!("[Setup] Determining initial mode...");
             let mode = determine_initial_mode(app);
-
-            // IPC listeners are registered per-webview in webview_service::create_webviews()
-            // using webview.listen() for source filtering (prevents cross-webview impersonation).
 
             debug!("[Setup] Creating webviews...");
             let state = app.state::<AppState>();
             let rv_uuid = state.navigation.get_rendered_uuid();
             let bg_uuid = state.navigation.get_background_uuid();
+            let tray_uuid = state.navigation.get_tray_uuid();
             let app_handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 debug!("[Setup] Async: creating webviews...");
                 if let Err(error) = webview_service::create_webviews(&app_handle, &mode, &rv_uuid, &bg_uuid) {
                     error!("[Setup] Failed to create webviews: {}", error);
+                }
+                if let Err(error) = webview_service::create_tray_popup(&app_handle, &tray_uuid) {
+                    error!("[Setup] Failed to create tray popup: {}", error);
                 }
                 debug!("[Setup] Async: webviews created");
             });

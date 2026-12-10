@@ -38,17 +38,19 @@
 
       this.theme = await this.getTheme();
       const cssFile = cssInfoTag.dataset.file;
-      console.log(this.theme)
-      console.log(cssInfoTag.dataset)
-      console.log(this.theme)
+      console.log(this.theme);
+      console.log(cssInfoTag.dataset);
+      console.log(this.theme);
 
       this.getLinkTag().setAttribute("href", `/apps/rendered-webview/dist/themes/${this.theme}/${cssFile}`);
     }
 
     async getStorage(key) {
-      // _passbolt_data is stored in sessionStorage (survives navigation).
-      // Other keys may be in renderedStore (Map in IPCHandler) but Stylesheet
-      // runs before React mounts, so sessionStorage is the only safe source.
+      /*
+       * _passbolt_data is stored in sessionStorage (survives navigation).
+       * Other keys may be in renderedStore (Map in IPCHandler) but Stylesheet
+       * runs before React mounts, so sessionStorage is the only safe source.
+       */
       const actualKey = Array.isArray(key) ? key[0] : key;
       const value = sessionStorage.getItem(actualKey);
       return {

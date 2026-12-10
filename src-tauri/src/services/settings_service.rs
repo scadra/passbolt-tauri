@@ -8,7 +8,6 @@ use crate::models::ipc_message::IpcMessage;
 use crate::services::key_validation;
 use crate::services::keyring_service::KeyringService;
 
-/// Update the theme, locale, or security token based on the IPC topic.
 pub fn apply_vault_write(topic: &str, ipc: &IpcMessage) {
     let keyring = KeyringService::default();
 

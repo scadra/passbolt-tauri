@@ -102,3 +102,11 @@ The trusted domain is set from `account-metadata.domain` at launch or when Backg
 | `AreBrowserAcceleratorKeysEnabled` | `false` | No F12, Ctrl+R, Ctrl+P... |
 | `NewWindowRequested` | handler | No new window |
 | `IsWebMessageEnabled` | per navigation | Off while on a foreign host |
+
+## Storage
+
+The webviews use the browser's own `localStorage`, persisted on disk in the WebView2 profile of the app:
+
+- Background: `passbolt/Webviews/Background/src/polyfill/storagePolyfill.js` maps `chrome.storage.local.get`, `set`, `remove` and `clear` to `localStorage`, and posts `passbolt.background.localstorage-update`, `-delete` or `-clear` on each write.
+- Rendered: `RenderedWebview.js` writes the copy to its own `localStorage` on `passbolt.rendered.localstorage-*` and dispatches a `StorageEvent`; `src/shared/WebviewStorage.js` reads `localStorage`.
+- The profile is wiped with `CoreWebView2.Profile.ClearBrowsingDataAsync()` only when the import app starts.

@@ -37,3 +37,9 @@ Ordered by impact. Each comes from the comparison pages of this section.
 | 13 | Migration path for Windows app users | Credential Locker entries with the Windows user name | `keyring_service.rs` | Product decision: today, users import the account kit again |
 
 The security items are tracked with more detail in [Security](../security/README.md); the roadmap orders the work.
+
+## Next steps
+
+- [Roadmap](../roadmap/README.md): security hardening, release and distribution, the Rust worker.
+- [What improved, what regressed](improvements-and-regressions.md)
+- [Security of Passbolt Desktop](../security/README.md)

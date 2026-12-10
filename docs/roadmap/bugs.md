@@ -27,3 +27,11 @@ disappear in [phase 6](migration-phases.md#phase-6-switch-over).
 |---|---|---|---|
 | No buffer towards Background | `BackgroundTopicService` buffers for Rendered only | A message sent to Background while its page loads is dropped. Goes with the worker, which does not reload. | Buffer until `background.is-ready`, as for Rendered. |
 | Topics whitelisted but never handled | `passbolt.error` and `passbolt.background.import` | They pass the whitelist and are dropped by both topic services. | Handle them or remove them from `AllowedTopics`. |
+
+## Tests that test the past
+
+| Bug | Where | Effect | Fix |
+|---|---|---|---|
+| Tests use the old domain suffix | `src-tauri/tests/security.rs`, `tests/services/protocol_service.rs`, `tests/services/webview_service.rs` still use `.passbolt.local` | Assertions such as `valid_domain_is_accepted` no longer match `DOMAIN_SUFFIX = ".passbolt.localhost"`. | Use the constant from `config.rs`. |
+| The `IPCHandler` tests test WebView2 | `IPCHandler.test.js` in both apps expect `chrome.webview.postMessage` | They do not cover the Tauri transport; nothing mocks `@tauri-apps/api`. | Mock `@tauri-apps/api/event` and test `emit`, `listen` and `request`. |
+| Keyring tests need a real keyring | 11 tests write to the OS keyring | They fail on Linux without a Secret Service, so in most CI runners. | Put the keyring behind a trait and use an in-memory store in tests. |

@@ -78,3 +78,8 @@ the API through the SDK's public request method.
 - **rPGP only**: `default-features = false`, since the default `openpgpjs` feature embeds QuickJS.
 - **Optimized crypto in debug**: copy the `opt-level = 3` overrides of the SDK's workspace.
 - **Pinned source**: a `git` dependency with a pinned `rev` for CI, or the crates.io release.
+
+## Related
+
+- [Rust worker](rust-worker.md)
+- [Migration phases](migration-phases.md)

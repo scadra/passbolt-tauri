@@ -33,3 +33,18 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
 | Performance (D1-2) | How fast does rPGP decrypt the v5 metadata of a large vault? | **Done** on `feat/rust-worker`: 0.10 s to 1.34 s for 4,355 resources on 10 threads. |
 | Login through the broker | Does `PassboltSdk::login` work with an `HttpClient` that goes through `http_fetch_service.rs` and its cookie jar? | Planned |
 | Worker and sandbox | Can a child process with pipes run under `deny default` on macOS and an AppContainer without capabilities on Windows, and fail to open a file or a socket? | Planned |
+
+## Phase 1: foundations
+
+- A Cargo workspace in `src-tauri/`, Rust 1.88 (required by `pgp` 0.21). **Done** on
+  `feat/rust-worker`, with the `passbolt-core` crate.
+- `opt-level = 3` for `pgp`, `rsa`, `num-bigint-dig`, `sha2` and `aes` in the dev profile, or RSA
+  is unusable in debug builds.
+- A `BackgroundBackend` trait in the broker, with `WebviewBackend` (today) and `WorkerBackend`
+  (pipes).
+- The routing table per topic.
+- The worker launched with `std::process::Command` from a binary bundled with
+  `bundle.externalBin`: absolute path, empty environment, the two pipes as the only inherited
+  handles. No `shell` permission granted to any webview.
+- An IPC recorder in debug builds that writes each request and response as a reference fixture per
+  topic, on test accounts only.

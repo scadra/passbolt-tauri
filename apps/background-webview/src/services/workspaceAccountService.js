@@ -48,24 +48,6 @@ export function hasTrustedDomain() {
 }
 
 /**
- * Send the account data to Rendered again.
- *
- * Rendered reads the account data as its application mounts. It normally
- * keeps a copy across the navigation from the auth mode, but that copy can
- * be lost like the one of the background. Writing the data again sends it to
- * Rendered through the storage sync; Rust holds it until Rendered is ready.
- *
- * @param {object} [storage] The local storage, browser.storage.local by default
- * @returns {Promise<void>}
- */
-export async function publishAccountData(storage = browser.storage.local) {
-  const storageData = await storage.get(["_passbolt_data"]);
-  if (storageData?._passbolt_data) {
-    await storage.set({_passbolt_data: storageData._passbolt_data});
-  }
-}
-
-/**
  * Make sure the workspace has the account it works for.
  *
  * The auth mode stores the account in the local storage, and the workspace

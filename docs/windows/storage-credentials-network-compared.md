@@ -6,3 +6,38 @@ sidebar_position: 9
 # Storage, credentials and network compared
 
 Compare where the Windows app and Passbolt Desktop keep data and secrets, and how they reach the Passbolt server, with the reason and the verdict for each change.
+
+## Webview storage
+
+The browser extension code calls `chrome.storage.local` all the time: resources, folders, users, settings, and `_passbolt_data` (the account configuration). Both apps polyfill it in Background and copy the writes to Rendered.
+
+| | Previous Windows app | Tauri |
+|---|---|---|
+| Background store | `localStorage` (`storagePolyfill.js` maps `get`, `set`, `remove`, `clear` to it) | Module-level `Map` (`memoryStore`), plus `sessionStorage` for `_passbolt_data` |
+| Persistence | On disk, in the WebView2 profile of the app, across launches | Memory only; `sessionStorage` lives as long as the webview and its origin, and the origin changes at each launch |
+| Sync to Rendered | One `passbolt.background.localstorage-update` per write, posted at once | Writes batched for 50 ms, flushed before any response (`IPCHandler.emit`), buffered by Rust until Rendered is ready |
+| Rendered store | `localStorage`, written by `RenderedWebview.js` | `renderedStore` `Map` written by `IPCHandler._handleEarlyStorageSync`, plus `sessionStorage` for `_passbolt_data` |
+| React reads | `WebviewStorage.js` from `localStorage` | `WebviewStorage.js` from `renderedStore`, then `sessionStorage` |
+| Wipe | `Profile.ClearBrowsingDataAsync()` when the import app starts | Nothing to wipe: the process exit clears it |
+
+```mermaid
+flowchart LR
+  subgraph Win["Windows app"]
+    WB["Background localStorage on disk"] -- "postMessage per write" --> WC["C# BackgroundTopic"] --> WR["Rendered localStorage on disk"]
+  end
+  subgraph Tau["Tauri"]
+    TB["Background Map + sessionStorage"] -- "50 ms batch, IPC" --> TR["Rust buffer_or_forward"] --> TRV["Rendered Map + sessionStorage"]
+  end
+```
+
+**Verdict: Trade-off.**
+
+- Better for security: the cached lists of resources, folders, users and the account configuration never reach the disk. A stolen or imaged disk reveals nothing from the webviews, and a quit wipes everything. The Windows app left that data in the WebView2 profile until the next import.
+- Worse for the rest:
+  - Every start and every mode change reloads the data from the server.
+  - The data lives twice in memory, once per webview.
+  - The sync needs a debounce, a flush before responses, Rust buffering and a recovery path (`ensureWorkspaceAccount`, `publishAccountData`) when `_passbolt_data` is lost.
+  - Each `storage` event reaches the React contexts twice (once from the early sync, once from `RenderedWebview`).
+- Why: persisting the extension's caches made sense in a browser profile; in a desktop app that re-authenticates at each launch, memory is enough, and the sync had to be rewritten anyway because Tauri events are asynchronous and WKWebView cannot receive messages while loading.
+
+Details: [Webviews](../webviews/README.md).

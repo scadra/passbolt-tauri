@@ -72,6 +72,8 @@ flowchart LR
 - **Understand how it is built**: read the [architecture](architecture/README.md), then
   [IPC and topics](ipc/README.md).
 - **See what protects your secrets**: read [Security](security/README.md).
+- **Compare with the previous Windows app**: [From the Windows app](windows/README.md) says,
+  for each difference, what changed, why, and whether it improved or regressed.
 - **See what comes next**: the [roadmap](roadmap/README.md), from the Rust worker on
   `passbolt-sdk` to the next security fixes.
 - **Work on the code**: the [webviews](webviews/README.md), the [Rust services](services/README.md)

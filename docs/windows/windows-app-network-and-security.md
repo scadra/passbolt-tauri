@@ -110,3 +110,15 @@ The webviews use the browser's own `localStorage`, persisted on disk in the WebV
 - Background: `passbolt/Webviews/Background/src/polyfill/storagePolyfill.js` maps `chrome.storage.local.get`, `set`, `remove` and `clear` to `localStorage`, and posts `passbolt.background.localstorage-update`, `-delete` or `-clear` on each write.
 - Rendered: `RenderedWebview.js` writes the copy to its own `localStorage` on `passbolt.rendered.localstorage-*` and dispatches a `StorageEvent`; `src/shared/WebviewStorage.js` reads `localStorage`.
 - The profile is wiped with `CoreWebView2.Profile.ClearBrowsingDataAsync()` only when the import app starts.
+
+## Credentials: the Credential Locker
+
+`CredentialLockerService` uses `Windows.Security.Credentials.PasswordVault`. Each entry is a `PasswordCredential(resource, userName, password)`:
+
+| Resource | Password (JSON) | Model |
+|---|---|---|
+| `account-metadata` | `domain`, `user_id`, `username`, `first_name`, `last_name`, `security_token` (`code`, `color`, `textcolor`), `server_public_armored_key`, `user_public_armored_key`, `theme`, `locale` | `Models/CredentialLocker/AccountMetaData.cs` |
+| `account-secret` | `user_id`, `user_private_armored_key` | `AccountSecret.cs` |
+| `configuration` | `renderedUrl`, `backgroundUrl` | `ApplicationConfiguration.cs` |
+
+The user name is the Windows account: `LocalUserManager.GetCurrentUser()` asks `Windows.System.User.FindAllAsync()` for the locally authenticated local user and takes its `AccountName`, else `DisplayName`, else first and last name. This is why the manifest declares the `userAccountInformation` capability.

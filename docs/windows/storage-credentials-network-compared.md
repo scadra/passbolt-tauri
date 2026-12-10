@@ -93,3 +93,10 @@ Why: Tauri has no cross-platform equivalent of `WebResourceRequested`. Intercept
 | Logout | Not cleared | `CookieState::clear()` |
 
 **Verdict: Changed.** The cookies now live where the requests are made. Clearing at logout is better; dropping the attributes (path, expiry, `Secure`) is a simplification the security pages list.
+
+## Clipboard and downloads
+
+| | Previous Windows app | Tauri | Verdict |
+|---|---|---|---|
+| Clipboard | `Clipboard.SetContentWithOptions`, `IsAllowedInHistory = false`, `IsRoamable = false` | `arboard::Clipboard::set_text` | **Regressed** on Windows: copied secrets can appear in Windows clipboard history (Win+V) and cloud clipboard. `arboard` 3 has a Windows option for this (`SetExtWindows::exclude_from_history`) that the app does not call. |
+| Downloads | UWP `DownloadsFolder.CreateFileAsync`, `GenerateUniqueName` | `dirs::download_dir()`, `sanitize_filename`, `unique_path` | **Improved**: portable and path-traversal safe. |

@@ -25,3 +25,16 @@ flowchart LR
   WB -- "JS apps reused" --> TB
   WC -- "rewritten in Rust" --> TC
 ```
+
+## What you will find here
+
+Every page reads "previous Windows app, then Tauri". For each difference it says **why** it changed and gives a verdict:
+
+| Verdict | Meaning |
+|---|---|
+| **Improved** | The Tauri version is safer, more correct or more portable, with no real cost. |
+| **Changed** | Different mechanism, same result. |
+| **Trade-off** | Better on one axis, worse on another. |
+| **Regressed** | The Windows app did it, the Tauri app does not do it yet, or does it less well. |
+
+The Windows sources quoted here are those of `passbolt-windows` at version 2.16.0 (package manifest), aligned with browser extension 5.18. The Tauri app embeds browser extension 5.11.1: some differences come from the Windows app having moved on since the fork, and the pages say so.

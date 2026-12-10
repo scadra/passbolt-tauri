@@ -25,3 +25,24 @@ Windows paths are relative to `passbolt-windows/passbolt/`, Tauri paths to this 
 | `MainController.WebResourceRequested` | Resource filter and HTTP proxy | `services/http_fetch_service.rs` via `passbolt.http.fetch`; CSP for the rest | Per-context filter not ported. |
 | `MainController.WebMessageReceived` | Sender check, UUID and topic validation, dispatch | `ipc_listener_service`, `RenderedTopicService::handle`, `BackgroundTopicService::handle` | |
 | `MainController.BackgroundNavigationCompleted` | Send `passbolt.account.set-current` | `auth_service::send_account_kit` on `passbolt.background.listener-ready` | Sent when the listener exists. |
+
+## Services
+
+| Windows | Job | Tauri |
+|---|---|---|
+| `Services/WebviewService/WebviewService.cs` `GetApplicationConfiguration`, `GenerateWebviewUrl` | Host names, saved as `configuration` | `state/navigation_state.rs` UUIDs, `config::DOMAIN_SUFFIX`, `config::browser_origin`; not saved |
+| `RenderedWebviewService`, `BackgroundWebviewService` `SetVirtualHost` | Virtual host mappings | `services/protocol_service.rs` (`passbolt://` handler) |
+| `WebviewService.ClearBrowsingData` | Wipe the profile before import | None: storage is in memory |
+| `WebviewOrchestratorService` | Ready flags | `NavigationState` `set_rendered_ready`, `set_background_ready`, `*_page_loaded` |
+| `NavigationService/AbstractNavigationService.cs` | Regex allow list, `IsVirtualHost` | `navigation_service`, `webview_service::build_origin` |
+| `RenderedNavigationService` `AllowMfaUrls`, `DisallowMfaUrls`, `CanOpenBrowser` | MFA URLs, external links | `NavigationState::set_mfa_active`, `mfa_service::is_mfa_url`, `navigation_service` `ALLOWED_EXTERNAL_PREFIXES`, `ALLOWED_EXTERNAL_EXACT`, `tauri-plugin-opener` |
+| `BackgroundNavigationService` `IsAuthApplication`, `IsImportApplication`, `IsWorkspaceFromImportationApplication` | Detect mode from the URL | `NavigationState::get_mode` (`AppMode`) |
+| `LocalFolder/LocalFolderService.cs` | Write index pages and CSP to disk | `services/local_folder_service.rs` `generate_index_html`, `generate_csp` |
+| `HttpService/HttpService.cs` | Proxy, CORS, errors, resource filter | `services/http_fetch_service.rs`, `services/url_validation.rs` `is_trusted_origin` |
+| `CredentialLockerService/CredentialLockerService.cs` | `PasswordVault` CRUD | `services/keyring_service.rs` `KeyringService`, `state/credential_cache.rs` |
+| `MfaService/MfaService.cs` | MFA URLs, Duo | `services/mfa_service.rs` (`is_mfa_url`, `has_mfa_completed`, `build_mfa_url`); no Duo |
+| `RbacService/RbacService.cs` `AddDesktopRbac` | Deny rules | `services/rbac_service.rs` `inject_desktop_denies` (without `Passkeys.configuration`) |
+| `DownloadService/DownloadService.cs` | Save a data URL | `services/download_service.rs` |
+| `LocalStorage/LocalStorageService.cs` | Unused | None |
+| Clipboard code in `BackgroundTopic` | Clipboard write | `services/clipboard_service.rs` |
+| None | | `auth_service.rs`, `account_service.rs`, `settings_service.rs`, `cookie_service.rs`, `asset_service.rs`, `key_validation.rs`: logic that lived inline in `BackgroundTopic` or did not exist |

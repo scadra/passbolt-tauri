@@ -62,3 +62,10 @@ The Windows sources quoted here are those of `passbolt-windows` at version 2.16.
 3. **IPC trust.** Windows trusted any whitelisted topic from either webview. Tauri adds the isolation hook, per-webview listeners, reserved topics Rendered may not send, and one-shot request IDs split by direction.
 4. **Storage.** Windows wrote the extension's storage to the real, on-disk `localStorage` of both webviews. Tauri keeps it in memory and copies it to Rendered over IPC.
 5. **Hardening.** Windows disabled devtools, context menus, accelerator keys, password autosave, host objects and script dialogs on WebView2, and filtered every resource by context. On Windows the Tauri app does not apply those settings yet.
+
+## Related
+
+- [Introduction](../README.md)
+- [Architecture](../architecture/README.md)
+- [Security](../security/README.md)
+- [Roadmap](../roadmap/README.md)

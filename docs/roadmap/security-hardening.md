@@ -84,3 +84,11 @@ These come with the [migration](migration-phases.md), mostly in phase 7.
 | Checks of the browser extension ported one by one: entity validation, server key change detection, metadata key pinning, signature checks. A checklist per controller. | Planned |
 | Negative tests for rPGP: a tampered message, a wrong signer, an expired or revoked key must fail as they do with OpenPGP.js. | Planned |
 | The worker launched from an absolute path in the bundle, its signature checked, never from `PATH`. | Planned |
+
+## Supply chain
+
+| Item | Status |
+|---|---|
+| `cargo deny` and `cargo audit` in CI. | Proposed |
+| Decide on RUSTSEC-2023-0071 (Marvin attack on the `rsa` crate, a timing side channel in RSA decryption), which rPGP depends on. | Planned |
+| `npm audit` and `lockfile-lint` in CI for both webviews; fix the stale `--allowed-urls` value of the Background. | Proposed |

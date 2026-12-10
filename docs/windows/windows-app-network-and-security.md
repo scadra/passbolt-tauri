@@ -147,3 +147,9 @@ The user name is the Windows account: `LocalUserManager.GetCurrentUser()` asks `
 |---|---|---|
 | C# | `passbolt-windows-tests/` (MSTest, a UWP test app with its own `Package.appxmanifest`) | 83 `[TestMethod]` in 20 files: `MainPageController`, the four navigation services, `HttpService`, `MfaService`, `DownloadService`, the Credential Locker models, `AllowedTopics`, `IPC`, and the `Utils` helpers |
 | JavaScript | `passbolt/Webviews/*/src/**/*.test.js` (Jest) | 27 test files |
+
+## Related
+
+- [The Windows app](windows-app-architecture.md)
+- [Security model compared](security-compared.md)
+- [Storage, credentials and network compared](storage-credentials-network-compared.md)

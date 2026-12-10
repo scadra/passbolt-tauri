@@ -88,3 +88,13 @@ Windows paths are relative to `passbolt-windows/passbolt/`, Tauri paths to this 
 | `UriBuilderHelper.BuildHostUri` | `config::browser_url`, `config::to_navigation_url` |
 | `Utils/StreamHelper.cs` | None (bodies are text) |
 | `Exceptions/*.cs` | `src-tauri/src/error.rs` `AppError` |
+
+## Packaging, resources and tests
+
+| Windows | Tauri |
+|---|---|
+| `Package.appxmanifest`, `passbolt-windows.csproj` | `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` |
+| `Assets/*.png` | `src-tauri/icons/` |
+| `Strings/*/Resources.resw` | None (window titles set in `webview_service::create_webviews`) |
+| `Webviews/Background`, `Webviews/Rendered` | `apps/background-webview`, `apps/rendered-webview` |
+| `passbolt-windows-tests/` (MSTest) | `src-tauri/tests/` and `#[cfg(test)]` modules |

@@ -36,3 +36,15 @@ flowchart LR
 | **In progress** | Work exists on a branch. |
 | **Planned** | Decided, with a design, not started. |
 | **Proposed** | Found while reading the code; not decided yet. |
+
+## Tracks
+
+| Track | What it delivers | Status |
+|---|---|---|
+| [Rust worker](rust-worker.md) | The Background webview replaced by a sandboxed Rust process on `passbolt-sdk`: 100 % Rust behind the interface. | In progress |
+| [Migration phases](migration-phases.md) | The order of the move, phase by phase, with a way back per topic. | In progress |
+| [passbolt-sdk work](passbolt-sdk.md) | What the SDK must gain, and what stays in the app. | Planned |
+| [Security hardening](security-hardening.md) | The fixes already merged, and the next ones, from the IPC to the clipboard. | In progress |
+| [Bugs found in the code](bugs.md) | Functional defects spotted while writing these docs. | Proposed |
+| [Quality and tooling](quality-and-tooling.md) | CI for the tests, stale tests, dead code and dependencies. | Proposed |
+| [Release and distribution](release-and-distribution.md) | Signing, production bundles, the product's name and identifier. | Proposed |

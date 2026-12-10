@@ -100,3 +100,20 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
   and the `background-ipc-message` listener.
 - `CLAUDE.md` updated: it is already wrong on several points (the `.passbolt.local` suffix, 16
   native topics instead of 21, the debug credential files).
+
+## Phase 7: worker sandbox
+
+Starts with phase 1 and runs in parallel. Targets macOS and Windows; Linux comes later.
+
+| Platform | Measures |
+|---|---|
+| macOS | A `deny default` sandbox profile for the worker binary, hardened runtime, `PT_DENY_ATTACH`. |
+| Windows | An AppContainer without capabilities, a Job object (no child process, killed with its parent), mitigation policies, only the two pipes inherited. |
+
+On every platform: the key's memory locked (`mlock`, `VirtualLock`) and zeroized, and a watchdog
+in the broker that sends the UI back to the auth mode if the worker dies.
+
+The broker treats the worker as untrusted for anything privileged: HTTP to the trusted domain only,
+binary bodies in base64, sanitized download names in a fixed folder, a bounded clipboard, a
+validated schema for keyring writes, and frames with a maximum size, `deny_unknown_fields` and a
+timeout per request.

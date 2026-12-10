@@ -91,3 +91,17 @@ All these lists are static and shared by both webviews. There is no expiry.
 | Anything else | Must be a registered request ID (`proceedRequestId`); if a pending request is attached to it, `mapResponse` rewrites it; then forwarded to Rendered. |
 
 Note that `passbolt.clipboard.copy` has no case in `BackgroundTopic`: it is a known topic, but it reaches the default branch and is dropped unless it is a request ID.
+
+## Routing messages from Rendered
+
+`RenderedTopic` (`passbolt/Models/Messaging/Webviews/RenderedTopic.cs`) builds its own list from 32 topic classes (all of them except `LocalStorageTopics` and `ProgressTopics`; `PermissionTopics` and `UserTopics` are added twice), plus `RENDERED_READY` and `RENDERED_RELOAD`. `ProceedMessage`:
+
+1. Drops the message if the topic is neither in that list nor a registered request ID. It builds an `UnauthorizedTopicException` but does not throw it.
+2. `passbolt.rendered.is-ready`: sets Rendered ready and runs the bilateral handshake. `MainController` has already drained Background's pending messages (`ProcessPendingMessages`).
+3. A string `message` starting with `https://help.passbolt.com/` opens in the default browser (`Windows.System.Launcher.LaunchUriAsync`).
+4. Any listed topic: `AllowedTopics.AddRequestId(ipc.requestId)`.
+5. `passbolt.rbacs.find-me`: `AddPendingRequest(requestId, FIND_ME)` so that the response can be rewritten.
+6. `passbolt.tab.reload`: reloads both webviews and stops.
+7. Otherwise: `PostWebMessageAsJson` to Background, unchanged.
+
+Rendered can send any topic of the topic classes, including `passbolt.background.save-account`, `passbolt.auth.after-login` or `passbolt.auth.redirect-to-mfa`. These are forwarded to Background, not handled by C#, so Rendered cannot make C# save an account; but Background receives them as if they were legitimate.

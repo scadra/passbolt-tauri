@@ -79,3 +79,17 @@ Details: [Webviews](../webviews/README.md).
 **Verdict: Trade-off.** One choke point in Rust, identical on every OS, with origin checks done on parsed URLs. In exchange, every request is an IPC round trip with JSON-encoded bodies, binary responses are not supported, and nothing caps the body size.
 
 Why: Tauri has no cross-platform equivalent of `WebResourceRequested`. Intercepting with a custom protocol would not work for `https://` requests, so the app removed the network from the webviews instead.
+
+## Cookies
+
+| | Previous Windows app | Tauri |
+|---|---|---|
+| Store | `CookiesManager`: `Dictionary<string, string>` | `CookieState` (`state/cookie_state.rs`) |
+| Parsing | Strict regex over the whole `Set-Cookie` line, then `name=value` | `name=value` before the first `;` |
+| Origins | Captured from trusted-domain responses | Captured from trusted-domain responses only; pwnedpasswords cookies ignored |
+| Sent | By WebView2 itself, which also saw the `Set-Cookie` headers | By Rust, as one `Cookie` header, to the trusted origin only |
+| Read by JS | `passbolt.background.get-cookie` | Same topic |
+| MFA | The server page in Rendered had its cookies from WebView2 | Rust injects the jar into Rendered before navigating (`cookie_service::inject_cookies_into_webview`) |
+| Logout | Not cleared | `CookieState::clear()` |
+
+**Verdict: Changed.** The cookies now live where the requests are made. Clearing at logout is better; dropping the attributes (path, expiry, `Secure`) is a simplification the security pages list.

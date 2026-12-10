@@ -29,7 +29,7 @@ class InitPassboltDataLocalStorageService {
        * The local storage needs to be initialized with an empty object prior adding account into it
        * Should be moved to the accountModel
        */
-      localStorage.setItem("_passbolt_data", JSON.stringify({}));
+      window.chrome.storage.local.set({"_passbolt_data": {}});
       const accountModel = new AccountModel();
       await accountModel.add(accountData);
     } catch (error) {

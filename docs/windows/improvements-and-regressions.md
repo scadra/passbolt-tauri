@@ -40,3 +40,18 @@ Each item says what the Windows app did, what Tauri does, and why. The full tabl
 | CSP | `style-src` limited to the themes folder, inline style attributes only | `style-src 'self' 'unsafe-inline'`, `object-src 'none'`, `frame-src` for isolation | Background network removed. | Inline style elements allowed in both webviews. |
 | Webview engine | One engine, WebView2 | Three engines | Cross-platform. | Three sets of quirks; buffering on page load for WKWebView. |
 | Logging | `Debug.WriteLine`, a crash dialog | `log` + `env_logger`, `panic = "abort"` | Leveled, filterable logs. | No crash dialog for the user. |
+
+## Changed (same result)
+
+| Topic | Windows app | Tauri |
+|---|---|---|
+| Native language | C# on UWP | Rust on Tauri v2 |
+| Transport | WebView2 web messages | Tauri events through the isolation iframe |
+| Whitelist | Reflection over 34 C# classes | `define_topics!` over 33 Rust modules |
+| Envelope | `IPC.cs` with `withMultipleParam` | `IpcMessage` with arguments as a JSON array |
+| Navigation guard | Regex list of pages and app routes | Own origin, plus MFA URLs on the trusted origin |
+| Redirects | Never followed | Followed on the same origin only |
+| Session expiry | `/auth/login` navigation cancelled, logout | Same |
+| Ready handshake | `WebviewOrchestratorService` | `NavigationState` ready and page-loaded flags |
+| Import answer | `pendingRequestId` answered on `is-ready` | `take_pending_request_by_topic(SAVE_ACCOUNT)` on `is-ready` |
+| System tray | None | None |

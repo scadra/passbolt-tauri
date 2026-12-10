@@ -41,3 +41,22 @@ flowchart LR
 - Why: persisting the extension's caches made sense in a browser profile; in a desktop app that re-authenticates at each launch, memory is enough, and the sync had to be rewritten anyway because Tauri events are asynchronous and WKWebView cannot receive messages while loading.
 
 Details: [Webviews](../webviews/README.md).
+
+## Account credentials
+
+| | Previous Windows app | Tauri |
+|---|---|---|
+| API | `Windows.Security.Credentials.PasswordVault` from C# | `PasswordVault` from Rust (`windows` crate, `Security_Credentials`) on Windows; `keyring` crate (Keychain, Secret Service) on macOS and Linux (`services/keyring_service.rs`) |
+| Resource names | `account-metadata`, `account-secret`, `configuration` | `account-metadata`, `account-secret` |
+| User name | The Windows account name (`LocalUserManager`) | `com.passbolt.desktop` |
+| JSON format | `AccountMetaData`, `AccountSecret` with the same `snake_case` names | `models/account_metadata.rs`, `models/account_secret.rs`, same names |
+| Overwrite | `vault.Add` | Delete then `Add` (`PasswordVault` does not overwrite) |
+| Read at start | On every message in `BackgroundTopic` (reads `account-metadata` each time) | Once at start, cached in `CredentialCache` |
+| Debug builds | Same store | Same store |
+
+**Verdict: Improved.**
+
+- Why `PasswordVault` again on Windows: the Win32 `CredWrite` used by the `keyring` crate caps the secret at 2560 bytes, too small for an armored private key; `PasswordVault` has no such limit (comment in `keyring_service.rs`).
+- Why a fixed user name: no `userAccountInformation` capability, and no dependency on a profile name that can change.
+- Cost: the entries are not those of the Windows app (different user name and package), so a user moving from the Windows app imports the account kit again.
+- Caching avoids repeated keyring prompts on macOS; the security pages note that the cache is not cleared at logout.

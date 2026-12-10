@@ -139,3 +139,10 @@ At the end of the migration:
   embedded `dist`;
 - `AuthState`, the passphrase relay, `send_account_kit`, `cookie_service::get_cookie` and the
   `background-ipc-message` listener.
+
+## Related
+
+- [Migration phases](migration-phases.md)
+- [passbolt-sdk work](passbolt-sdk.md)
+- [Security hardening](security-hardening.md)
+- [Architecture](../architecture/README.md)

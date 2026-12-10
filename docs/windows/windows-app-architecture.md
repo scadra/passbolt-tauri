@@ -170,3 +170,15 @@ Details worth knowing:
 - `MainController.BackgroundNavigationStarting` is the real start: the `about:blank` navigation of the hidden control triggers `LoadWebviews()`.
 - `BackgroundNavigationCompleted` sends `passbolt.account.set-current` with an `AccountKit` (`accountMetaData` plus `accountSecret`) whenever Background lands on `index-auth.html`, or on `index-workspace.html` right after `index-import.html`. It is sent by `Messaging.Send`, which registers its `requestId`.
 - A new `RenderedTopic` is created after every successful Background navigation.
+
+## Mode transitions
+
+| Trigger | Handler | What happens |
+|---|---|---|
+| `passbolt.background.save-account` (import done) | `BackgroundTopic`, `AuthImportTopics.SAVE_ACCOUNT` | Keeps the `requestId` as `pendingRequestId`, `CreateAccount` in the Credential Locker, `SetVirtualHost()` again (new host based on the server domain, saved as `configuration`), writes `index-auth.html` for Background only and navigates Background to it. On the next `passbolt.background.is-ready`, `proceedPendingRequest()` answers `SUCCESS` to Rendered. |
+| `passbolt.background.authentication-error` during import | `BackgroundTopic` | Removes `account-metadata` and `account-secret`, rewrites `index-import.html`, sends Background back to import. |
+| `passbolt.auth.after-login` | `BackgroundTopic` | Keeps the passphrase in a field, `RedirectToWorkspace()`: deletes the current index files, writes the workspace ones, navigates Background. On `passbolt.background.is-ready` it sends `passbolt.background.store-passphrase` to Background, navigates Rendered to `/Rendered/index-workspace.html` and sets the field to `null`. |
+| `passbolt.auth.redirect-to-mfa` | `BackgroundTopic`, `AuthenticationTopics.REQUIRE_MFA` | Keeps the passphrase, adds the MFA URLs to Rendered's allow list, navigates Rendered to `DOMAIN/mfa/verify/PROVIDER?redirect=/`. When Rendered starts navigating to `DOMAIN/`, `MainController` cancels it, removes the MFA URLs and calls `RedirectToWorkspace()`. |
+| `passbolt.auth.logout` | `BackgroundTopic`, `AuthenticationTopics.LOG_OUT` | Deletes the workspace index files, writes the auth ones, navigates both webviews. |
+| Navigation to `.../auth/login` (session expired) | `MainController.AllowNavigation` | Cancels the navigation and replays `passbolt.auth.logout`. |
+| `passbolt.tab.reload` from Rendered | `RenderedTopic` | `Reload()` on both webviews. |

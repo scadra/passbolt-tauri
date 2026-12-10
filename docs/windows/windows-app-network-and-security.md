@@ -72,3 +72,17 @@ The trusted domain is set from `account-metadata.domain` at launch or when Backg
 | Background workspace | `connect-src https://background.dist/Background/dist/locales/ DOMAIN/ https://api.pwnedpasswords.com;` |
 
 `DOMAIN/` is the account domain with a trailing slash (`getCspAllowedUrlOnTrustedDomain`). Rendered has no `connect-src` to the server: it cannot call the API.
+
+## Navigation guards
+
+| Webview | Allowed URLs (`canNavigate`) |
+|---|---|
+| Background | `https://HOST/Background/(index-import.html or index-auth.html or index-workspace.html)` only |
+| Rendered | The three `https://HOST/Rendered/index-*.html` pages, and on its own host the routes `/app/passwords`, `/app/passwords/view/UUID`, `/app/folders/view/UUID`, `/app/groups/view/UUID` or `/edit/UUID`, `/app/users`, `/app/users/view/UUID`, `/app/settings/(mfa or profile or passphrase or keys or security-token or theme or account-recovery)` |
+| Rendered during MFA | Plus the `MfaService.InitMfaUrls(domain)` regexes, with the domain escaped: `DOMAIN/mfa/verify/(duo or totp or yubikey)?redirect=/`, `DOMAIN/mfa/verify/duo(/prompt or /callback)` with any query, the Duo host `^https://api-[a-fA-F0-9]{8,16}\.duosecurity\.com(/.*)?$`, and `DOMAIN/` (completion) |
+
+`MainController.AllowNavigation` cancels anything else; a cancelled navigation ending with `/auth/login` triggers a logout. When Rendered reaches a Duo URL, `MfaService.SetDuoUrl` records its origin, which then opens the Duo and amplitude rows of the resource filter. `RenderedFrameNavigationStarting` and `BackgroundFrameNavigationStarting` exist to guard iframe navigations but are not subscribed to any event.
+
+### New windows and external links
+
+`NewWindowRequested` is always marked handled, so no window ever opens. For Rendered, `RenderedNavigationService.CanOpenBrowser` launches the default browser for URLs starting with `https://help.passbolt.com/` or `https://www.passbolt.com/`, or equal to `https://en.wikipedia.org/wiki/Phishing`. `RenderedTopic.CanOpenToBrowser` also opens `https://help.passbolt.com/` URLs sent as a message payload.

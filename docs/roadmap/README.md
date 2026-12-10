@@ -45,6 +45,7 @@ flowchart LR
 | [Migration phases](migration-phases.md) | The order of the move, phase by phase, with a way back per topic. | In progress |
 | [passbolt-sdk work](passbolt-sdk.md) | What the SDK must gain, and what stays in the app. | Planned |
 | [Security hardening](security-hardening.md) | The fixes already merged, and the next ones, from the IPC to the clipboard. | In progress |
+| [Desktop integration](desktop-integration.md) | A system tray, and passkeys: in the workspace, from the desktop, and as the OS's passkey provider. | Proposed |
 | [Bugs found in the code](bugs.md) | Functional defects spotted while writing these docs. | Proposed |
 | [Quality and tooling](quality-and-tooling.md) | CI for the tests, stale tests, dead code and dependencies. | Proposed |
 | [Release and distribution](release-and-distribution.md) | Signing, production bundles, the product's name and identifier. | Proposed |

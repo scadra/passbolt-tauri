@@ -28,3 +28,13 @@ CI runs the Rust or JavaScript tests, the linters or the audits.
 | Stop committing `junit.xml` | `apps/background-webview/junit.xml` and `apps/rendered-webview/junit.xml` are outputs of past runs. Ignore them. | Proposed |
 | Contract tests per topic | Recorded fixtures replayed against each handler: they also serve the [migration](migration-phases.md). | Planned |
 | A Rust formatting config | There is no `rustfmt.toml` nor `clippy.toml`; the naming rule (no single-letter names) is only written in `.claude/rules/`. | Proposed |
+
+## Dead code and leftovers
+
+| Item | Where | Status |
+|---|---|---|
+| The Vite and React template at the root | `vite.config.js`, root `src/` except `src/isolation/`, the `dev` and `build` scripts: no window loads it. | Proposed |
+| Unused `AppError` variants | `error.rs` has six variants; only `CredentialError` is used. | Proposed |
+| `NavigationState.isolation_schema` | Written at startup, never read. | Proposed |
+| A capability for a window that does not exist | `capabilities/rendered-webview.json` lists a `main` window. | Proposed |
+| `debug_ping` | The only Tauri command; the isolation hook refuses every `invoke`, so no webview can call it. | Proposed |

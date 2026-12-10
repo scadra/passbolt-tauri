@@ -55,3 +55,9 @@ CI runs the Rust or JavaScript tests, the linters or the audits.
 | Update `CLAUDE.md`: the `.passbolt.localhost` suffix, 21 native topics, the split services, the `state/` folder, no debug credential files, `PasswordVault` on Windows. | Proposed |
 | Add `LICENSE`, `CONTRIBUTING.md` and `SECURITY.md` at the root, as in the other Passbolt projects; set `license` and `authors` in `Cargo.toml`. | Proposed |
 | Move or archive `plans/` once the work it describes is merged. | Proposed |
+
+## Related
+
+- [Bugs found in the code](bugs.md)
+- [Release and distribution](release-and-distribution.md)
+- [Contributing](../contributing/README.md)

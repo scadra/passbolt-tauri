@@ -28,3 +28,11 @@ Merged on `master` with `security/d0-hardening`, then the IPC log fix.
 | IPC | Answers of Rendered to Background's prompts are tracked and delivered. | `37d68d7`, `d735038` |
 | Secrets | The cached passphrase is handed out zeroized. | `8229a5a` |
 | Keys | A rotated private key must be the account's key, and the cached key is replaced. | `a61298f`, `67a2617`, `0e326fa`, `9e89010`, `f9e606d` |
+
+## Next: the IPC
+
+| Item | Why | Idea | Status |
+|---|---|---|---|
+| Authenticate the sender of a message | The listeners registered with `webview.listen()` do not filter the sender in Tauri 2.10.3, so the event name alone tells Rust where a message comes from. See [Security](../security/README.md). | Carry messages through a `#[tauri::command]` that takes a `tauri::Webview` and checks its label; or listen with an explicit target in JavaScript and refuse the other webview's channels per capability. | Proposed |
+| Restrict JavaScript listeners | `listen()` registers with target `Any`, and the isolation hook lets both webviews listen on the four channels. | Per-webview allowed channels: Rendered may listen only on `rendered-ipc-forward`. | Proposed |
+| Sweep `pending_requests` and `pending_messages` | They have no TTL, unlike `request_ids`. | Expire them on the same schedule. | Proposed |

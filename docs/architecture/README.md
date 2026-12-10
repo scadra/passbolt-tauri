@@ -16,6 +16,7 @@ The application runs in one of three modes, **import**, **auth** and **workspace
 | Page | What you learn |
 |---|---|
 | [Overview](overview.md) | The dual-webview model, a diagram of every component, and their responsibilities. |
+| [Isolation](isolation.md) | What isolation means here: the two webviews kept apart, and the Tauri isolation pattern that filters and encrypts every call to Rust. |
 | [Repository layout](repository-layout.md) | Every top-level folder and every module of the Rust crate. |
 | [Startup sequence](startup-sequence.md) | From `main()` to both webviews ready: mode choice, webview creation, ready handshake. |
 | [Modes](modes.md) | Import, auth and workspace: bundles, triggers, transitions and how a switch works. |

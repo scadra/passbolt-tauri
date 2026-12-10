@@ -90,3 +90,13 @@ Each spike must pass, or the plan is revised, starting with the choice of engine
   rotation), theme, locale, MFA settings, password and passphrase policies, expiry, secret history,
   account recovery, CSV then KDBX import and export, pwned passwords.
 - SDK: the missing endpoints and KDBX in a shared crate.
+
+## Phase 6: switch over
+
+- Every topic routed to the worker. One release keeps the webview behind a flag, then it goes.
+- Removed: `apps/background-webview/`, `WebviewBackend`, `capabilities/background-webview.json`,
+  the Background window in `webview_service.rs`, its embedded `dist` in `protocol_service.rs`, its
+  CSP in `local_folder_service.rs`, `cookie_service::get_cookie`, `AuthState`, `send_account_kit`
+  and the `background-ipc-message` listener.
+- `CLAUDE.md` updated: it is already wrong on several points (the `.passbolt.local` suffix, 16
+  native topics instead of 21, the debug credential files).

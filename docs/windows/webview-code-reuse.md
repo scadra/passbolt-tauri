@@ -30,3 +30,21 @@ Identical in both repositories, among others:
 - Tests and fixtures: `IPCHandler.test.js` of Background, `IPCHander.test.data.js` of both, `test/polyfill/chromePolyfill.js`, most controller tests.
 
 **Verdict: Improved** (for the port). Reusing the code kept the extension integration that the Windows team had already debugged, and kept both apps close enough to share fixes.
+
+## Adapted for Tauri
+
+| File | Previous Windows app | Tauri | Why |
+|---|---|---|---|
+| `src/shared/IPCHandler.js` (both) | `chrome.webview.postMessage` and `addEventListener("message")`; one instance per `new IPCHandler()` | `@tauri-apps/api/event` `emit` and `listen`; singleton `IPCHandler.getInstance()`; one request at a time; storage flush before responses; early storage sync in Rendered; log redaction | The transport changed; one instance per webview avoids duplicate listeners. |
+| `src/polyfill/storagePolyfill.js` | `localStorage` | In-memory `Map`, `sessionStorage` for `_passbolt_data`, 50 ms batching, `_flush()` | See [Storage, credentials and network compared](storage-credentials-network-compared.md). |
+| `src/polyfill/cookiePolyfill.js`, `runtimePolyfill.js` and other polyfills | Plain objects | Same, then `Object.freeze(window.chrome.cookies)` or `window.chrome.runtime` | Extension code cannot replace the polyfills afterwards. |
+| `index-*.js` of Background | Polyfills only | Also imports `browserSecurityPolyfill.js` and `fetchPolyfill.js` | Keyboard and context menu blocking in JS; `fetch` over IPC. |
+| `src/main-workspace.js` | Creates `new IPCHandler()`, listens to `SiteSettingsEvents`, `PasskeyVerificationPreferenceEvents`, `UserSettingsLegacyEvents` | Waits for the account kit (`waitForAccountKit`), `ensureWorkspaceAccount`, `publishAccountData`; listens to `OrganizationSettingsEvents` | The kit is sent by Rust once the listener is ready; `_passbolt_data` must be republished because storage is not persisted. The event list follows the extension version. |
+| `src/controllers/desktopAuthenticateController.js` | `FindSiteSettingsService`; rejects the `webauthn` MFA provider ("not available in the UWP AppContainer"); saves a server key accepted on the login page | `OrganizationSettingsModel.getOrFind(true)`; no passkey case; no server key replacement | Extension 5.11 against 5.18. |
+| `src/js/Stylesheet.js` (Rendered) | Theme URL on `https://rendered.dist/Rendered/dist/themes/`; reads `localStorage`; themes include `sakura` and `layette` | Relative `/apps/rendered-webview/dist/themes/`; reads `sessionStorage`; four themes | New asset origin and storage; the two themes came with newer styleguides. |
+| `src/shared/WebviewStorage.js` (Rendered) | `localStorage` | `renderedStore`, then `sessionStorage` | Storage model. |
+| `src/AppWorkspace.js`, `AppAuthentication.js`, `AppImport.js` | `AppWorkspace` mounts `WorkspaceGate` and `HandleSessionExpired` | Waits for `_passbolt_data` before mounting, says `is-ready` early | Storage model and boot order. |
+
+Some adapted files still carry debugging output, for example `console.log` calls in `Stylesheet.js` and around `navigator.clipboard.writeText` in `main-workspace.js`.
+
+**Verdict: Changed.** The adaptations follow from the transport and the storage model; none changes what the extension code does.

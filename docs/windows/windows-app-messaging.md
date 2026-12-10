@@ -52,3 +52,19 @@ In order, a message is dropped when:
 4. `topic` is empty or `AllowedTopics.IsTopicNameAllowed(topic)` is false.
 
 Besides, `MainController.AllowNavigation` sets `CoreWebView2.Settings.IsWebMessageEnabled` to `navigationService.IsVirtualHost(uri)` on every navigation: the web message channel is switched off while a webview is on a foreign host.
+
+## The whitelist: `AllowedTopics.cs`
+
+`passbolt/Models/Messaging/AllowedTopics.cs` is a static class:
+
+- 15 constants for the native topics: `ERROR`, `BACKGROUND_READY`, `BACKGROUND_IMPORT`, `BACKGROUND_AFTER_LOGOUT`, `BACKGROUND_DOWNLOAD_FILE`, `BACKGROUND_STORE_PASSPHRASE`, `BACKGROUND_SET_THEME`, `BACKGROUND_SET_SECURITY_TOKEN`, `BACKGROUND_SET_LOCALE`, `BACKGROUND_AUTHENTICATION_ERROR`, `RENDERED_READY`, `BACKGROUND_GET_COOKIE`, `BACKGROUND_ROTATE_KEY`, `RENDERED_RELOAD`, `BACKGROUND_CLIPBOARD_SET_TEXT`. All but `BACKGROUND_IMPORT` are put in the `topics` list.
+- `InitTopics()` adds the string constants of 34 classes in `passbolt/Models/Messaging/Topics/*.cs`, read by reflection with `ListHelper.GetClassContantsToList(type)`.
+- `requestIds`, a `List<string>` of request IDs that may come back as topics, and `pendingRequests`, a `Dictionary<string, string>` from request ID to the original topic.
+
+| Method | Use |
+|---|---|
+| `IsTopicNameAllowed(topic)` | `topics.Contains(topic) \|\| requestIds.Contains(topic)` |
+| `AddRequestId(id)`, `proceedRequestId(id)` | Register a request ID; remove it and return whether it was there (one-shot). |
+| `AddPendingRequest`, `GetPendingRequest`, `HasPendingRequest`, `RemovePendingRequest` | Response interception. |
+
+All these lists are static and shared by both webviews. There is no expiry.

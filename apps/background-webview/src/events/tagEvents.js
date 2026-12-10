@@ -18,27 +18,27 @@ import UpdateResourceTagsController from "passbolt-browser-extension/src/all/bac
 import AddTagsToResourcesController from "passbolt-browser-extension/src/all/background_page/controller/tag/addTagsToResourcesController";
 
 const listen = function(worker, apiClientOptions) {
-  worker.port.on("passbolt.tags.find-all", async (requestId) => {
+  worker.port.on("passbolt.tags.find-all", async requestId => {
     const findTagsController = new FindTagsController(worker, requestId, apiClientOptions);
     await findTagsController._exec();
   });
 
-  worker.port.on("passbolt.tags.update", async (requestId, tagDto) => {
+  worker.port.on("passbolt.tags.update", async(requestId, tagDto) => {
     const updateTagController = new UpdateTagController(worker, requestId, apiClientOptions);
     await updateTagController._exec(tagDto);
   });
 
-  worker.port.on("passbolt.tags.delete", async (requestId, tagId) => {
+  worker.port.on("passbolt.tags.delete", async(requestId, tagId) => {
     const deleteTagController = new DeleteTagController(worker, requestId, apiClientOptions);
     await deleteTagController._exec(tagId);
   });
 
-  worker.port.on("passbolt.tags.update-resource-tags", async (requestId, resourceId, tagsDto) => {
+  worker.port.on("passbolt.tags.update-resource-tags", async(requestId, resourceId, tagsDto) => {
     const updateResourceTagsController = new UpdateResourceTagsController(worker, requestId, apiClientOptions);
     await updateResourceTagsController._exec(resourceId, tagsDto);
   });
 
-  worker.port.on("passbolt.tags.add-resources-tag", async (requestId, resourcesTagDto) => {
+  worker.port.on("passbolt.tags.add-resources-tag", async(requestId, resourcesTagDto) => {
     const addTagsToResourcesController = new AddTagsToResourcesController(worker, requestId, apiClientOptions);
     await addTagsToResourcesController._exec(resourcesTagDto.resources, [resourcesTagDto.tag]);
   });

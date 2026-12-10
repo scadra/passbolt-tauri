@@ -31,3 +31,17 @@ The Windows lists come from `passbolt/Models/Messaging/AllowedTopics.cs` and `pa
 | `withMultipleParam` | `bool` | `bool`, kept for compatibility; the Tauri JS sends arguments as a JSON array instead |
 
 Windows sanitized every incoming JSON with `SerializationHelper.SanitizeData` (removes `<script>` blocks and the word `require`). Tauri parses with `serde_json` and validates by type: **Changed**, the regex stripping could alter legitimate data (a secret containing `require`).
+
+## Routing
+
+| Step | Windows | Tauri |
+|---|---|---|
+| UUID check of `requestId` | In `MainController.WebMessageReceived`, both webviews | `RenderedTopicService` for Rendered; `BackgroundTopicService` drops unknown non-UUID topics |
+| Whitelist | `AllowedTopics.IsTopicNameAllowed`, both webviews, then `RenderedTopic`'s own list | `is_allowed_from_rendered` for Rendered; Background's handler matches known topics or a claimed request ID |
+| Response from Background | Any ID in the shared `requestIds` list | `state.ipc.claim_response`: only IDs Rendered registered |
+| Response from Rendered | Any ID in the same list | `proceed_background_request_id`: only IDs Background registered (passphrase prompt, move strategy) |
+| Expiry | None | 30 minutes (`REQUEST_ID_TTL_SECONDS` in `state/ipc_state.rs`) |
+| RBAC rewrite | `pendingRequests` + `RbacService.AddDesktopRbac` | `add_pending_request` + `rbac_service::inject_desktop_denies` |
+| Buffer while Rendered boots | `pendingMessages`, buffered **and** forwarded | `pending_messages`, buffered **or** forwarded |
+
+Verdict: **Improved**. Splitting the request IDs by direction and claiming responses closes paths where one webview could answer its own request or replay an answer.
